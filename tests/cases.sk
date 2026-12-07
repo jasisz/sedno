@@ -80,3 +80,19 @@ def type_in_type : (sort 1) := (sort 1)
 def let_bad : Nat := (let Nat (sort 0) #0)
 --expect reject
 iota Nat.add Nat.zero := (lam _ #0)
+--expect reject
+def free_variable_token : Nat := @i
+--expect reject
+def misplaced_paren : Nat := (app Nat.succ) Nat.zero
+--expect reject
+def index_too_big : (pi Nat Nat) := (lam Nat #1)
+
+-- a bit more computation: 3 + 3 = 6 (6 unfoldings of Nat.rec)
+--expect accept
+def six : Nat := (app Nat.succ (app Nat.succ (app Nat.succ three)))
+--expect accept
+theorem three_add_three : (app (app (app Eq Nat) (app (app Nat.add three) three)) six) := (app (app Eq.refl Nat) six)
+--expect reject
+theorem three_add_three_five : (app (app (app Eq Nat) (app (app Nat.add three) three)) (app Nat.succ (app Nat.succ (app Nat.succ (app Nat.succ (app Nat.succ Nat.zero)))))) := (app (app Eq.refl Nat) six)
+--expect reject
+axiom bad}{name : Nat

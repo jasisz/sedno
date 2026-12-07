@@ -165,7 +165,7 @@ s/^=\([^|;]*\)|\([^|;]*\);ea|\([^|;]*\);/sc|sp|n||||\3;eh|\1|\2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);eh|\([^|;]*\)|\([^|;]*\);/eq|\3|\1;eq|\4|\2;/
 t top
-s/^ew|\([^|;]*\)|\([^|;]*\);.*/REJECT: not definitionally equal: \1 =?= \2/
+s/^ew|\([^|;]*\)|\([^|;]*\);.*/REJECT: not definitionally equal: <\1> =?= <\2>/
 t top
 
 # --------------------------------------------------------- type inference --
@@ -190,7 +190,7 @@ s/^=\([^|;]*\);tb|/wh|\1;tc|/
 t top
 s/^=(P \([^|;]*\);tc|\([^|;]*\);/sc|sp|n||||\1;td|\2;/
 t top
-s/^=\([^|;]*\);tc|.*/REJECT: function expected, its type is \1/
+s/^=\([^|;]*\);tc|.*/REJECT: function expected, its type is <\1>/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);td|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
 t top
@@ -205,7 +205,7 @@ s/^=\([^|;]*\);tm|/wh|\1;tn|/
 t top
 s/^=!+* ;tn|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/sc|in|n||\4 ||\2;to|\1|\4 ;\3~\4i~\5{x \4|\1}/
 t top
-s/^=\([^|;]*\);tn|.*/REJECT: type expected, got \1/
+s/^=\([^|;]*\);tn|.*/REJECT: type expected, got <\1>/
 t top
 s/^=\([^|;]*\);to|\([^|;]*\)|\([^|;]*\);/ty|\1;tp|\2|\3;/
 t top
@@ -222,7 +222,7 @@ s/^=\([^|;]*\);pb|/wh|\1;pc|/
 t top
 s/^=!\(+*\) ;pc|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/sc|in|n||\5 ||\3;pd|\1;\4~\5i~\6{x \5|\2}/
 t top
-s/^=\([^|;]*\);pc|.*/REJECT: type expected, got \1/
+s/^=\([^|;]*\);pc|.*/REJECT: type expected, got <\1>/
 t top
 s/^=\([^|;]*\);pd|/ty|\1;pe|/
 t top
@@ -235,7 +235,7 @@ s/^=!\(+*\) ;pf|\1\(+*\);/=!\1\2 ;/
 t top
 s/^=!\(+*\) ;pf|[^|;]*;/=!\1 ;/
 t top
-s/^=\([^|;]*\);pf|.*/REJECT: type expected, got \1/
+s/^=\([^|;]*\);pf|.*/REJECT: type expected, got <\1>/
 t top
 # let (Z T v B): T a type, v : T, then the type of B[v]
 s/^ty|(Z \([^;]*\);/sc|sp|n||||\1;za;/
@@ -248,7 +248,7 @@ s/^=\([^|;]*\);zd|/wh|\1;ze|/
 t top
 s/^=!+* ;ze|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ty|\2;zf|\1|\2|\3;/
 t top
-s/^=\([^|;]*\);ze|.*/REJECT: type expected, got \1/
+s/^=\([^|;]*\);ze|.*/REJECT: type expected, got <\1>/
 t top
 s/^=\([^|;]*\);zf|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;sc|in|n||\3||\4;zg;/
 t top
@@ -285,13 +285,13 @@ s/^=\([^|;]*\);ds;/wh|\1;dt;/
 t top
 s/^=!+* ;dt;//
 t top
-s/^=\([^|;]*\);dt;.*/REJECT: type expected, got \1/
+s/^=\([^|;]*\);dt;.*/REJECT: type expected, got <\1>/
 t top
 s/^=\([^|;]*\);dp;/wh|\1;dq;/
 t top
 s/^=! ;dq;//
 t top
-s/^=\([^|;]*\);dq;.*/REJECT: a theorem must state a proposition, its type is \1/
+s/^=\([^|;]*\);dq;.*/REJECT: a theorem must state a proposition, its type is <\1>/
 t top
 s/^=\([^|;]*\);dv|\([^|;]*\);/eq|\1|\2;/
 t top

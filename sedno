@@ -23,7 +23,7 @@ for f in "$@"; do
     out=$(printf '%s~@i~%s\n' "$task" "$env" | $SED -f "$here/kernel.sed")
     case $out in
       'ACCEPT '*) env="$env${out#ACCEPT }"; got=accept; msg='' ;;
-      'REJECT'*)  got=reject; msg=${out#REJECT} ;;
+      'REJECT'*)  got=reject; msg=$(printf '%s\n' "${out#REJECT}" | $SED -f "$here/unparse.sed") ;;
       *)          got=reject; msg=": kernel stuck: $(printf '%.200s' "$out")" ;;
     esac
     if [ -n "$expect" ]; then
