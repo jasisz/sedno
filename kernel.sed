@@ -27,6 +27,13 @@
 # the task under it.  Every rule is tried in order; after any rule fires we jump
 # back to the top.  The line stops changing when the check is over.
 
+# The input is two lines: the global environment (kept in the hold space),
+# then the task line FRAMES~@COUNTER~LOCAL.  Rules that look up the global
+# environment append it for that one rule (gate.sed arranges this).
+1{
+h
+d
+}
 :top
 
 # ---------------------------------------------------------------- scanner --
@@ -40,9 +47,12 @@
 
 # leave a binder
 # The scanner works on its own frame: the rest of the line waits in the hold
-# space, so a step costs the length of the term, not of the whole line.
+# space (after the environment, behind a \x04 byte), so a step costs the
+# length of the term, not of the whole line.
 /^sc|/{
-h
+s/^//
+H
+s/^//
 s/;.*/;/
 :scan
 s/^sc|\([a-z]*\)|u\([nbu]*\)|i\(i*\)|/sc|\1|\2|\3|/
@@ -98,7 +108,10 @@ s/^sc|.*/REJECT: malformed term (bad token)/
 t scan
 G
 /^REJECT/s/\n.*//
-s/^\([^;]*;\)\n[^;]*;/\1/
+s/^\([^;]*;\)\n[^]*[^;]*;/\1/
+x
+s/\n.*//
+x
 b top
 }
 
@@ -214,7 +227,9 @@ t top
 # length of the numbers.  One digit at a time, through unary: a digit d
 # becomes d i's, a sum of digits is counted off by tens.
 /^N[A-Za-z0-9]*|/{
-h
+s/^//
+H
+s/^//
 s/;.*/;/
 :ar
 # Nz|D;  drop leading zeros
@@ -617,7 +632,10 @@ t ar
 /^=[^;|]*;$/!s/^/REJECT: arithmetic stuck at /
 G
 /^REJECT/s/\n.*//
-s/^\([^;]*;\)\n[^;]*;/\1/
+s/^\([^;]*;\)\n[^]*[^;]*;/\1/
+x
+s/\n.*//
+x
 b top
 }
 

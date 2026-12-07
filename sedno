@@ -1,6 +1,7 @@
 #!/bin/sh
 # Sedno driver: shell glue only.  For each declaration in the given files:
-# parse it with parse.sed, run kernel.sed on "task~@i~environment", and on
+# parse it with parse.sed, run kernel.sed on the environment and the task
+# "task~@i~" (two lines), and on
 # ACCEPT append the new entry to the environment.  All checking is in sed.
 #
 #   ./sedno FILE...      prints ACCEPT/REJECT per declaration
@@ -9,10 +10,11 @@
 export LC_ALL=C
 SED=/usr/bin/sed
 here=$(cd "$(dirname "$0")" && pwd)
-# the kernel as run: kernel.sed with fast-engine guards before its slow rules
+# the kernel as run: kernel.sed rearranged by gate.sed for speed (sed =
+# numbers the rules, the second sed joins each number to its rule)
 kernel=$(mktemp)
 trap 'rm -f "$kernel"' EXIT
-$SED -f "$here/gate.sed" "$here/kernel.sed" > "$kernel"
+$SED = "$here/kernel.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" > "$kernel"
 env=''
 expect=''
 fails=0
@@ -24,7 +26,7 @@ for f in "$@"; do
     esac
     task=$(printf '%s\n' "$line" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed")
     name=$(printf '%s\n' "$task" | $SED -e 's/^decl|[^|]*|\([^|]*\)|.*/\1/')
-    out=$(printf '%s~@i~%s\n' "$task" "$env" | $SED -f "$kernel")
+    out=$(printf '%s\n%s~@i~\n' "$env" "$task" | $SED -f "$kernel")
     case $out in
       'ACCEPT '*) env="$env${out#ACCEPT }"; got=accept; msg='' ;;
       'REJECT'*)  got=reject; msg=$(printf '%s\n' "${out#REJECT}" | $SED -f "$here/unparse.sed") ;;
