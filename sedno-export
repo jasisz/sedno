@@ -46,6 +46,9 @@ build)
     { echo 'Q ex|'; $SED -n '/^[0-9]/p' "$d/run.out"; } | $SED -n -f "$here/trie.sed" >> "$d/lbrpages"
   done
   rm -f "$d"/run.*
+  # the pages of nodes: for the kernel (gennodes) and, in the general form, for
+  # the walk of gendelta (genwalk); the two are written side by side
+  { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
   { echo 'Q ex|'; $SED -f "$here/gennodes.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes"
   $SED -e '/^[NL][0-9]/d' -e '/^axiom E/d' "$d/raw" | $SED -f "$d/resolve.sed" > "$d/decls"
   $SED -n '/^--/p' "$d/decls" > "$d/unsupported"
@@ -57,7 +60,8 @@ build)
   $SED -n '/^{o /!s/.*/REJECT: heights and declarations do not line up/p' "$d/entries0" | $SED 1q >> "$d/bad.out"
   # delta: each definition's value down its lambdas and the head of its body
   # (gendelta.sed, on the pages of nodes); genenv.sed writes the rules
-  $SED "/^#@NODES@\$/r $d/nodes" "$here/gendelta.sed" > "$d/gendelta.sed"
+  wait
+  $SED "/^#@NODES@\$/r $d/nodes.walk" "$here/gendelta.sed" > "$d/gendelta.sed"
   $SED -f "$d/gendelta.sed" "$d/entries0" > "$d/entries0d"
   $SED -f "$here/genenv.sed" "$d/entries0d" > "$d/env0"
   ;;
@@ -116,7 +120,11 @@ check)
   # the other declarations go through the fast layout of the kernel
   # (kernel.fast.sed): the line is  {U params}{O place}{Q}@counter~frames,
   # the variables wait in the hold space
-  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "/^#@NODES@\$/r $d/nodes" -e "/^#@ENV@\$/r $d/envtrief" > "$d/kernelf"
+  # (there a node is opened where its token stands, behind the mark \023:
+  # the pages are found by that mark, and the page stands behind it)
+  m=$(printf '\023')
+  $SED -e "s#^/^ex|#/$m#" -e 's/^b xd$/b yd/' -e "s#^s//\\\\\$#s//$m\\\\#" "$d/nodes" > "$d/nodesf"
+  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" > "$d/kernelf"
   $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' -e 's/^\(decl|[a-z]*|[^|]*|\([^|]*\)|.*;\)~\(@[0-9]*\)~\(.*\)$/{U \2}\4\3~\1/' "$d/tasks" > "$d/par.tasks"
   # a malformed export (bad.out: a node that refers forward, a name declared
   # twice) is rejected as a whole
