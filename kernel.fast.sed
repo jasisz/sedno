@@ -974,6 +974,8 @@ s/;.*/;/
 t ns
 :ns
 #@ENV@
+s/~en|\([^|;]*\)|[^;]*;/~en|\1;/
+t ns
 :nd
 /^[0-9]*~F{o /{
 /^\([0-9]*\)1[0-9]*~F{o \1[0]/b no
@@ -1508,6 +1510,40 @@ H
 s/^[^~]*~//
 s/;.*/;/
 :scan
+# Fast paths: whole-term steps instead of one token at a time.  No atom holds
+# a '(' (names are mangled, closures hold atoms), so '(X ' followed by plain
+# tokens is an innermost node.  Split: every innermost node becomes one token
+# (its '(' and inner spaces turn into \x1b and \x1c, same length) until the
+# first term is a single token; then one cut, and y puts the bytes back.
+/^sc|sp|n||||/{
+:spf
+/^sc|sp|n||||(/{
+s/(\([ALP]\) \([^( ]*\) \([^( ]*\) /\1\2\3 /g
+t spf
+s/(Z \([^( ]*\) \([^( ]*\) \([^( ]*\) /Z\1\2\3 /g
+t spf
+s/(J \([^( ]*\) \([^( ]*\) \([^( ]*\) /J\1\2\3 /g
+t spf
+}
+/^sc|sp|n||||[^( |;][^ |;]* /{
+s/^sc|sp|n||||\([^ |;]* \)\([^|;]*\);/=\1|\2;/
+y//( /
+b scx
+}
+y//( /
+}
+# Instantiate a term without binders: every #, as a token or as a closure's
+# value, is the variable; then every other index drops by one, all at once.
+/^sc|in|n||[^( |;][^ |;]* ||/{
+/([LPZ] /!{
+:inf
+s/^\(sc|in|n||\([^ |;]*\) |[^;]*[ =|]\)#\([ =]\)/\1\2\3/
+t inf
+s/#i/#/g
+s/^sc|in|n||[^|;]*||\([^|;]*\);/=\1;/
+b scx
+}
+}
 s/^sc|\([a-z]*\)|u\([nbu]*\)|i\(i*\)|/sc|\1|\2|\3|/
 t scan
 # enter a binder: the slot becomes plain, a 'u' below remembers to leave it
@@ -2125,6 +2161,8 @@ t top
 s/~=+\([0-9]*\) ;id|/~NS|\1|1;L0;id|/
 t top
 s/~="\([0-9u,.]*\) ;id|/~S1|\1|;id|/
+t top
+s/~\(=\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\([: ][^;]*\);id|\([^:|;]*\)\)/~en|\6|\4;\1/
 t top
 s/~\(=\([^;]*\);id|\([^:|;]*\)\)/~en|\3;\1/
 t top
