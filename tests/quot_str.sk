@@ -1,0 +1,53 @@
+-- Phase 4: String literals and quotients.
+
+-- a String literal is String.ofList of its characters (Char.ofNat code)
+--expect accept
+inductive List.{u} 1 : (pi (sort (succ u)) (sort (succ u))) | List.nil : (pi (sort (succ u)) (app (const List u) #0)) | List.cons : (pi (sort (succ u)) (pi #0 (pi (app (const List u) #1) (app (const List u) #2))))
+--expect accept
+axiom Char : (sort 1)
+--expect accept
+axiom Char.ofNat : (pi Nat Char)
+--expect accept
+axiom String : (sort 1)
+--expect accept
+axiom String.ofList : (pi (app (const List 0) Char) String)
+--expect accept
+theorem str_hi : (app (app (app (const Eq 1) String) (str "hi")) (app String.ofList (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 104))) (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 105))) (app (const List.nil 0) Char))))) := (app (app (const Eq.refl 1) String) (str "hi"))
+--expect reject
+theorem str_hi_bad : (app (app (app (const Eq 1) String) (str "hi")) (app String.ofList (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 104))) (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 106))) (app (const List.nil 0) Char))))) := (app (app (const Eq.refl 1) String) (str "hi"))
+--expect accept
+theorem str_empty : (app (app (app (const Eq 1) String) (str "")) (app String.ofList (app (const List.nil 0) Char))) := (app (app (const Eq.refl 1) String) (str ""))
+--expect accept
+theorem str_arrow : (app (app (app (const Eq 1) String) (str "→")) (app String.ofList (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 8594))) (app (const List.nil 0) Char)))) := (app (app (const Eq.refl 1) String) (str "→"))
+--expect accept
+theorem str_space_quote : (app (app (app (const Eq 1) String) (str "a \"")) (app String.ofList (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 97))) (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 32))) (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 34))) (app (const List.nil 0) Char)))))) := (app (app (const Eq.refl 1) String) (str "a \""))
+--expect reject
+theorem str_differ : (app (app (app (const Eq 1) String) (str "ab")) (str "ba")) := (app (app (const Eq.refl 1) String) (str "ab"))
+--expect reject
+def str_not_nat : Nat := (str "x")
+
+-- quotients
+--expect accept
+quot
+--expect reject
+quot
+--expect accept
+axiom R : (pi Nat (pi Nat (sort 0)))
+--expect accept
+axiom f : (pi Nat Nat)
+--expect accept
+axiom hf : (pi Nat (pi Nat (pi (app (app R #1) #0) (app (app (app (const Eq 1) Nat) (app f #2)) (app f #1)))))
+--expect accept
+theorem quot_lift : (app (app (app (const Eq 1) Nat) (app (app (app (app (app (app (const Quot.lift 1 1) Nat) R) Nat) f) hf) (app (app (app (const Quot.mk 1) Nat) R) (lit 3)))) (app f (lit 3))) := (app (app (const Eq.refl 1) Nat) (app f (lit 3)))
+--expect reject
+theorem quot_lift_bad : (app (app (app (const Eq 1) Nat) (app (app (app (app (app (app (const Quot.lift 1 1) Nat) R) Nat) f) hf) (app (app (app (const Quot.mk 1) Nat) R) (lit 3)))) (app f (lit 4))) := (app (app (const Eq.refl 1) Nat) (app f (lit 4)))
+--expect reject
+theorem quot_lift_stuck : (pi (app (app (const Quot 1) Nat) R) (app (app (app (const Eq 1) Nat) (app (app (app (app (app (app (const Quot.lift 1 1) Nat) R) Nat) f) hf) #0)) (app f (lit 3)))) := (lam (app (app (const Quot 1) Nat) R) (app (app (const Eq.refl 1) Nat) (app f (lit 3))))
+--expect accept
+axiom Pq : (pi (app (app (const Quot 1) Nat) R) (sort 0))
+--expect accept
+axiom hp : (pi Nat (app Pq (app (app (app (const Quot.mk 1) Nat) R) #0)))
+--expect accept
+theorem quot_ind : (pi (app (app (const Quot 1) Nat) R) (app Pq #0)) := (lam (app (app (const Quot 1) Nat) R) (app (app (app (app (app (const Quot.ind 1) Nat) R) Pq) hp) #0))
+--expect reject
+theorem quot_lift_no_proof : (app (app (app (const Eq 1) Nat) (app (app (app (app (app (app (const Quot.lift 1 1) Nat) R) Nat) f) f) (app (app (app (const Quot.mk 1) Nat) R) (lit 3)))) (app f (lit 3))) := (app (app (const Eq.refl 1) Nat) (app f (lit 3)))

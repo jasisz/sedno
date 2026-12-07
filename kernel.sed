@@ -19,6 +19,8 @@
 #                                                       of field i (unary) of t
 #   #i..     bound variable, de Bruijn index in unary (# = 0, #ii = 2)
 #   @i..     free variable      N:L1:L2  constant N at universe levels L1 L2
+#   +D..     Nat literal (decimal)        "C.C..   String literal (code points;
+#            uB,B.. a character still in UTF-8 bytes)
 # Levels: 0, s<L> succ, m<L,L> max, i<L,L> imax, 'u' parameter u.
 # Every node has a fixed arity, so the closing parentheses carry no information
 # and are dropped.  A finished task leaves its result as a frame '=VALUE;' for
@@ -83,6 +85,10 @@ s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\(!['<>,0-9A-Za-z_.]* \)/sc|
 t scan
 s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\([#%]i* \)/sc|ck|\1|\2|\3|\4\5|/
 t scan
+s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\(+[0-9][0-9]* \)/sc|ck|\1|\2|\3|\4\5|/
+t scan
+s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\("[0-9u,.]* \)/sc|ck|\1|\2|\3|\4\5|/
+t scan
 s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\([A-Za-z_][A-Za-z0-9_.]*\(:['<>,0-9A-Za-z_.]*\)* \)/sc|ck|\1|\2|\3|\4\5|/
 t scan
 # any other atom is copied as it is
@@ -109,9 +115,9 @@ t top
 
 # ------------------------------------------------------ universe parameters --
 # ui|:u:v|:L1:L2|TERM;  returns =TERM with u:=L1, v:=L2 (all at once).
-# The levels put in are written with " instead of ', so a later parameter
-# never matches inside them; at the end every " turns back into '.
-s/^\(ui|[^|]*|[^|']*\)'/\1"/
+# The levels put in are written with ^ instead of ', so a later parameter
+# never matches inside them; at the end every ^ turns back into '.
+s/^\(ui|[^|]*|[^|']*\)'/\1^/
 t top
 s/^ui|:\([^:|]*\)\([^|]*\)|:\([^:|]*\)\([^|]*\)|\([^;]*\)'\1'/ui|:\1\2|:\3\4|\5\3/
 t top
@@ -119,7 +125,7 @@ s/^ui|:[^:|]*\([^|]*\)|:[^:|]*\([^|]*\)|/ui|\1|\2|/
 t top
 /^ui|||/{
 s/^ui|||\([^;]*\);/=\1;/
-y/"/'/
+y/^/'/
 b top
 }
 s/^ui|.*/REJECT: wrong number of universe levels/
@@ -186,9 +192,526 @@ t top
 s/^lq|[^;]*;/X|wrong number of universe levels;/
 t top
 
+# --------------------------------------------------------- Nat arithmetic --
+# Decimal arithmetic for Nat literals.  Numbers are digit strings with no
+# leading zeros ('0' is zero).  Every N.. frame returns =DIGITS; (=L;/=E;/=G;
+# for a comparison, =T;/=F; for a test).  The section works on the top frame
+# alone: the rest of the line waits in the hold space, so a step costs the
+# length of the numbers.  One digit at a time, through unary: a digit d
+# becomes d i's, a sum of digits is counted off by tens.
+/^N[A-Za-z0-9]*|/{
+h
+s/;.*/;/
+:ar
+# Nz|D;  drop leading zeros
+s/^Nz|0*\([0-9][0-9]*\);/=\1;/
+t ar
+s/^Nz|;/=0;/
+t ar
+# Na|A|B;  A+B.  Na|A|B|C|R;  C carry (c), R the digits done
+s/^Na|\([0-9]*\)|\([0-9]*\);/Na|\1|\2||;/
+t ar
+s/^Na|||c|\([0-9]*\);/Nz|1\1;/
+t ar
+s/^Na||||\([0-9]*\);/Nz|\1;/
+t ar
+# a number that ran out counts as 0
+s/^Na||\([0-9]\)/Na|0|\1/
+t ar
+s/^Na|\([0-9][0-9]*\)||/Na|\1|0|/
+t ar
+# last digits and carry to unary, then count off ten
+s/^Na|\([0-9]*\)\([0-9]\)|\([0-9]*\)\([0-9]\)|\(c*\)|/Nu|\1|\3|\5\2\4|/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)0/\1/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)1/\1i/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)2/\1ii/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)3/\1iii/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)4/\1iiii/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)5/\1iiiii/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)6/\1iiiiii/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)7/\1iiiiiii/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)8/\1iiiiiiii/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)9/\1iiiiiiiii/
+t ar
+s/^\(Nu|[^|]*|[^|]*|i*\)c/\1i/
+t ar
+s/^Nu|\([^|]*\)|\([^|]*\)|iiiiiiiiii\(i*\)|/Nv|\1|\2|\3|c|/
+t ar
+s/^Nu|\([^|]*\)|\([^|]*\)|\(i*\)|/Nv|\1|\2|\3||/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|iiiiiiiii|\(c*\)|/Na|\1|\2|\3|9/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|iiiiiiii|\(c*\)|/Na|\1|\2|\3|8/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|iiiiiii|\(c*\)|/Na|\1|\2|\3|7/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|iiiiii|\(c*\)|/Na|\1|\2|\3|6/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|iiiii|\(c*\)|/Na|\1|\2|\3|5/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|iiii|\(c*\)|/Na|\1|\2|\3|4/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|iii|\(c*\)|/Na|\1|\2|\3|3/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|ii|\(c*\)|/Na|\1|\2|\3|2/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)|i|\(c*\)|/Na|\1|\2|\3|1/
+t ar
+s/^Nv|\([^|]*\)|\([^|]*\)||\(c*\)|/Na|\1|\2|\3|0/
+t ar
+# Nc|A|B;  =L; =E; =G;  first the lengths, then the first different digit
+s/^Nc|\([0-9]*\)|\([0-9]*\);/Nl|\1|\2|\1|\2;/
+t ar
+s/^Nl|\([^|]*\)|\([^|]*\)|[0-9]\([0-9]*\)|[0-9]\([0-9]*\);/Nl|\1|\2|\3|\4;/
+t ar
+s/^Nl|[^|]*|[^|]*||[0-9][0-9]*;/=L;/
+t ar
+s/^Nl|[^|]*|[^|]*|[0-9][0-9]*|;/=G;/
+t ar
+s/^Nl|\([^|]*\)|\([^|]*\)||;/Nf|\1|\2;/
+t ar
+s/^Nf||;/=E;/
+t ar
+s/^Nf|\([0-9]\)\([0-9]*\)|\1\([0-9]*\);/Nf|\2|\3;/
+t ar
+s/^Nf|\([0-9]\)[0-9]*|\([0-9]\)[0-9]*;/Ny|\1\2|0123456789;/
+t ar
+# the digit met first in 0123456789 is the smaller
+s/^Ny|\([0-9]\)\([0-9]\)|[0-9]*\1[0-9]*\2[0-9]*;/=L;/
+t ar
+s/^Ny|[^;]*;/=G;/
+t ar
+# NS|A|B;  A-B, or 0 if B > A (Nat.sub)
+s/^NS|\([0-9]*\)|\([0-9]*\);/Nc|\1|\2;Ns|\1|\2;/
+t ar
+s/^=L;Ns|[^;]*;/=0;/
+t ar
+s/^=[EG];Ns|\([0-9]*\)|\([0-9]*\);/Nn|\1|\2||;/
+t ar
+# Nn|A|B|W|R;  A-B for A >= B; W borrow (w)
+s/^Nn||[0-9]*|w*|\([0-9]*\);/Nz|\1;/
+t ar
+s/^Nn|\([0-9][0-9]*\)||/Nn|\1|0|/
+t ar
+# ten plus the digit of A as i's, minus (digit of B, borrow) as j's
+s/^Nn|\([0-9]*\)\([0-9]\)|\([0-9]*\)\([0-9]\)|\(w*\)|/Nt|\1|\3|iiiiiiiiii\2-\4\5|/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)0/\1/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)1/\1i/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)2/\1ii/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)3/\1iii/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)4/\1iiii/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)5/\1iiiii/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)6/\1iiiiii/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)7/\1iiiiiii/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)8/\1iiiiiiii/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)9/\1iiiiiiiii/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)0/\1/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)1/\1j/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)2/\1jj/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)3/\1jjj/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)4/\1jjjj/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)5/\1jjjjj/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)6/\1jjjjjj/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)7/\1jjjjjjj/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)8/\1jjjjjjjj/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)9/\1jjjjjjjjj/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*-j*\)w/\1j/
+t ar
+s/^\(Nt|[^|]*|[^|]*|i*\)i-j/\1-/
+t ar
+s/^Nt|\([^|]*\)|\([^|]*\)|iiiiiiiiii\(i*\)-|/Nx|\1|\2|\3||/
+t ar
+s/^Nt|\([^|]*\)|\([^|]*\)|\(i*\)-|/Nx|\1|\2|\3|w|/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|iiiiiiiii|\(w*\)|/Nn|\1|\2|\3|9/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|iiiiiiii|\(w*\)|/Nn|\1|\2|\3|8/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|iiiiiii|\(w*\)|/Nn|\1|\2|\3|7/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|iiiiii|\(w*\)|/Nn|\1|\2|\3|6/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|iiiii|\(w*\)|/Nn|\1|\2|\3|5/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|iiii|\(w*\)|/Nn|\1|\2|\3|4/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|iii|\(w*\)|/Nn|\1|\2|\3|3/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|ii|\(w*\)|/Nn|\1|\2|\3|2/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)|i|\(w*\)|/Nn|\1|\2|\3|1/
+t ar
+s/^Nx|\([^|]*\)|\([^|]*\)||\(w*\)|/Nn|\1|\2|\3|0/
+t ar
+# Nm|A|B;  A*B: for each digit d of B (from the right) add A*d, shifted.  NM|A|B|ZEROS|ACC;
+s/^Nm|\([0-9]*\)|\([0-9]*\);/NM|\1|\2||0;/
+t ar
+s/^NM|[^|]*||[^|]*|\([0-9]*\);/=\1;/
+t ar
+s/^NM|\([0-9]*\)|\([0-9]*\)\([0-9]\)|\([0-9]*\)|\([0-9]*\);/NK|\1\4|\3|0;N8|\1|\2|\40|\5;/
+t ar
+# NK|X|d|SUM;  X*d by d additions
+s/^NK|\([0-9]*\)|0|/NJ|\1||/
+t ar
+s/^NK|\([0-9]*\)|1|/NJ|\1|i|/
+t ar
+s/^NK|\([0-9]*\)|2|/NJ|\1|ii|/
+t ar
+s/^NK|\([0-9]*\)|3|/NJ|\1|iii|/
+t ar
+s/^NK|\([0-9]*\)|4|/NJ|\1|iiii|/
+t ar
+s/^NK|\([0-9]*\)|5|/NJ|\1|iiiii|/
+t ar
+s/^NK|\([0-9]*\)|6|/NJ|\1|iiiiii|/
+t ar
+s/^NK|\([0-9]*\)|7|/NJ|\1|iiiiiii|/
+t ar
+s/^NK|\([0-9]*\)|8|/NJ|\1|iiiiiiii|/
+t ar
+s/^NK|\([0-9]*\)|9|/NJ|\1|iiiiiiiii|/
+t ar
+s/^NJ|\([0-9]*\)|i\(i*\)|\([0-9]*\);/Na|\3|\1||;NI|\1|\2;/
+t ar
+s/^=\([0-9]*\);NI|\([0-9]*\)|\(i*\);/NJ|\2|\3|\1;/
+t ar
+s/^NJ|[0-9]*||\([0-9]*\);/=\1;/
+t ar
+s/^=\([0-9]*\);N8|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\);/Na|\5|\1||;N9|\2|\3|\4;/
+t ar
+s/^=\([0-9]*\);N9|\([0-9]*\)|\([0-9]*\)|\([0-9]*\);/NM|\2|\3|\4|\1;/
+t ar
+# Nd|A|B; Nr|A|B;  A/B and A%B (B = 0: 0 and A), by long division:
+s/^Nd|[0-9]*|0;/=0;/
+t ar
+s/^Nr|\([0-9]*\)|0;/=\1;/
+t ar
+# ND|B|A|REM|Q|d/r;  bring down the next digit of A
+s/^Nd|\([0-9]*\)|\([0-9]*\);/ND|\2|\1|0||d;/
+t ar
+s/^Nr|\([0-9]*\)|\([0-9]*\);/ND|\2|\1|0||r;/
+t ar
+s/^ND|[^|]*||\([0-9]*\)|[0-9]*|r;/=\1;/
+t ar
+s/^ND|[^|]*||[0-9]*|\([0-9]*\)|d;/Nz|\1;/
+t ar
+s/^ND|\([0-9]*\)|\([0-9]\)\([0-9]*\)|0|\([0-9]*\)|\([dr]\);/NF|\1|\3|\2|\4|\5|;/
+t ar
+s/^ND|\([0-9]*\)|\([0-9]\)\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\);/NF|\1|\3|\4\2|\5|\6|;/
+t ar
+# NF|B|A|REM|Q|d/r|K;  subtract B while it fits, K counts
+s/^NF|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|\(i*\);/Nc|\3|\1;NG|\1|\2|\3|\4|\5|\6;/
+t ar
+s/^=[EG];NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|\(i*\);/Nn|\3|\1||;NH|\1|\2|\4|\5|\6i;/
+t ar
+s/^=\([0-9]*\);NH|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|\(i*\);/NF|\2|\3|\1|\4|\5|\6;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|iiiiiiiii;/ND|\1|\2|\3|\49|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|iiiiiiii;/ND|\1|\2|\3|\48|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|iiiiiii;/ND|\1|\2|\3|\47|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|iiiiii;/ND|\1|\2|\3|\46|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|iiiii;/ND|\1|\2|\3|\45|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|iiii;/ND|\1|\2|\3|\44|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|iii;/ND|\1|\2|\3|\43|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|ii;/ND|\1|\2|\3|\42|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|i;/ND|\1|\2|\3|\41|\5;/
+t ar
+s/^=L;NG|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([0-9]*\)|\([dr]\)|;/ND|\1|\2|\3|\40|\5;/
+t ar
+# Nh|A;  A/2, digit by digit from the left with the remainder r
+s/^Nh|\([0-9]*\);/NX|\1||0;/
+t ar
+s/^NX||\([0-9]*\)|[01];/Nz|\1;/
+t ar
+s/^NX|0\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\20|0;/
+t ar
+s/^NX|1\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\20|1;/
+t ar
+s/^NX|2\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\21|0;/
+t ar
+s/^NX|3\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\21|1;/
+t ar
+s/^NX|4\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\22|0;/
+t ar
+s/^NX|5\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\22|1;/
+t ar
+s/^NX|6\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\23|0;/
+t ar
+s/^NX|7\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\23|1;/
+t ar
+s/^NX|8\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\24|0;/
+t ar
+s/^NX|9\([0-9]*\)|\([0-9]*\)|0;/NX|\1|\24|1;/
+t ar
+s/^NX|0\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\25|0;/
+t ar
+s/^NX|1\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\25|1;/
+t ar
+s/^NX|2\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\26|0;/
+t ar
+s/^NX|3\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\26|1;/
+t ar
+s/^NX|4\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\27|0;/
+t ar
+s/^NX|5\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\27|1;/
+t ar
+s/^NX|6\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\28|0;/
+t ar
+s/^NX|7\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\28|1;/
+t ar
+s/^NX|8\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\29|0;/
+t ar
+s/^NX|9\([0-9]*\)|\([0-9]*\)|1;/NX|\1|\29|1;/
+t ar
+# Nb|A;  A in binary, most significant bit first
+s/^Nb|0;/=0;/
+t ar
+s/^Nb|\([0-9]*\);/NB|\1|;/
+t ar
+s/^NB|0|\([01]*\);/=\1;/
+t ar
+s/^NB|\([0-9]*[13579]\)|\([01]*\);/Nh|\1;N0|1\2;/
+t ar
+s/^NB|\([0-9]*\)|\([01]*\);/Nh|\1;N0|0\2;/
+t ar
+s/^=\([0-9]*\);N0|\([01]*\);/NB|\1|\2;/
+t ar
+# Ni|BITS;  back to decimal: double, add the bit
+s/^Ni|\([01]*\);/Ni|\1|0;/
+t ar
+s/^Ni||\([0-9]*\);/=\1;/
+t ar
+s/^Ni|\([01]\)\([01]*\)|\([0-9]*\);/Na|\3|\3||;Nj|\1|\2;/
+t ar
+s/^=\([0-9]*\);Nj|1|\([01]*\);/Na|\1|1||;Nj|0|\2;/
+t ar
+s/^=\([0-9]*\);Nj|0|\([01]*\);/Ni|\2|\1;/
+t ar
+# Nwa|A|B; Nwo|..; Nwx|..;  and, or, xor bit by bit from the right
+s/^Nw\([aox]\)|\([0-9]*\)|\([0-9]*\);/Nb|\2;NU|\1|\3;/
+t ar
+s/^=\([01]*\);NU|\([aox]\)|\([0-9]*\);/Nb|\3;NT|\2|\1;/
+t ar
+s/^=\([01]*\);NT|\([aox]\)|\([01]*\);/NV|\2|\3|\1|;/
+t ar
+s/^NV|[aox]|||\([01]*\);/Ni|\1;/
+t ar
+s/^NV|\([aox]\)||\([01]\)/NV|\1|0|\2/
+t ar
+s/^NV|\([aox]\)|\([01][01]*\)||/NV|\1|\2|0|/
+t ar
+s/^NV|a|\([01]*\)1|\([01]*\)1|/NV|a|\1|\2|1/
+t ar
+s/^NV|a|\([01]*\)[01]|\([01]*\)[01]|/NV|a|\1|\2|0/
+t ar
+s/^NV|o|\([01]*\)0|\([01]*\)0|/NV|o|\1|\2|0/
+t ar
+s/^NV|o|\([01]*\)[01]|\([01]*\)[01]|/NV|o|\1|\2|1/
+t ar
+s/^NV|x|\([01]*\)\([01]\)|\([01]*\)\2|/NV|x|\1|\3|0/
+t ar
+s/^NV|x|\([01]*\)[01]|\([01]*\)[01]|/NV|x|\1|\2|1/
+t ar
+# Np|A|K;  A^K by K multiplications
+s/^Np|\([0-9]*\)|\([0-9]*\);/NY|\1|\2|1;/
+t ar
+s/^NY|[0-9]*|0|\([0-9]*\);/=\1;/
+t ar
+s/^NY|\([0-9]*\)|\([0-9]*\)|\([0-9]*\);/NS|\2|1;N1|\1|\3;/
+t ar
+s/^=\([0-9]*\);N1|\([0-9]*\)|\([0-9]*\);/Nm|\3|\2;N2|\2|\1;/
+t ar
+s/^=\([0-9]*\);N2|\([0-9]*\)|\([0-9]*\);/NY|\2|\3|\1;/
+t ar
+# NL|A|K; NR|A|K;  A*2^K, A/2^K
+s/^NL|\([0-9]*\)|\([0-9]*\);/Np|2|\2;N3|\1;/
+t ar
+s/^=\([0-9]*\);N3|\([0-9]*\);/Nm|\2|\1;/
+t ar
+s/^NR|\([0-9]*\)|\([0-9]*\);/Np|2|\2;N4|\1;/
+t ar
+s/^=\([0-9]*\);N4|\([0-9]*\);/Nd|\2|\1;/
+t ar
+# NO|A;  log2 (0 for 0): halve until 1, counting
+s/^NO|\([0-9]*\);/NO|\1|0;/
+t ar
+s/^NO|[01]|\([0-9]*\);/=\1;/
+t ar
+s/^NO|\([0-9]*\)|\([0-9]*\);/Nh|\1;N5|\2;/
+t ar
+s/^=\([0-9]*\);N5|\([0-9]*\);/Na|\2|1||;N6|\1;/
+t ar
+s/^=\([0-9]*\);N6|\([0-9]*\);/NO|\2|\1;/
+t ar
+# Ng|A|B;  gcd, by Euclid
+s/^Ng|\([0-9]*\)|0;/=\1;/
+t ar
+s/^Ng|\([0-9]*\)|\([0-9]*\);/Nr|\1|\2;N7|\2;/
+t ar
+s/^=\([0-9]*\);N7|\([0-9]*\);/Ng|\2|\1;/
+t ar
+# Nq|A|B;  A == B;  Ne|A|B;  A <= B
+s/^Nq|\([0-9]*\)|\1;/=T;/
+t ar
+s/^Nq|[^;]*;/=F;/
+t ar
+s/^Ne|\([0-9]*\)|\([0-9]*\);/Nc|\1|\2;NA;/
+t ar
+s/^=G;NA;/=F;/
+t ar
+s/^=[LE];NA;/=T;/
+t ar
+/^=[^;|]*;$/!s/^/REJECT: arithmetic stuck at /
+G
+/^REJECT/s/\n.*//
+s/^\([^;]*;\)\n[^;]*;/\1/
+b top
+}
+
+
 # ------------------------------------------------------------------- whnf --
 # wh|TERM;  returns =TERM';  reduced until its head is stuck.
 # A head redex sits after the leading '(A ' tokens (the spine).
+
+# Nat literals.  Nat.succ of a literal, and Nat.add .. Nat.log2 of literals
+# (or Nat.zero), compute in decimal (the arithmetic section); if an argument
+# does not reduce to a literal, the definition unfolds as usual (wD: whnf
+# without this rule).  L8 turns the answer into a literal or a Bool.
+s/^wh|(A Nat.succ \([^;]*\);/wh|\1;L1|(A Nat.succ \1;/
+t top
+s/^=+\([0-9]*\) ;L1|[^;]*;/Na|\1|1;L8;/
+t top
+s/^=Nat.zero ;L1|[^;]*;/=+1 ;/
+t top
+s/^=[^;]*;L1|\([^;]*\);/=\1;/
+t top
+s/^wh|(A (A Nat.add \([^;]*\);/L4|Na|\1|(A (A Nat.add \1;/
+t top
+s/^wh|(A (A Nat.sub \([^;]*\);/L4|NS|\1|(A (A Nat.sub \1;/
+t top
+s/^wh|(A (A Nat.mul \([^;]*\);/L4|Nm|\1|(A (A Nat.mul \1;/
+t top
+s/^wh|(A (A Nat.div \([^;]*\);/L4|Nd|\1|(A (A Nat.div \1;/
+t top
+s/^wh|(A (A Nat.mod \([^;]*\);/L4|Nr|\1|(A (A Nat.mod \1;/
+t top
+s/^wh|(A (A Nat.gcd \([^;]*\);/L4|Ng|\1|(A (A Nat.gcd \1;/
+t top
+s/^wh|(A (A Nat.beq \([^;]*\);/L4|Nq|\1|(A (A Nat.beq \1;/
+t top
+s/^wh|(A (A Nat.ble \([^;]*\);/L4|Ne|\1|(A (A Nat.ble \1;/
+t top
+s/^wh|(A (A Nat.land \([^;]*\);/L4|Nwa|\1|(A (A Nat.land \1;/
+t top
+s/^wh|(A (A Nat.lor \([^;]*\);/L4|Nwo|\1|(A (A Nat.lor \1;/
+t top
+s/^wh|(A (A Nat.xor \([^;]*\);/L4|Nwx|\1|(A (A Nat.xor \1;/
+t top
+s/^wh|(A (A Nat.shiftLeft \([^;]*\);/L4|NL|\1|(A (A Nat.shiftLeft \1;/
+t top
+s/^wh|(A (A Nat.shiftRight \([^;]*\);/L4|NR|\1|(A (A Nat.shiftRight \1;/
+t top
+s/^wh|(A (A Nat.pow \([^;]*\);/L4|Np|\1|(A (A Nat.pow \1;/
+t top
+s/^wh|(A Nat.log2 \([^;]*\);/wh|\1;L9|(A Nat.log2 \1;/
+t top
+s/^=+\([0-9]*\) ;L9|[^;]*;/NO|\1;L8;/
+t top
+s/^=Nat.zero ;L9|[^;]*;/=+0 ;/
+t top
+s/^=[^;]*;L9|\([^;]*\);/wD|\1;/
+t top
+# L4|OP|ARGS|ORIG;  split the two arguments, reduce each (L6, L7)
+s/^L4|\(N[^|]*\)|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\2;L5|\1|\3;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);L5|\([^|;]*\)|\([^|;]*\);/wh|\1;L6|\3|\2|\4;/
+t top
+s/^=Nat.zero ;L6|/=+0 ;L6|/
+t top
+s/^=+\([0-9]*\) ;L6|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\3;L7|\2|\1|\4;/
+t top
+s/^=[^;]*;L6|[^|;]*|[^|;]*|\([^|;]*\);/wD|\1;/
+t top
+s/^=Nat.zero ;L7|/=+0 ;L7|/
+t top
+s/^=+\([0-9]*\) ;L7|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/\2|\3|\1;L8;/
+t top
+s/^=[^;]*;L7|[^|;]*|[^|;]*|\([^|;]*\);/wD|\1;/
+t top
+s/^=\([0-9][0-9]*\);L8;/=+\1 ;/
+t top
+s/^=T;L8;/=Bool.true ;/
+t top
+s/^=F;L8;/=Bool.false ;/
+t top
+# a literal as a constructor: 0 is Nat.zero, n+1 is Nat.succ n (L0)
+s/^=\([0-9][0-9]*\);L0;/=(A Nat.succ +\1 ;/
+t top
+# a String literal as constructors: String.ofList [Char.ofNat c, ..]
+# S1|CODES|OUT;  (a character in UTF-8 bytes uB,B,..: S2..S5 decode it)
+s/^S1|\([0-9][0-9]*\)\.\{0,1\}\([0-9u,.]*\)|\([^|;]*\);/S1|\2|\3(A (A (A List.cons:0 Char (A Char.ofNat +\1 ;/
+t top
+s/^S1||\([^|;]*\);/=(A String.ofList \1(A List.nil:0 Char ;/
+t top
+s/^S1|u\([0-9]*\),\([0-9]*\)\./NS|\1|192;S3|,\2|/
+t top
+s/^S1|u\([0-9]*\),\([0-9]*\)|/NS|\1|192;S3|,\2||/
+t top
+s/^S1|u\([0-9]*\),\([0-9]*\),\([0-9]*\)\./NS|\1|224;S3|,\2,\3|/
+t top
+s/^S1|u\([0-9]*\),\([0-9]*\),\([0-9]*\)|/NS|\1|224;S3|,\2,\3||/
+t top
+s/^S1|u\([0-9]*\),\([0-9]*\),\([0-9]*\),\([0-9]*\)\./NS|\1|240;S3|,\2,\3,\4|/
+t top
+s/^S1|u\([0-9]*\),\([0-9]*\),\([0-9]*\),\([0-9]*\)|/NS|\1|240;S3|,\2,\3,\4||/
+t top
+s/^=\([0-9]*\);S3|,\([0-9]*\)\([^|;]*\)|/Nm|\1|64;S4|\2|\3|/
+t top
+s/^=\([0-9]*\);S4|\([0-9]*\)|/NS|\2|128;S5|\1|/
+t top
+s/^=\([0-9]*\);S5|\([0-9]*\)|/Na|\2|\1;S3|/
+t top
+s/^=\([0-9]*\);S3||\([^|;]*\)|/S1|\1.\2|/
+t top
 
 # beta: (A (L T B a  ->  B[a]      (bt/bb/ba split T, B, a; bw rebuilds)
 s/^wh|\(\((A \)*\)(A (L \([^;]*\);/sc|sp|n||||\3;bt|\1;/
@@ -244,6 +767,13 @@ t top
 # result: RHS applied to the arguments before the major, then to the fields
 s/^=\([^|;]*\);if|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);id|[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/wh|\5\4\2\1\6\3\7;/
 t top
+# a literal major premise: as constructors
+s/^=+0 ;id|/=Nat.zero ;id|/
+t top
+s/^=+\([0-9]*\) ;id|/NS|\1|1;L0;id|/
+t top
+s/^="\([0-9u,.]*\) ;id|/S1|\1|;id|/
+t top
 # K-like recursor (an equality-like Prop: one constructor, no fields): the
 # major premise need not be a constructor.  From its type I params indices
 # build C params; if that has the major's type, use it (an attempt: if not,
@@ -278,6 +808,8 @@ t top
 # fields); otherwise stuck
 s/^wh|\(\((A \)*\)(J \([^ ]*\) \(%i*\) \([^;]*\);/sc|sp|n||||\5;w1|\1|\3|\4;/
 t top
+s/^="\([0-9u,.]*\) ;w2|/S1|\1|;w2|/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);w1|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\1;w2|\3|\4|\5|\2;/
 t top
 s/^=\((A \)*\([^ (!#@|;:][^ |;:]*\)[^ |;]* \([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{S \5|\2|\([^|}]*\)|.*\)$/w3|\9\6|\3|\4|\7;\8/
@@ -297,12 +829,12 @@ t top
 s/^=\([^|;]*\)|[^|;]*;w5|\([^|;]*\)|\([^|;]*\);/wh|\2\1\3;/
 t top
 # delta: unfold a definition at the head, at the given levels
-s/^wh|\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* \([^;]*\);\(.*{d \3|\([^|}]*\)|[^|}]*|\([^}]*\)}.*\)$/ui|\7|\4|\8;dw|\1|\5;\6/
+s/^w[hD]|\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* \([^;]*\);\(.*{d \3|\([^|}]*\)|[^|}]*|\([^}]*\)}.*\)$/ui|\7|\4|\8;dw|\1|\5;\6/
 t top
 s/^=\([^|;]*\);dw|\([^|;]*\)|\([^|;]*\);/wh|\2\1\3;/
 t top
 # nothing applies: weak head normal form
-s/^wh|\([^;]*\);/=\1;/
+s/^w[hD]|\([^;]*\);/=\1;/
 t top
 
 # ------------------------------------------------------ definitional equality
@@ -336,6 +868,25 @@ t top
 s/^=\([^|;]*\);ef|\([^|;]*\)|\([^|;]*\);/sc|in|n||\2||\3;eg|\1;/
 t top
 s/^=\([^|;]*\);eg|\([^|;]*\);/eq|\2|\1;/
+t top
+# literals against constructors: 0 is Nat.zero, n+1 is Nat.succ n; a String
+# literal is String.ofList of its characters
+s/^ew|+0 |Nat.zero ;//
+t top
+s/^ew|Nat.zero |+0 ;//
+t top
+s/^ew|+\([1-9][0-9]*\) |\([^+][^|;]*\);/NS|\1|1;L0;ey|\2;/
+t top
+s/^ew|\([^+][^|;]*\)|+\([1-9][0-9]*\) ;/NS|\2|1;L0;ey|\1;/
+t top
+s/^ew|"\([0-9u,.]*\) |\([^"][^|;]*\);/S1|\1|;ex|\2;/
+t top
+s/^ew|\([^"][^|;]*\)|"\([0-9u,.]*\) ;/S1|\2|;ex|\1;/
+t top
+s/^=\([^|;]*\);ex|\([^|;]*\);/eq|\1|\2;/
+t top
+# (Nat.succ n is compared as it stands: whnf would make it a literal again)
+s/^=\([^|;]*\);ey|\([^|;]*\);/ew|\1|\2;/
 t top
 # two projections of one field: equal structures
 s/^ew|(J \([^ ]* %i* \)\([^|;]*\)|(J \1\([^|;]*\);/eq|\2|\3;/
@@ -421,6 +972,11 @@ t top
 # ty|TERM;  returns =TYPE;
 # Sort u : Sort (succ u)
 s/^ty|!\([^ |;]*\) ;/=!s<\1> ;/
+t top
+# literals: Nat and String
+s/^ty|+[0-9][0-9]* ;/=Nat ;/
+t top
+s/^ty|"[0-9u,.]* ;/=String ;/
 t top
 # free variable: its type is in the local context
 s/^ty|\(@i*\) ;\(.*{x \1|\([^}]*\)}.*\)$/=\3;\2/
@@ -995,6 +1551,14 @@ t top
 s/^decl|[a-z]*|\([^|;]*\)|.*{[adtR] \1|.*/REJECT: \1 is already declared/
 t top
 s/^decl|[a-z]*|[^|;]*|[^|;]*:\([^:|;]*\)[^|;]*:\1[:|].*/REJECT: universe parameter \1 twice/
+t top
+# quot: Lean's built-in quotients, with their fixed types, once Eq is Lean's
+# Eq.  Quot.lift f h (Quot.mk r a) reduces to f a, Quot.ind h (Quot.mk r a)
+# to h a: recursor-like entries {R}{r} (the rule's right-hand side takes the
+# arguments before Quot.mk, then a)
+s/^decl|quot|[^;]*;\(.*{a Eq|:\([^:|]*\)|(P !'\2' (P # (P #i !0 |}.*{a Eq.refl|:\([^:|]*\)|(P !'\3' (P # (A (A (A Eq:'\3' #i # # |}.*\)$/ok|{a Quot|:u|(P !'u' (P (P # (P #i !0 !'u' |}{a Quot.mk|:u|(P !'u' (P (P # (P #i !0 (P #i (A (A Quot:'u' #ii #i |}{a Quot.lift|:u:v|(P !'u' (P (P # (P #i !0 (P !'v' (P (P #ii #i (P (P #iii (P #iiii (P (A (A #iiii #i # (A (A (A Eq:'v' #iiii (A #iii #ii (A #iii #i (P (A (A Quot:'u' #iiii #iii #iii |}{a Quot.ind|:u|(P !'u' (P (P # (P #i !0 (P (P (A (A Quot:'u' #i # !0 (P (P #ii (A #i (A (A (A Quot.mk:'u' #iii #ii # (P (A (A Quot:'u' #iii #ii (A #ii # |}{R Quot.lift|(A (A (A (A (A |(A (A }{r Quot.lift|Quot.mk|(L !0 (L !0 (L !0 (L !0 (L !0 (L !0 (A #ii # }{R Quot.ind|(A (A (A (A |(A (A }{r Quot.ind|Quot.mk|(L !0 (L !0 (L !0 (L !0 (L !0 (A #i # };\1/
+t top
+s/^decl|quot|.*/REJECT: quotients need Lean's Eq and Eq.refl first/
 t top
 # an inductive declaration goes on to the inductive section above
 s/^decl|inductive|/dN|/

@@ -6,9 +6,16 @@
 #     with NAME2 : TYPE2 | C3 : T3 ..                     (mutual types)
 # Terms: (sort L) (const N L..) (app F A) (lam T B) (pi T B) (let T V B) #N Name
 #        (proj I N T)   field N (from 0) of T, a term of structure type I
+#        (lit 123)  a Nat literal;  (str "abc")  a String literal
+#   quot     Lean's built-in quotient types (needs Eq first)
 # Levels: N (a digit), u, (succ L), (max L L), (imax L L).
 # Output: decl|KIND|NAME|:u:v|TYPE|VALUE;  in the kernel's Polish notation.
 
+# quot: the built-in quotient declaration (no name, no type)
+/^quot *$/{
+s/.*/decl|quot|Quot|;/
+b
+}
 # one space between tokens, '(' glued to its keyword, ')' a token of its own
 s/(/ (/g
 s/)/ ) /g
@@ -16,6 +23,8 @@ s/[ 	][ 	]*/ /g
 s/^ //
 s/ $//
 s/( */(/g
+# Nat literals (lit 123) become the token +123
+s/(lit \([0-9][0-9]*\) )/+\1/g
 # the field number of a projection becomes %N (unary further down)
 s/(proj \([^ ()]*\) \([0-9]\) /(proj \1 %\2 /g
 

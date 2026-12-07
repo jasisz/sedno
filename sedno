@@ -22,7 +22,7 @@ for f in "$@"; do
       --expect\ *) expect=${line#--expect }; continue ;;
       --*|'') continue ;;
     esac
-    task=$(printf '%s\n' "$line" | $SED -f "$here/parse.sed")
+    task=$(printf '%s\n' "$line" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed")
     name=$(printf '%s\n' "$task" | $SED -e 's/^decl|[^|]*|\([^|]*\)|.*/\1/')
     out=$(printf '%s~@i~%s\n' "$task" "$env" | $SED -f "$kernel")
     case $out in

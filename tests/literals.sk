@@ -1,0 +1,95 @@
+-- Phase 4: Nat literals and their arithmetic (in sed, decimal).
+-- Each operation needs its definition in the environment (here as axioms:
+-- the kernel computes on literals, it does not unfold these).
+--expect accept
+inductive Bool 0 : (sort 1) | Bool.false : Bool | Bool.true : Bool
+--expect accept
+axiom Nat.sub : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.mul : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.div : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.mod : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.gcd : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.beq : (pi Nat (pi Nat Bool))
+--expect accept
+axiom Nat.ble : (pi Nat (pi Nat Bool))
+--expect accept
+axiom Nat.land : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.lor : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.xor : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.shiftLeft : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.shiftRight : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.pow : (pi Nat (pi Nat Nat))
+--expect accept
+axiom Nat.log2 : (pi Nat Nat)
+
+--expect accept
+theorem lit_zero : (app (app (app (const Eq 1) Nat) (lit 0)) Nat.zero) := (app (app (const Eq.refl 1) Nat) Nat.zero)
+--expect accept
+theorem lit_two : (app (app (app (const Eq 1) Nat) (lit 2)) (app Nat.succ (app Nat.succ Nat.zero))) := (app (app (const Eq.refl 1) Nat) (lit 2))
+--expect reject
+theorem lit_two_bad : (app (app (app (const Eq 1) Nat) (lit 2)) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (lit 2))
+--expect accept
+theorem succ_lit : (app (app (app (const Eq 1) Nat) (app Nat.succ (lit 99))) (lit 100)) := (app (app (const Eq.refl 1) Nat) (lit 100))
+--expect accept
+theorem add_big : (app (app (app (const Eq 1) Nat) (app (app Nat.add (lit 99999999999999999999)) (lit 1))) (lit 100000000000000000000)) := (app (app (const Eq.refl 1) Nat) (lit 100000000000000000000))
+--expect reject
+theorem add_big_bad : (app (app (app (const Eq 1) Nat) (app (app Nat.add (lit 99999999999999999999)) (lit 1))) (lit 10000000000000000000)) := (app (app (const Eq.refl 1) Nat) (lit 100000000000000000000))
+--expect accept
+theorem add_zero_ctor : (app (app (app (const Eq 1) Nat) (app (app Nat.add (lit 5)) Nat.zero)) (lit 5)) := (app (app (const Eq.refl 1) Nat) (lit 5))
+--expect accept
+theorem sub_trunc : (app (app (app (const Eq 1) Nat) (app (app Nat.sub (lit 3)) (lit 5))) (lit 0)) := (app (app (const Eq.refl 1) Nat) (lit 0))
+--expect accept
+theorem sub : (app (app (app (const Eq 1) Nat) (app (app Nat.sub (lit 1000)) (lit 1))) (lit 999)) := (app (app (const Eq.refl 1) Nat) (lit 999))
+--expect accept
+theorem mul : (app (app (app (const Eq 1) Nat) (app (app Nat.mul (lit 123456789)) (lit 987654321))) (lit 121932631112635269)) := (app (app (const Eq.refl 1) Nat) (lit 121932631112635269))
+--expect reject
+theorem mul_bad : (app (app (app (const Eq 1) Nat) (app (app Nat.mul (lit 123456789)) (lit 987654321))) (lit 121932631112635268)) := (app (app (const Eq.refl 1) Nat) (lit 121932631112635268))
+--expect accept
+theorem div : (app (app (app (const Eq 1) Nat) (app (app Nat.div (lit 1000000)) (lit 7))) (lit 142857)) := (app (app (const Eq.refl 1) Nat) (lit 142857))
+--expect accept
+theorem div_zero : (app (app (app (const Eq 1) Nat) (app (app Nat.div (lit 5)) (lit 0))) (lit 0)) := (app (app (const Eq.refl 1) Nat) (lit 0))
+--expect accept
+theorem mod : (app (app (app (const Eq 1) Nat) (app (app Nat.mod (lit 1000000)) (lit 7))) (lit 1)) := (app (app (const Eq.refl 1) Nat) (lit 1))
+--expect accept
+theorem mod_zero : (app (app (app (const Eq 1) Nat) (app (app Nat.mod (lit 5)) (lit 0))) (lit 5)) := (app (app (const Eq.refl 1) Nat) (lit 5))
+--expect accept
+theorem gcd : (app (app (app (const Eq 1) Nat) (app (app Nat.gcd (lit 462)) (lit 1071))) (lit 21)) := (app (app (const Eq.refl 1) Nat) (lit 21))
+--expect accept
+theorem beq_t : (app (app (app (const Eq 1) Bool) (app (app Nat.beq (lit 7)) (lit 7))) Bool.true) := (app (app (const Eq.refl 1) Bool)  Bool.true)
+--expect reject
+theorem beq_f : (app (app (app (const Eq 1) Bool) (app (app Nat.beq (lit 7)) (lit 8))) Bool.true) := (app (app (const Eq.refl 1) Bool)  Bool.true)
+--expect accept
+theorem ble_t : (app (app (app (const Eq 1) Bool) (app (app Nat.ble (lit 9)) (lit 10))) Bool.true) := (app (app (const Eq.refl 1) Bool)  Bool.true)
+--expect accept
+theorem ble_f : (app (app (app (const Eq 1) Bool) (app (app Nat.ble (lit 10)) (lit 9))) Bool.false) := (app (app (const Eq.refl 1) Bool)  Bool.false)
+--expect accept
+theorem land : (app (app (app (const Eq 1) Nat) (app (app Nat.land (lit 12)) (lit 10))) (lit 8)) := (app (app (const Eq.refl 1) Nat) (lit 8))
+--expect accept
+theorem lor : (app (app (app (const Eq 1) Nat) (app (app Nat.lor (lit 12)) (lit 10))) (lit 14)) := (app (app (const Eq.refl 1) Nat) (lit 14))
+--expect accept
+theorem xor : (app (app (app (const Eq 1) Nat) (app (app Nat.xor (lit 12)) (lit 10))) (lit 6)) := (app (app (const Eq.refl 1) Nat) (lit 6))
+--expect accept
+theorem shl : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftLeft (lit 3)) (lit 4))) (lit 48)) := (app (app (const Eq.refl 1) Nat) (lit 48))
+--expect accept
+theorem shr : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftRight (lit 100)) (lit 3))) (lit 12)) := (app (app (const Eq.refl 1) Nat) (lit 12))
+--expect accept
+theorem pow : (app (app (app (const Eq 1) Nat) (app (app Nat.pow (lit 2)) (lit 64))) (lit 18446744073709551616)) := (app (app (const Eq.refl 1) Nat) (lit 18446744073709551616))
+--expect accept
+theorem log2 : (app (app (app (const Eq 1) Nat) (app Nat.log2 (lit 1023))) (lit 9)) := (app (app (const Eq.refl 1) Nat) (lit 9))
+--expect reject
+theorem stuck_on_var : (pi Nat (app (app (app (const Eq 1) Nat) (app (app Nat.mul #0) (lit 0))) (lit 0))) := (lam Nat (app (app (const Eq.refl 1) Nat) (lit 0)))
+-- a literal is a constructor for the recursor
+--expect accept
+theorem rec_on_lit : (app (app (app (const Eq 1) Nat) (app (app (app (app (const Nat.rec 1) (lam Nat Nat)) (lit 7)) (lam Nat (lam Nat #1))) (lit 3))) (lit 2)) := (app (app (const Eq.refl 1) Nat) (lit 2))
+--expect reject
+def lit_not_bool : Bool := (lit 1)
