@@ -1,23 +1,56 @@
 #!/bin/sh
-# Sedno 2: kernel.sed -> kernel.run.sed, the same rules laid out so that a
-# step tries only the rules of its frame (all sed: disp1.sed .. disp7.sed;
-# this file is the glue).  It changes how fast the rules run, never what
-# they do.
+# Sedno 2: kernel.sed -> kernel.run.sed and kernel.fast.sed, the same rules
+# laid out so that a step tries only the rules of its frame.  All sed
+# (disp1.sed .. disp7.sed; for the fast layout also displook.sed,
+# dispparts.sed, dispfasta.sed, dispfastb.sed and the blocks of fast.parts);
+# this file is the glue.  It changes how fast the rules run, never what they
+# do.
+#   ./dispatch            both files
+#   ./dispatch run FILE   the run layout into FILE;  ./dispatch fast FILE
 export LC_ALL=C
 SED=${SED:-/usr/bin/sed}
 here=$(cd "$(dirname "$0")" && pwd)
+if [ $# -eq 0 ]; then "$0" run "$here/kernel.run.sed" && "$0" fast "$here/kernel.fast.sed"; exit; fi
 t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
 o=$(printf '\017')
-$SED -n -f "$here/disp1.sed" "$here/kernel.sed" | $SED -f "$here/disp2.sed" > "$t/items"
+$SED -n -f "$here/disp1.sed" "$here/kernel.sed" | $SED -f "$here/disp2.sed" > "$t/items0"
+part() { $SED -n "/^#@@ $1\$/,/^#@@ /{/^#@@ /d;p;}" "$t/parts"; }
+if [ "$1" = fast ]; then
+  # the fast layout: the items are edited by rules made from fast.parts
+  $SED -f "$here/displook.sed" "$here/fast.parts" > "$t/parts"
+  $SED -n -f "$here/dispparts.sed" "$t/parts" > "$t/parts.sed"
+  $SED -f "$here/dispfasta.sed" -f "$t/parts.sed" -f "$here/dispfastb.sed" "$t/items0" > "$t/items"
+else
+  cp "$t/items0" "$t/items"
+fi
 if grep '^E' "$t/items"; then exit 1; fi
 $SED -n -f "$here/disp3.sed" "$t/items" | sort -u > "$t/classes"
 $SED -f "$here/disp4.sed" "$t/classes" | $SED -f "$here/disp7.sed" > "$t/lists.sed"
-{
-  $SED -n 's/^H//p' "$t/items"
-  printf ':top\nt top0\n:top0\n'
-  $SED -n 's/^P//p' "$t/items"
-  $SED -n 's/^C//p' "$t/items"
-  $SED -n -f "$here/disp6.sed" "$t/classes" | $SED -f "$here/disp7.sed"
-  $SED -n -f "$t/lists.sed" "$t/items" | sort -s -t "$o" -k 1,1 | $SED -n -f "$here/disp5.sed"
-  echo ':end'
-} > "${1:-$here/kernel.run.sed}"
+$SED -n -f "$here/disp6.sed" "$t/classes" | $SED -f "$here/disp7.sed" > "$t/tree"
+$SED -n -f "$t/lists.sed" "$t/items" | sort -s -t "$o" -k 1,1 | $SED -n -f "$here/disp5.sed" > "$t/lists"
+$SED -n 's/^C//p' "$t/items" | $SED -e 1d -e '$d' > "$t/counter"
+if [ "$1" = fast ]; then
+  # (the counter's steps stand in two routines, once under labels of their own)
+  $SED -e 's/^t ci$/t nci/' -e 's/^:ci$/:nci/' -e 's/^t cz$/t ncz/' -e 's/^:cz$/:ncz/' "$t/counter" > "$t/counter.n"
+  {
+    $SED -n 's/^H//p' "$t/items" | $SED -e '/^x$/d' -e '/^s\/\.\*\/\/$/d'
+    part head
+    printf ':top\nt top0\n:top0\n'
+    $SED -n 's/^P//p' "$t/items"
+    part top
+    $SED 's/^\/^/\/~/' "$t/tree"
+    cat "$t/lists"
+    part rout | $SED -e "/^#@c\$/r $t/counter" -e '/^#@c$/d' -e "/^#@n\$/r $t/counter.n" -e '/^#@n$/d'
+    echo ':end'
+    part end
+  } > "$2"
+else
+  {
+    $SED -n 's/^H//p' "$t/items"
+    printf ':top\nt top0\n:top0\n'
+    $SED -n 's/^P//p' "$t/items"
+    $SED -n 's/^C//p' "$t/items"
+    cat "$t/tree" "$t/lists"
+    echo ':end'
+  } > "$2"
+fi
