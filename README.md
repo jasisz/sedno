@@ -73,7 +73,7 @@ What changed:
 ./sedno-export build FILE.ndjson DIR     convert (all sed)
 ./sedno-export pre DIR                   the inductive types, in order
 ./sedno-export check DIR 6               everything else, on 6 processes
-./test-export.sh                         2 good exports accepted, 3 spoiled ones rejected
+./test-export.sh                         2 good exports accepted, 5 spoiled ones rejected
 ```
 
 Everything that decides is a sed rule. The shell starts sed, joins files
@@ -112,16 +112,14 @@ of GNU sed shows over half of the time in `dfaexec`: every rule that fails
 still scans the line to its end, so the cost of a step is (rules tried) x
 (line length).  Script load: 0.12 s and 135 MB (GNU), 0.15 s and 34 MB
 (BSD); with one regex per node instead of pages it was 1.1 GB and 455 MB.
-The test suites (240 cases, 5 exports) were run on both seds.
+The test suites (240 cases, 7 exports) pass on both seds.
+A malformed export (a node that refers to a later node, `order.sed`; a name
+declared twice, `dup.sed`) is rejected as a whole.
 
 ### Not there yet (honest list)
 
 - Nested inductive types (in Init.Prelude: `Lean.Syntax`). Everything that
   uses `Lean.Syntax` is rejected as "unknown constant".
-- In an export, two declarations of one name are not yet rejected (the
-  `{Q}` mode skips the check that `./sedno` does one declaration at a time).
-- A node must refer only to nodes before it; this is not checked yet (a
-  cyclic graph would make the kernel run forever, not accept).
 - No memo of types or normal forms yet, and the continuation frames still
   ride in the work line: these are the next two speed steps.
 

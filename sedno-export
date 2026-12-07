@@ -27,6 +27,7 @@ build)
   $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
   $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed"
   # the loose ranges, in runs of RUN nodes: each run sees the pages of those before
+  $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.out"
   rm -f "$d"/run.*; split -a 4 -l ${RUN:-1000} "$d/nodes.parsed" "$d/run."
   : > "$d/lbrpages"; : > "$d/nodes.lbr"
   for c in "$d"/run.*; do
@@ -59,11 +60,16 @@ pre)
                   $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1" ;;
     esac
   done < "$d/pre.tasks"
-  $SED -e "/^#@ENV@\$/r $d/env0" -e "/^#@ENV@\$/r $d/env1" "$d/kernel0" > "$d/kernel"
+  $SED -e "/^#@ENV@\$/r $d/env0" -e "/^#@ENV@\$/r $d/env1" "$d/kernel0" > "$d/kernel"  # the declared names (the keys of the environment rules), each once
+  cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\(.*\);\/F.*/\1/p' | sort | $SED -n -f "$here/dup.sed" >> "$d/bad.out"
   ;;
 check)
   d=$2; jobs=${3:-6}
   $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' "$d/tasks" > "$d/par.tasks"
+  # a malformed export (bad.out: a node that refers forward, a name declared
+  # twice) is rejected as a whole
+  rm -f "$d"/out.[0-9]*
+  if [ -s "$d/bad.out" ]; then cp "$d/bad.out" "$d/out.0"; cat "$d/bad.out"; exit 1; fi
   # a worker: one sed over its share of the lines; if no verdict comes for
   # LIMIT seconds (default 30) the line gets "TIMEOUT" (which is not ACCEPT)
   # and a new sed goes on with the lines after it
