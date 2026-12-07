@@ -1,0 +1,79 @@
+-- Phase 3: definitional equality beyond beta/delta/iota.
+
+-- eta: fun x => f x is f
+--expect accept
+theorem eta : (app (app (app (const Eq 1) (pi Nat Nat)) (lam Nat (app Nat.succ #0))) Nat.succ) := (app (app (const Eq.refl 1) (pi Nat Nat)) Nat.succ)
+--expect accept
+theorem eta_var : (pi (pi Nat Nat) (app (app (app (const Eq 1) (pi Nat Nat)) (lam Nat (app #1 #0))) #0)) := (lam (pi Nat Nat) (app (app (const Eq.refl 1) (pi Nat Nat)) #0))
+--expect reject
+theorem eta_bad : (pi (pi Nat Nat) (app (app (app (const Eq 1) (pi Nat Nat)) (lam Nat (app #1 Nat.zero))) #0)) := (lam (pi Nat Nat) (app (app (const Eq.refl 1) (pi Nat Nat)) #0))
+
+-- proof irrelevance: two proofs of one proposition are equal; data is not
+--expect accept
+axiom P : (sort 0)
+--expect accept
+axiom h1 : P
+--expect accept
+axiom h2 : P
+--expect accept
+theorem proof_irrel : (app (app (app (const Eq 0) P) h1) h2) := (app (app (const Eq.refl 0) P) h1)
+--expect accept
+axiom n1 : Nat
+--expect accept
+axiom n2 : Nat
+--expect reject
+theorem data_relevant : (app (app (app (const Eq 1) Nat) n1) n2) := (app (app (const Eq.refl 1) Nat) n1)
+
+-- a structure: projections compute and have the field types
+--expect accept
+inductive Prod.{u v} 2 : (pi (sort (succ u)) (pi (sort (succ v)) (sort (succ (max u v))))) | Prod.mk : (pi (sort (succ u)) (pi (sort (succ v)) (pi #1 (pi #1 (app (app (const Prod u v) #3) #2)))))
+--expect accept
+theorem fst_mk : (app (app (app (const Eq 1) Nat) (proj Prod 0 (app (app (app (app (const Prod.mk 0 0) Nat) Nat) Nat.zero) (app Nat.succ Nat.zero)))) Nat.zero) := (app (app (const Eq.refl 1) Nat) Nat.zero)
+--expect accept
+theorem snd_mk : (app (app (app (const Eq 1) Nat) (proj Prod 1 (app (app (app (app (const Prod.mk 0 0) Nat) Nat) Nat.zero) (app Nat.succ Nat.zero)))) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))
+--expect reject
+theorem fst_mk_bad : (app (app (app (const Eq 1) Nat) (proj Prod 0 (app (app (app (app (const Prod.mk 0 0) Nat) Nat) Nat.zero) (app Nat.succ Nat.zero)))) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))
+--expect accept
+def fst : (pi (app (app (const Prod 0 0) Nat) Nat) Nat) := (lam (app (app (const Prod 0 0) Nat) Nat) (proj Prod 0 #0))
+--expect reject
+def third : (pi (app (app (const Prod 0 0) Nat) Nat) Nat) := (lam (app (app (const Prod 0 0) Nat) Nat) (proj Prod 2 #0))
+--expect reject
+def proj_nat : Nat := (proj Nat 0 Nat.zero)
+--expect reject
+def proj_wrong_type : (pi (app (app (const Prod 0 0) Nat) Nat) (pi Nat Nat)) := (lam (app (app (const Prod 0 0) Nat) Nat) (proj Prod 0 #0))
+
+-- structure eta: a pair is the pair of its projections
+--expect accept
+theorem prod_eta : (pi (app (app (const Prod 0 0) Nat) Nat) (app (app (app (const Eq 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) (proj Prod 0 #0)) (proj Prod 1 #0))) #0)) := (lam (app (app (const Prod 0 0) Nat) Nat) (app (app (const Eq.refl 1) (app (app (const Prod 0 0) Nat) Nat)) #0))
+--expect reject
+theorem prod_eta_swapped : (pi (app (app (const Prod 0 0) Nat) Nat) (app (app (app (const Eq 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) (proj Prod 1 #0)) (proj Prod 0 #0))) #0)) := (lam (app (app (const Prod 0 0) Nat) Nat) (app (app (const Eq.refl 1) (app (app (const Prod 0 0) Nat) Nat)) #0))
+
+-- unit-like: a structure with no fields has one value
+--expect accept
+inductive Unit 0 : (sort 1) | Unit.unit : Unit
+--expect accept
+theorem unit_eta : (pi Unit (pi Unit (app (app (app (const Eq 1) Unit) #1) #0))) := (lam Unit (lam Unit (app (app (const Eq.refl 1) Unit) #1)))
+--expect reject
+theorem nat_not_unit : (pi Nat (pi Nat (app (app (app (const Eq 1) Nat) #1) #0))) := (lam Nat (lam Nat (app (app (const Eq.refl 1) Nat) #1)))
+
+-- projections out of a proposition: only proofs
+--expect accept
+inductive PAnd 2 : (pi (sort 0) (pi (sort 0) (sort 0))) | PAnd.intro : (pi (sort 0) (pi (sort 0) (pi #1 (pi #1 (app (app PAnd #3) #2)))))
+--expect accept
+theorem pand_left : (pi (app (app PAnd P) P) P) := (lam (app (app PAnd P) P) (proj PAnd 0 #0))
+--expect accept
+inductive PEx 0 : (sort 0) | PEx.intro : (pi Nat PEx)
+--expect reject
+def pex_witness : (pi PEx Nat) := (lam PEx (proj PEx 0 #0))
+
+-- K-like reduction: Eq.rec computes on any proof of a = a, not only Eq.refl
+--expect accept
+axiom hz : (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero)
+--expect accept
+theorem k_like : (app (app (app (const Eq 1) Nat) (app (app (app (app (app (app (const Eq.rec 1 1) Nat) Nat.zero) (lam Nat (lam (app (app (app (const Eq 1) Nat) Nat.zero) #0) Nat))) (app Nat.succ Nat.zero)) Nat.zero) hz)) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))
+--expect accept
+axiom hzo : (app (app (app (const Eq 1) Nat) Nat.zero) (app Nat.succ Nat.zero))
+--expect reject
+theorem k_like_bad : (app (app (app (const Eq 1) Nat) (app (app (app (app (app (app (const Eq.rec 1 1) Nat) Nat.zero) (lam Nat (lam (app (app (app (const Eq 1) Nat) Nat.zero) #0) Nat))) (app Nat.succ Nat.zero)) (app Nat.succ Nat.zero)) hzo)) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))
+--expect reject
+theorem nat_not_k : (app (app (app (const Eq 1) Nat) (app (app (app (app (const Nat.rec 1) (lam Nat Nat)) (app Nat.succ Nat.zero)) (lam Nat (lam Nat (app Nat.succ Nat.zero)))) n1)) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))

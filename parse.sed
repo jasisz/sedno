@@ -5,6 +5,7 @@
 #   inductive NAME.{u} P : TYPE | C1 : T1 | C2 : T2     (P parameters)
 #     with NAME2 : TYPE2 | C3 : T3 ..                     (mutual types)
 # Terms: (sort L) (const N L..) (app F A) (lam T B) (pi T B) (let T V B) #N Name
+#        (proj I N T)   field N (from 0) of T, a term of structure type I
 # Levels: N (a digit), u, (succ L), (max L L), (imax L L).
 # Output: decl|KIND|NAME|:u:v|TYPE|VALUE;  in the kernel's Polish notation.
 
@@ -15,6 +16,8 @@ s/[ 	][ 	]*/ /g
 s/^ //
 s/ $//
 s/( */(/g
+# the field number of a projection becomes %N (unary further down)
+s/(proj \([^ ()]*\) \([0-9]\) /(proj \1 %\2 /g
 
 # universe parameters NAME.{u v} -> NAME {:u:v}; none -> {}
 s/^\([a-z]*\) \([A-Za-z_][A-Za-z0-9_.]*\)\.{\([^}]*\)}/\1 \2 {\3}/
@@ -79,6 +82,8 @@ s/(pi [^ ()][^ ()]* [^ ()][^ ()]* )/T/
 t fold
 s/(let [^ ()][^ ()]* [^ ()][^ ()]* [^ ()][^ ()]* )/T/
 t fold
+s/(proj [A-Za-z_][A-Za-z0-9_.]* %[0-9] [^ ()][^ ()]* )/T/
+t fold
 /#[0-9][0-9]/b bad
 /^axiom [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]*$/b good
 /^inductive [A-Za-z_][A-Za-z0-9_.]* {[^}]*} #[0-9] : [^ ()][^ ()]*\( |&\{0,1\} [A-Za-z_][A-Za-z0-9_.]* : [^ ()][^ ()]*\)*$/b good
@@ -95,6 +100,7 @@ s/(app /(A /g
 s/(lam /(L /g
 s/(pi /(P /g
 s/(let /(Z /g
+s/(proj /(J /g
 s/ )//g
 # bound variables to unary: #3 -> #iii  (each step peels one off)
 s/#\(i*\)9/#\1i8/g
@@ -107,6 +113,17 @@ s/#\(i*\)3/#\1i2/g
 s/#\(i*\)2/#\1i1/g
 s/#\(i*\)1/#\1i0/g
 s/#\(i*\)0/#\1/g
+# field numbers the same way: %2 -> %ii
+s/%\(i*\)9/%\1i8/g
+s/%\(i*\)8/%\1i7/g
+s/%\(i*\)7/%\1i6/g
+s/%\(i*\)6/%\1i5/g
+s/%\(i*\)5/%\1i4/g
+s/%\(i*\)4/%\1i3/g
+s/%\(i*\)3/%\1i2/g
+s/%\(i*\)2/%\1i1/g
+s/%\(i*\)1/%\1i0/g
+s/%\(i*\)0/%\1/g
 
 # fields; every token of a term ends with a space
 s/^axiom \([^ ]*\) {\([^}]*\)} : \(.*\)$/decl|axiom|\1|\2|\3 |;/
