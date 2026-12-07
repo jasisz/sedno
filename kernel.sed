@@ -272,6 +272,14 @@ b top
 # The scanner works on its own frame: the rest of the line waits in the hold
 # space (after the environment, behind a \x04 byte), so a step costs the
 # length of the term, not of the whole line.
+# the commonest walks are one rule, without setting the rest of the line aside:
+# split when the first term is one token; instantiate when the term is one token
+s/^sc|sp|n||||\([^ (|;][^ |;]* \)\([^|;]*\);/=\1|\2;/
+t top
+s/^sc|in|n||\([^ (|;[][^ |;]*\) ||# ;/=\1 ;/
+t top
+s/^sc|in|n||[^ (|;[][^ |;]* ||\([^ (|;#[][^ |;]* \);/=\1;/
+t top
 /^sc|/{
 s/^//
 H

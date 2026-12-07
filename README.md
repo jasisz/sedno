@@ -107,7 +107,36 @@ reference count, 30,400 rewriting steps, mean line 7.7 KB):
 | before skip guards | 34.3 s | 7.6 s |
 | with skip guards | 17.1 s | 4.6 s |
 
-That is 6.4 ms per kernel operation on GNU sed, 24 ms on BSD sed. A sample
+That is 6.4 ms per kernel operation on GNU sed, 24 ms on BSD sed.
+
+Since then (each step measured; times of one declaration, load included):
+
+| step | `Pow.noConfusion` (716 ops) GNU / BSD | `Lean.ParserDescr.ctorElim` (4,480 ops) GNU / BSD | Prelude `check`, 6 GNU processes |
+|---|---|---|---|
+| lazy unfolding by height | 3.02 s / - | | 226 s, 7 no verdict |
+| one rule list per frame kind (`kernel.run.sed`) | 1.82 s / 3.87 s | | |
+| short line, names in the hold space, two-level stack (`kernel.fast.sed`) | 1.13 s / 3.64 s | 16.7 s / 30.2 s | 140 s, 4 no verdict |
+| environment as a trie by name | 0.82 s / 3.40 s | 7.9 s / 27.5 s | 96 s, 2 no verdict |
+| whole-term split and instantiate; iota rule asked for alone | 0.78 s / 3.25 s | 4.3 s / 15.6 s | 78 s, all decided |
+| answers per name; iota rules without binder types | 0.76 s / 3.22 s | 2.4 s / 9.3 s | 70 s |
+| the commonest walks as one rule | 0.72 s / 3.00 s | 2.25 s / 8.5 s | 67 s |
+
+Now 1.0 ms (GNU) and 4.2 ms (BSD) per kernel operation on the first, 0.50 ms
+and 1.9 ms on the second; Init.Prelude: 1,637 accepted, 182 rejected (nested
+`Lean.Syntax`), none without a verdict.  `dev/prof.sh` shows where the time
+of a declaration goes (it replays recorded steps of each frame kind alone).
+
+- `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed`
+  by `dev/dispatch.py`. This generator is still Python and is to be rewritten
+  in sed (sed writes sed) before any milestone counts as done.
+- The environment (`genenv.sed`, `envkey.sed`, `trie.sed`, `envaddr.sed`):
+  `en|N;` walks a few character classes of the name and answers with N's own
+  records; `en|R|C;` answers with the one iota rule of recursor R for
+  constructor C, its leading lambdas without binder types.
+- Split and instantiate work on the whole term: innermost nodes are folded
+  into single tokens by `s///g` and unfolded by `y`.
+
+At the first measurement a sample
 of GNU sed shows over half of the time in `dfaexec`: every rule that fails
 still scans the line to its end, so the cost of a step is (rules tried) x
 (line length).  Script load: 0.12 s and 135 MB (GNU), 0.15 s and 34 MB
