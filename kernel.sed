@@ -6,13 +6,17 @@
 #   ENV      {a N|PS|T|} axiom, {d N|PS|T|V} definition, {t N|PS|T|V} theorem,
 #            {R N|PFX|PP} recursor: PFX has one '(A ' per argument before the
 #            major premise, PP one per constructor parameter,
-#            {r N|C|RHS} iota rule, {x @i|T} free variable of the local context.
+#            {r N|C|RHS} iota rule, {x @i|T} free variable of the local context,
+#            {S I|C|NP|NF} I is structure-like (one constructor C, no indices,
+#            not recursive; NP and NF: one '(A ' per parameter / field),
+#            {K N|I|C} recursor N of I has K-like reduction (C has no fields).
 #            PS lists universe parameters as :u:v
 # Output: 'ACCEPT {entry}' or 'REJECT: reason'.
 #
 # Terms are Polish notation, every token followed by one space:
 #   (A f a   application        (L T b   lambda        (P T b   pi
-#   (Z T v b let                !L       Sort L
+#   (Z T v b let                !L       Sort L      (J I %i t  projection
+#                                                       of field i (unary) of t
 #   #i..     bound variable, de Bruijn index in unary (# = 0, #ii = 2)
 #   @i..     free variable      N:L1:L2  constant N at universe levels L1 L2
 # Levels: 0, s<L> succ, m<L,L> max, i<L,L> imax, 'u' parameter u.
@@ -33,50 +37,74 @@
 #        ck check the input: known tokens only, no loose bound variable.
 
 # leave a binder
+# The scanner works on its own frame: the rest of the line waits in the hold
+# space, so a step costs the length of the term, not of the whole line.
+/^sc|/{
+h
+s/;.*/;/
+:scan
 s/^sc|\([a-z]*\)|u\([nbu]*\)|i\(i*\)|/sc|\1|\2|\3|/
-t top
+t scan
 # enter a binder: the slot becomes plain, a 'u' below remembers to leave it
 s/^sc|\([a-z]*\)|b\([nbu]*\)|\(i*\)|/sc|\1|nu\2|\3i|/
-t top
+t scan
 # all slots filled: split returns both parts, the other modes need IN empty
 s/^sc|sp||[^|]*|[^|]*|\([^|;]*\)|\([^|;]*\);/=\1|\2;/
-t top
+t scan
 s/^sc|[a-z]*||[^|]*|[^|]*|\([^|;]*\)|;/=\1;/
-t top
+t scan
 s/^sc|[a-z]*||.*/REJECT: malformed term (extra tokens)/
-t top
+t scan
 s/^sc|[a-z]*|n[nbu]*|[^|]*|[^|]*|[^|;]*|;.*/REJECT: malformed term (missing subterm)/
-t top
+t scan
 # a node fills its slot and opens slots for its children
 s/^sc|\([a-z]*\)|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|(A /sc|\1|nn\2|\3|\4|\5(A |/
-t top
+t scan
 s/^sc|\([a-z]*\)|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|(\([LP]\) /sc|\1|nb\2|\3|\4|\5(\6 |/
-t top
+t scan
 s/^sc|\([a-z]*\)|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|(Z /sc|\1|nnb\2|\3|\4|\5(Z |/
-t top
+t scan
+s/^sc|\([a-z]*\)|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|(J /sc|\1|nnn\2|\3|\4|\5(J |/
+t scan
 # instantiate: #DEPTH is the variable being replaced
 s/^sc|in|n\([nbu]*\)|\(i*\)|\([^|]*\)|\([^|;]*\)|#\2 /sc|in|\1|\2|\3|\4\3|/
-t top
+t scan
 # instantiate: an index pointing past the removed binder drops by one
 s/^sc|in|n\([nbu]*\)|\(i*\)|\([^|]*\)|\([^|;]*\)|#\2i\(i*\) /sc|in|\1|\2|\3|\4#\2\5 |/
-t top
+t scan
 # abstract: the free variable becomes #DEPTH
 s/^sc|ab|n\([nbu]*\)|\(i*\)|\([^|]*\)|\([^|;]*\)|\3/sc|ab|\1|\2|\3|\4#\2 |/
-t top
+t scan
 # check: an index not below the depth points outside the term
 s/^sc|ck|n[nbu]*|\(i*\)|[^|]*|[^|;]*|#\1.*/REJECT: loose bound variable/
-t top
+t scan
 # check: accepted token shapes (sort, bound variable, constant with levels)
 s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\(!['<>,0-9A-Za-z_.]* \)/sc|ck|\1|\2|\3|\4\5|/
-t top
-s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\(#i* \)/sc|ck|\1|\2|\3|\4\5|/
-t top
+t scan
+s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\([#%]i* \)/sc|ck|\1|\2|\3|\4\5|/
+t scan
 s/^sc|ck|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\([A-Za-z_][A-Za-z0-9_.]*\(:['<>,0-9A-Za-z_.]*\)* \)/sc|ck|\1|\2|\3|\4\5|/
-t top
+t scan
 # any other atom is copied as it is
 s/^sc|\([^c][a-z]\)|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\([^ (|;][^ |;]* \)/sc|\1|\2|\3|\4|\5\6|/
-t top
+t scan
 s/^sc|.*/REJECT: malformed term (bad token)/
+t scan
+G
+/^REJECT/s/\n.*//
+s/^\([^;]*;\)\n[^;]*;/\1/
+b top
+}
+
+# ---------------------------------------------------------------- control --
+# X|MESSAGE;  a failed check.  It drops the frames above the nearest !K|ALT;
+# (an attempt) and goes on with ALT; with no attempt pending it is final.
+# !K|ALT; reached normally: the attempt succeeded, ALT is not needed.
+s/^X|[^;]*;\([^!;~][^;]*;\)*!K|\([^;]*\);/\2;/
+t top
+s/^X|\([^;]*\);.*/REJECT: \1/
+t top
+s/^!K|[^;]*;//
 t top
 
 # ------------------------------------------------------ universe parameters --
@@ -148,14 +176,14 @@ s/^le|\['\([^']*\)'\(+*\) \([^]]*\)\]|\(\[[^]]*'\1'\2[^]]*\]\);/le|[\3]|\4;/
 t top
 s/^le|\[\]|[^;]*;//
 t top
-s/^le|\([^|;]*\)|\([^;]*\);.*/REJECT: universe level constraint fails, \1 <= \2/
+s/^le|\([^|;]*\)|\([^;]*\);/X|universe level constraint fails, \1 <= \2;/
 t top
 # lq|:A1:A2|:B1:B2;  equal level lists
 s/^lq|:\([^:|]*\)\([^|]*\)|:\([^:|]*\)\([^|;]*\);/le|\1|\3;le|\3|\1;lq|\2|\4;/
 t top
 s/^lq||;//
 t top
-s/^lq|.*/REJECT: wrong number of universe levels/
+s/^lq|[^;]*;/X|wrong number of universe levels;/
 t top
 
 # ------------------------------------------------------------------- whnf --
@@ -216,8 +244,57 @@ t top
 # result: RHS applied to the arguments before the major, then to the fields
 s/^=\([^|;]*\);if|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);id|[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/wh|\5\4\2\1\6\3\7;/
 t top
+# K-like recursor (an equality-like Prop: one constructor, no fields): the
+# major premise need not be a constructor.  From its type I params indices
+# build C params; if that has the major's type, use it (an attempt: if not,
+# the term is stuck).  k3 collects the parameters, k6 compares the types.
+s/^=\([^;]*\);id|\([^:|;]*\)\([^;]*\);\(.*{K \2|\([^|}]*\)|\([^}]*\)}.*\)$/ti|\1;k1|\5|\6;!K|kn;id|\2\3;\4/
+t top
+s/^=\([^|;]*\);k1|/wh|\1;k2|/
+t top
+s/^=\([^|;]*\);k2|\([^|;]*\)|\([^|;]*\);/k7|\1|\2|\3|\1;/
+t top
+s/^k7|\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* \([^|;]*\)|\3|\([^|;]*\)|\([^|;]*\);\(.*{R \3\.rec|[^|}]*|\([^}]*\)}.*\)$/k3|\9|\5||\6\4 |\9|\7;\8/
+t top
+s/^k7|[^;]*;/X|the major premise has another type;/
+t top
+s/^k3|(A \([^|]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\2;k4|\1|\3|\4|\5|\6;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);k4|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/k3|\3|\2|\4\1|\5|\6|\7;/
+t top
+s/^k3||[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ap||\3|\2|\1;k5|\4;/
+t top
+s/^=\([^|;]*\);k5|\([^|;]*\);/ti|\1;k6|\1|\2;/
+t top
+s/^=\([^|;]*\);k6|\([^|;]*\)|\([^|;]*\);!K|kn;/eq|\1|\3;!K|kn;=\2;/
+t top
+s/^kn;\(=[^;]*;\)\{0,1\}id|[^;]*|\([^|;]*\);/=\2;/
+t top
 # major is not a constructor: stuck
 s/^=[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
+t top
+# projection (J I %i t: reduce t; if it is I's constructor applied to the
+# parameters and the fields, take field i (w3 skips the parameters, then i
+# fields); otherwise stuck
+s/^wh|\(\((A \)*\)(J \([^ ]*\) \(%i*\) \([^;]*\);/sc|sp|n||||\5;w1|\1|\3|\4;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);w1|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\1;w2|\3|\4|\5|\2;/
+t top
+s/^=\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{S \7|\3|\([^|}]*\)|.*\)$/w3|\11\8|\5|\6|\9;\10/
+t top
+s/^=\([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/=\2(J \3 \4 \1\5;/
+t top
+s/^\(w3|[^|;]*\)%i/\1(A %/
+t top
+s/^w3|\([^|;]*\)%|/w3|\1|/
+t top
+s/^w3|(A \([^|;]*\)|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\2;w4|\1|\3;/
+t top
+s/^=[^|;]*|\([^|;]*\);w4|\([^|;]*\)|\([^|;]*\);/w3|\2|\1|\3;/
+t top
+s/^w3||\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\2;w5|\1|\3;/
+t top
+s/^=\([^|;]*\)|[^|;]*;w5|\([^|;]*\)|\([^|;]*\);/wh|\2\1\3;/
 t top
 # delta: unfold a definition at the head, at the given levels
 s/^wh|\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* \([^;]*\);\(.*{d \3|\([^|}]*\)|[^|}]*|\([^}]*\)}.*\)$/ui|\7|\4|\8;dw|\1|\5;\6/
@@ -229,7 +306,7 @@ s/^wh|\([^;]*\);/=\1;/
 t top
 
 # ------------------------------------------------------ definitional equality
-# eq|S|T;  vanishes when S and T are definitionally equal, else REJECT.
+# eq|S|T;  vanishes when S and T are definitionally equal, else raises X.
 s/^eq|\([^|;]*\)|\1;//
 t top
 s/^eq|\([^|;]*\)|\([^|;]*\);/wh|\1;e1|\2;/
@@ -252,22 +329,92 @@ s/^ew|(\([LP]\) \([^|;]*\)|(\1 \([^|;]*\);/sc|sp|n||||\2;eb|\3;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);eb|\([^|;]*\);/sc|sp|n||||\3;ec|\1|\2;/
 t top
-s/^=\([^|;]*\)|\([^|;]*\);ec|\([^|;]*\)|\([^|;]*\);/eq|\3|\1;ed|\4|\2;/
+s/^=\([^|;]*\)|\([^|;]*\);ec|\([^|;]*\)|\([^|;]*\);/eq|\3|\1;ed|\4|\2|\3;/
 t top
-s/^ed|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~/sc|in|n||\4 ||\1;ef|\4 |\2;\3~\4i~/
+s/^ed|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/sc|in|n||\5 ||\1;ef|\5 |\2;\4~\5i~\6{x \5|\3}/
 t top
 s/^=\([^|;]*\);ef|\([^|;]*\)|\([^|;]*\);/sc|in|n||\2||\3;eg|\1;/
 t top
 s/^=\([^|;]*\);eg|\([^|;]*\);/eq|\2|\1;/
 t top
-# two stuck applications: equal functions and equal arguments
-s/^ew|(A \([^|;]*\)|(A \([^|;]*\);/sc|sp|n||||\1;ea|\2;/
+# two projections of one field: equal structures
+s/^ew|(J \([^ ]* %i* \)\([^|;]*\)|(J \1\([^|;]*\);/eq|\2|\3;/
+t top
+# eta: a lambda and a term t that is not one: compare with fun x => t x
+s/^ew|(L \([^|;]*\)|\([^(][^|;]*\);/sc|sp|n||||\1;en|\2;/
+t top
+s/^ew|(L \([^|;]*\)|\(([AJ] [^|;]*\);/sc|sp|n||||\1;en|\2;/
+t top
+s/^ew|\([^(][^|;]*\)|(L \([^|;]*\);/sc|sp|n||||\2;en|\1;/
+t top
+s/^ew|\(([AJ] [^|;]*\)|(L \([^|;]*\);/sc|sp|n||||\2;en|\1;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);en|\([^|;]*\);/eq|(L \1\2|(L \1(A \3# ;/
+t top
+# two stuck applications: equal functions and equal arguments; if that
+# fails, still try structure eta and unit-like types (xs)
+s/^ew|(A \([^|;]*\)|(A \([^|;]*\);/sc|sp|n||||\1;ea|\2;!K|xs|(A \1|(A \2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);ea|\([^|;]*\);/sc|sp|n||||\3;eh|\1|\2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);eh|\([^|;]*\)|\([^|;]*\);/eq|\3|\1;eq|\4|\2;/
 t top
-s/^ew|\([^|;]*\)|\([^|;]*\);.*/REJECT: `\1` and `\2` are not definitionally equal/
+s/^ew|\([^|;]*\)|\([^|;]*\);/xs|\1|\2;/
+t top
+# xs|S|T;  S and T in whnf did not match.  Proof irrelevance: if S's type A
+# is a proposition, S and T are equal exactly when T's type is A.  (Lean
+# tries this first; here only after the cheaper comparison failed, which
+# decides the same: two proofs whose parts differ meet again here.)
+s/^xs|\([^|;]*\)|\([^|;]*\);/ti|\1;ei|\1|\2;/
+t top
+s/^=!\([^;]*\);ei|\([^|;]*\)|\([^|;]*\);/xp|\2|\3;/
+t top
+s/^=\([^|;]*\);ei|\([^|;]*\)|\([^|;]*\);/ti|\1;ej|\1|\2|\3;/
+t top
+s/^=\([^|;]*\);ej|/wh|\1;ek|/
+t top
+s/^=!0 ;ek|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\3;el|\1;/
+t top
+s/^=\([^|;]*\);el|\([^|;]*\);/eq|\2|\1;/
+t top
+s/^=[^;]*;ek|[^|;]*|\([^|;]*\)|\([^|;]*\);/xp|\1|\2;/
+t top
+# xp|S|T;  structure eta: if S is C params fields for a structure-like I,
+# T must have S's type and each field i must equal (J I %i T)
+s/^xp|\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\([^|;]*\)|\([^|;]*\);\(.*{S \([^|}]*\)|\3|\([^|}]*\)|\([^}]*\)}.*\)$/xt|\8\9|\1\3\4|\5|\7|\8;\6/
+t top
+s/^xp|\([^|;]*\)|\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\([^|;]*\);\(.*{S \([^|}]*\)|\4|\([^|}]*\)|\([^}]*\)}.*\)$/xt|\8\9|\2\4\5|\1|\7|\8;\6/
+t top
+# xt|RUNS|S|T|I|NP;  only when C has all its arguments (RUNS of them)
+s/^xt|\([^|;]*\)|\1\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* \([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\1\2\3 \4;xu|\5;xv|\7|\4|\5|\6|%;/
+t top
+s/^xt|[^|;]*|\([^|;]*\)|\([^|;]*\)|[^;]*;/xa|\1|\2;/
+t top
+s/^=\([^|;]*\);xu|\([^|;]*\);/ti|\2;xw|\1;/
+t top
+s/^=\([^|;]*\);xw|\([^|;]*\);/eq|\2|\1;/
+t top
+s/^xv|(A \([^|;]*\)|\([^|;]*\)|\([^;]*\);/sc|sp|n||||\2;xx|\1|\3;/
+t top
+s/^=[^|;]*|\([^|;]*\);xx|\([^|;]*\)|\([^;]*\);/xv|\2|\1|\3;/
+t top
+s/^xv|||[^;]*;//
+t top
+s/^xv||\([^|;]*\)|\([^;]*\);/sc|sp|n||||\1;xy|\2;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);xy|\([^|;]*\)|\([^|;]*\)|\(%i*\);/eq|\1|(J \4 \5 \3;xv||\2|\3|\4|\5i;/
+t top
+# unit-like: S's type is a structure-like I whose constructor has no fields;
+# then S and T are equal exactly when T has S's type
+s/^xp|\([^|;]*\)|\([^|;]*\);/xa|\1|\2;/
+t top
+s/^xa|\([^|;]*\)|\([^|;]*\);/ti|\1;xb|\1|\2;/
+t top
+s/^=\([^|;]*\);xb|/wh|\1;xc|/
+t top
+s/^=\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\([^|;]*\);xc|\([^|;]*\)|\([^|;]*\);\(.*{S \3|[^|}]*|[^|}]*|}.*\)$/ti|\6;xw|\1\3\4;\7/
+t top
+s/^=[^;]*;xc|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
 t top
 
 # --------------------------------------------------------- type inference --
@@ -297,6 +444,71 @@ t top
 s/^=\([^|;]*\)|\([^|;]*\);td|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
 t top
 s/^=\([^|;]*\);te|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;sc|in|n||\4||\3;/
+t top
+# projection (J I %i t): t : I params, I structure-like; the type of field
+# i of I's constructor at those parameters, each earlier field j replaced by
+# (J I %j t).  In a Prop structure only proofs may be projected (y8 notes
+# P/N), and no earlier field that is not a proof may be depended on.
+s/^\(t[iy]\)|(J \([^ ]*\) \(%i*\) \([^;]*\);/\1|\4;y1|\2|\3|\4;/
+t top
+s/^=\([^|;]*\);y1|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\1;y0|\1|\2|\3|\4;/
+t top
+s/^=\([^|;]*\);y0|/wh|\1;y9|/
+t top
+s/^=!0 ;y9|\([^;]*\);/y8|\1|P;/
+t top
+s/^=[^;]*;y9|\([^;]*\);/y8|\1|N;/
+t top
+s/^y8|\([^|;]*\)|\([^;]*\);/wh|\1;y2|\2;/
+t top
+s/^=\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* \([^|;]*\);y2|\3|\([^;]*\);\(.*{S \3|\([^|}]*\)|\([^|}]*\)|.*\)$/y3|\8|\4|\9|\5|\3|\6;\7/
+t top
+s/^=[^;]*;y2|.*/REJECT: projection out of a term whose type is not a structure/
+t top
+s/^y3|\([^|;]*\)|\([^|;]*\)|\([^;]*\);\(.*{a \1|\([^|}]*\)|\([^|}]*\)|.*\)$/ui|\5|\2|\6;y4|\3;\4/
+t top
+s/^=\([^|;]*\);y4|(A \([^|;]*\)|\([^|;]*\)|\([^;]*\);/sc|sp|n||||\3;y5|\1|\2|\4;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);y5|\([^|;]*\)|\([^|;]*\)|\([^;]*\);/wh|\3;y6|\1|\4|\2|\5;/
+t top
+s/^=(P \([^|;]*\);y6|\([^|;]*\)|\([^;]*\);/sc|sp|n||||\1;y7|\2|\3;/
+t top
+s/^=[^|;]*|\([^|;]*\);y7|\([^|;]*\)|\([^;]*\);/sc|in|n||\2||\1;y4|\3;/
+t top
+s/^=\([^|;]*\);y4||[^|;]*|\([^;]*\);/wh|\1;ya|\2|%;/
+t top
+# ya|I|%i|t|P/N|%j;  at field j
+s/^=(P \([^|;]*\);ya|[^|;]*|\(%i*\)|[^|;]*|\([PN]\)|\2;/sc|sp|n||||\1;yb|\3;/
+t top
+s/^=\([^|;]*\)|[^|;]*;yb|N;/=\1;/
+t top
+s/^=\([^|;]*\)|[^|;]*;yb|P;/ti|\1;yc|\1;/
+t top
+s/^=\([^|;]*\);yc|/wh|\1;yd|/
+t top
+s/^=!0 ;yd|\([^|;]*\);/=\1;/
+t top
+s/^=[^;]*;yd|.*/REJECT: projection of a proposition to a non-proposition/
+t top
+s/^=(P \([^|;]*\);ya|\([^;]*\);/sc|sp|n||||\1;ye|\2;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);ye|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|N|\([^|;]*\);/sc|in|n||(J \3 \6 \5||\2;yg|\3|\4|\5|N|\6;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);ye|\([^;]*\);/ti|\1;yh|\2|\3;/
+t top
+s/^=\([^|;]*\);yh|/wh|\1;yi|/
+t top
+s/^=!0 ;yi|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|P|\([^|;]*\);/sc|in|n||(J \2 \5 \4||\1;yg|\2|\3|\4|P|\5;/
+t top
+s/^=[^;]*;yi|\([^|;]*\)|\([^;]*\);/sc|in|n||? ||\1;yj|\2;/
+t top
+s/^=[^;]*? [^;]*;yj|.*/REJECT: projection depends on a field that is not a proof/
+t top
+s/^=\([^|;]*\);yj|/=\1;yg|/
+t top
+s/^=\([^|;]*\);yg|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\(%i*\);/wh|\1;ya|\2|\3|\4|\5|\6i;/
+t top
+s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
 # lambda (L T B): T a type, B at a fresh x : T has type U, then (P T U[x:=#0])
 s/^ty|(L \([^;]*\);/sc|sp|n||||\1;tl;/
@@ -350,6 +562,45 @@ t top
 s/^=\([^|;]*\);zf|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;sc|in|n||\3||\4;zg;/
 t top
 s/^=\([^|;]*\);zg;/ty|\1;/
+t top
+
+# ti|TERM;  infer only: the type of a term already known to be well typed,
+# without checking it again (Lean's infer_only); returns =TYPE;
+s/^ti|\([^(]\)/ty|\1/
+t top
+s/^ti|(A \([^;]*\);/sc|sp|n||||\1;tj;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);tj;/ti|\1;tk|\2;/
+t top
+s/^=\([^|;]*\);tk|/wh|\1;tu|/
+t top
+s/^=(P \([^|;]*\);tu|\([^|;]*\);/sc|sp|n||||\1;tv|\2;/
+t top
+s/^=[^|;]*|\([^|;]*\);tv|\([^|;]*\);/sc|in|n||\2||\1;/
+t top
+s/^ti|(L \([^;]*\);/sc|sp|n||||\1;t1;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);t1;\([^~]*\)~\(@i*\)~\(.*\)$/sc|in|n||\4 ||\2;t2|\1|\4 ;\3~\4i~\5{x \4|\1}/
+t top
+s/^=\([^|;]*\);t2|\([^|;]*\)|\([^|;]*\);/ti|\1;tp|\2|\3;/
+t top
+s/^ti|(P \([^;]*\);/sc|sp|n||||\1;t3;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);t3;/ti|\1;t4|\1|\2;/
+t top
+s/^=\([^|;]*\);t4|/wh|\1;t5|/
+t top
+s/^=!\([^ |;]*\) ;t5|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/sc|in|n||\5 ||\3;t6|\1;\4~\5i~\6{x \5|\2}/
+t top
+s/^=\([^|;]*\);t6|/ti|\1;pe|/
+t top
+s/^ti|(Z \([^;]*\);/sc|sp|n||||\1;t7;/
+t top
+s/^=[^|;]*|\([^|;]*\);t7;/sc|sp|n||||\1;t8;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);t8;/sc|in|n||\1||\2;t9;/
+t top
+s/^=\([^|;]*\);t9;/ti|\1;/
 t top
 
 # ------------------------------------------------------- building blocks --
@@ -420,7 +671,7 @@ t top
 #   _T I|major  _A I|indices major  _m I|motive  _k c|minor|ihs
 #   _H params motives minors  _G I|_H indices major  _Y I|type of I.rec
 #   _P I|spine before I.rec's major  _Q c|iota rule  _Z parameter spine
-s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;kK|\3;/
+s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;ks;kK|\3;/
 t top
 # names: every type, I.rec and every constructor must be new and distinct
 s/^nm|[&$]\([^ ]*\) [^;]*;.*{[adtR] \1|.*/REJECT: \1 is already declared/
@@ -693,6 +944,27 @@ t top
 s/^=\([^|;]*\);jc|\([^|;]*\);\(.*\)$/\3{_Q \2|\1}/
 t top
 
+# flags: K-like (one type in Prop, one constructor, no fields) and
+# structure-like (one type, one constructor, no indices, not recursive)
+s/^ks;\(.*{_y .*{_y .*\)$/\1/
+t top
+s/^ks;\(.*{_c .*{_c .*\)$/\1/
+t top
+s/^ks;\(.*{_u 0}.*{_c \([^|}]*\)|\([^|}]*\)||[^}]*}.*\)$/kt;\1{_K \3.rec|\3|\2}/
+t top
+s/^ks;/kt;/
+t top
+s/^kt;\(.*{_r .*\)$/\1/
+t top
+s/^kt;\(.*{_p \([^}]*\)}.*{_y [^|}]*|}.*{_c \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|.*\)$/ap||\2||;kv|\5;ku|\4|\3;\1/
+t top
+s/^=\([^|;]*\);kv|\([^|;]*\);/ap||\2||;kw|\1;/
+t top
+s/^=\([^|;]*\);kw|\([^|;]*\);ku|\([^|;]*\)|\([^|;]*\);\(.*\)$/\5{_S \3|\4|\2|\1}/
+t top
+s/^kt;//
+t top
+
 # the new declarations: the types, their constructors, each I.rec with its
 # iota rules
 s/^kK|\([^|;]*\);\(.*{_p \([^}]*\)}.*\)$/ap||\3||;kA|\1;\2/
@@ -705,7 +977,15 @@ s/^kD|\([^|;]*\)|\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_R \([^}]*\)}.*{_Y \1|\([^
 t top
 s/^kC|\([^|;]*\)|\$\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*{_Q \2|\([^}]*\)}.*\)$/kC|\1|\4|\5{a \2|\8|\3|}{C \2|\1}\&\6{r \1.rec|\2|\9};\7/
 t top
-s/^kC|[^|;]*||\([^&;]*\)&\([^;]*\);/ok|\1\2;/
+s/^kC|[^|;]*||\([^&;]*\)&\([^;]*\);/kE|\1\2;/
+t top
+s/^kE|\([^;]*\);\(.*{_S \([^}]*\)}.*\)$/kF|\1{S \3};\2/
+t top
+s/^kE|/kF|/
+t top
+s/^kF|\([^;]*\);\(.*{_K \([^}]*\)}.*\)$/ok|\1{K \3};\2/
+t top
+s/^kF|/ok|/
 t top
 
 # ----------------------------------------------------------- declarations --

@@ -1,0 +1,38 @@
+-- Phase 2: mutual inductive types ('with' starts the next type of the block).
+-- Each type gets a recursor taking the motives and minors of the whole block.
+
+-- Even/Odd: indexed propositions, eliminating only into Prop
+--expect accept
+inductive Even 0 : (pi Nat (sort 0)) | Even.zero : (app Even Nat.zero) | Even.succ : (pi Nat (pi (app Odd #0) (app Even (app Nat.succ #1)))) with Odd : (pi Nat (sort 0)) | Odd.succ : (pi Nat (pi (app Even #0) (app Odd (app Nat.succ #1))))
+--expect accept
+theorem even_two : (app Even (app Nat.succ (app Nat.succ Nat.zero))) := (app (app Even.succ (app Nat.succ Nat.zero)) (app (app Odd.succ Nat.zero) Even.zero))
+--expect reject
+theorem even_one : (app Even (app Nat.succ Nat.zero)) := (app (app Odd.succ Nat.zero) Even.zero)
+--expect accept
+theorem even_id : (pi Nat (pi (app Even #0) (app Even #1))) := (lam Nat (lam (app Even #0) (app (app (app (app (app (app (app Even.rec (lam Nat (lam (app Even #0) (app Even #1)))) (lam Nat (lam (app Odd #0) (app Odd #1)))) Even.zero) (lam Nat (lam (app Odd #0) (lam (app Odd #1) (app (app Even.succ #2) #0))))) (lam Nat (lam (app Even #0) (lam (app Even #1) (app (app Odd.succ #2) #0))))) #1) #0)))
+--expect reject
+def Even.into_type : (pi (app Even Nat.zero) Nat) := (lam (app Even Nat.zero) (app (app (app (app (app (app (app Even.rec (lam Nat (lam (app Even #0) Nat))) (lam Nat (lam (app Odd #0) Nat))) Nat.zero) (lam Nat (lam (app Odd #0) (lam Nat (app Nat.succ #0))))) (lam Nat (lam (app Even #0) (lam Nat (app Nat.succ #0))))) Nat.zero) #0))
+
+-- trees and forests: data, large elimination, iota through both recursors
+--expect accept
+inductive ATree 0 : (sort 1) | ATree.node : (pi AForest ATree) with AForest : (sort 1) | AForest.nil : AForest | AForest.cons : (pi ATree (pi AForest AForest))
+--expect accept
+def ATree.size : (pi ATree Nat) := (lam ATree (app (app (app (app (app (app (const ATree.rec 1) (lam ATree Nat)) (lam AForest Nat)) (lam AForest (lam Nat (app Nat.succ #0)))) Nat.zero) (lam ATree (lam AForest (lam Nat (lam Nat (app (app Nat.add #1) #0)))))) #0))
+--expect accept
+theorem atree_size : (app (app (app (const Eq 1) Nat) (app ATree.size (app ATree.node (app (app AForest.cons (app ATree.node AForest.nil)) AForest.nil)))) (app Nat.succ (app Nat.succ Nat.zero))) := (app (app (const Eq.refl 1) Nat) (app Nat.succ (app Nat.succ Nat.zero)))
+--expect reject
+theorem atree_size_bad : (app (app (app (const Eq 1) Nat) (app ATree.size (app ATree.node (app (app AForest.cons (app ATree.node AForest.nil)) AForest.nil)))) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))
+
+-- must reject
+--expect reject
+inductive U1 0 : (sort 1) | U1.mk : U1 with U2 : (sort 2) | U2.mk : U2
+--expect reject
+inductive P1 1 : (pi (sort 1) (sort 1)) with P2 : (pi Nat (sort 1))
+--expect reject
+inductive N1 0 : (sort 1) | N1.mk : (pi (pi N2 Nat) N1) with N2 : (sort 1) | N2.mk : N2
+--expect reject
+inductive D1 0 : (sort 1) with D1 : (sort 1)
+--expect reject
+inductive W1 0 : (sort 1) | W1.mk : W1 with W2 : (sort 1) | W2.mk : W1
+--expect reject
+inductive R1 0 : (sort 1) with Nat : (sort 1)

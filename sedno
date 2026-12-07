@@ -9,6 +9,10 @@
 export LC_ALL=C
 SED=/usr/bin/sed
 here=$(cd "$(dirname "$0")" && pwd)
+# the kernel as run: kernel.sed with fast-engine guards before its slow rules
+kernel=$(mktemp)
+trap 'rm -f "$kernel"' EXIT
+$SED -f "$here/gate.sed" "$here/kernel.sed" > "$kernel"
 env=''
 expect=''
 fails=0
@@ -19,8 +23,8 @@ for f in "$@"; do
       --*|'') continue ;;
     esac
     task=$(printf '%s\n' "$line" | $SED -f "$here/parse.sed")
-    name=$(printf '%s\n' "$task" | $SED -e 's/^decl|iota|\([^|]*\)|\([^|]*\)|.*/\1:\2/' -e 's/^decl|[^|]*|\([^|]*\)|.*/\1/')
-    out=$(printf '%s~@i~%s\n' "$task" "$env" | $SED -f "$here/kernel.sed")
+    name=$(printf '%s\n' "$task" | $SED -e 's/^decl|[^|]*|\([^|]*\)|.*/\1/')
+    out=$(printf '%s~@i~%s\n' "$task" "$env" | $SED -f "$kernel")
     case $out in
       'ACCEPT '*) env="$env${out#ACCEPT }"; got=accept; msg='' ;;
       'REJECT'*)  got=reject; msg=$(printf '%s\n' "${out#REJECT}" | $SED -f "$here/unparse.sed") ;;
