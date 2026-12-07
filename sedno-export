@@ -34,9 +34,10 @@ build)
   done
   $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
   $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed"
-  # the loose ranges, in runs of RUN nodes: each run sees the pages of those before
+  # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
+  # the last three digits of its number): each run sees the pages of those before
   $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.out"
-  rm -f "$d"/run.*; split -a 4 -l ${RUN:-1000} "$d/nodes.parsed" "$d/run."
+  rm -f "$d"/run.*; split -a 4 -l 1000 "$d/nodes.parsed" "$d/run."
   : > "$d/lbrpages"; : > "$d/nodes.lbr"
   for c in "$d"/run.*; do
     $SED "/^#@LBR@\$/r $d/lbrpages" "$here/lbr.sed" > "$d/lbr.sed"
@@ -62,14 +63,20 @@ pre)
   # the inductive types (and quot), in order: each sees those before it
   : > "$d/entries1"; : > "$d/env1"; : > "$d/pre.out"
   $SED -n -e '/^decl|inductive|/p' -e '/^decl|quot|/p' "$d/tasks" > "$d/pre.tasks"
+  # the kernel is read as four files: up to the environment's place, the trie
+  # of the definitions (made once), the rules of the inductive types accepted
+  # so far (each adds its own), and the rest
+  $SED '/^#@ENV@$/q' "$d/kernel0" > "$d/kernel.a"
+  $SED '1,/^#@ENV@$/d' "$d/kernel0" > "$d/kernel.b"
+  mkenv; cp "$d/envtrie" "$d/envtrie0"
   while IFS= read -r line; do
-    mkenv; $SED -e "/^#@ENV@\$/r $d/envtrie" "$d/kernel0" > "$d/kernel"
-    out=$(printf '%s\n' "$line" | $SED -f "$d/kernel")
+    out=$(printf '%s\n' "$line" | $SED -f "$d/kernel.a" -f "$d/envtrie0" -f "$d/env1" -f "$d/kernel.b")
     printf '%s\n' "$out" | cut -c1-300 >> "$d/pre.out"
     case $out in
       'ACCEPT '*) o=$(printf '%s\n' "$line" | $SED 's/.*{O \([0-9]*\)}.*/\1/')
-                  printf '{o %s}%s\n' "$o" "${out#ACCEPT }" >> "$d/entries1"
-                  $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1" ;;
+                  printf '{o %s}%s\n' "$o" "${out#ACCEPT }" > "$d/entry"
+                  cat "$d/entry" >> "$d/entries1"
+                  $SED -f "$here/genenv.sed" "$d/entry" >> "$d/env1" ;;
     esac
   done < "$d/pre.tasks"
   mkenv; $SED -e "/^#@ENV@\$/r $d/envtrie" "$d/kernel0" > "$d/kernel"
