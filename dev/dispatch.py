@@ -175,10 +175,20 @@ if FAST:
         if l.startswith('/^en|/{'):
             # the place of the declaration checked ({O}) stands in front of the request, so
             # the answer's own place {o} is next to it: the comparison is a short match
-            cmp=['/^\\([0-9]*\\)%d[0-9]*~F{o \\1[%s]/b no'%(k,''.join(map(str,range(k)))) for k in range(1,10)]
-            new_items.append(blk(it,['/~en|/{','H','s/^[^~]*{O \\([0-9]*\\)}[^~]*~/\\1~/','s/;.*/;/','t ns',':ns','#@ENV@','s/~en|\\([^|;]*\\)|[^;]*;/~en|\\1;/','t ns',':nd',
-                '/^[0-9]*~F{o /{']+cmp+['s/^[0-9]*~F[^;]*{[adt] \\([^|}]*\\)|.*/REJECT: \\1 is used before it is declared/',':no','}',
-                's/^[0-9]*~//','s/^en|[^;]*;$/F;/','b rst','}'])); continue
+            cmp=['/^\\([0-9]*\\)%d[0-9]*~[FD]{o \\1[%s]/b no'%(k,''.join(map(str,range(k)))) for k in range(1,10)]
+            # (with a definition's request comes the frame that asked: its compiled rule
+            # answers D.. and both frames become the unfolded term)
+            new_items.append(blk(it,['/~en|/{','H','s/^[^~]*{O \\([0-9]*\\)}[^~]*~/\\1~/',
+                '/^[0-9]*~en|[^;]*;w[hD]|[^;]*;nd;/!s/^\\([0-9]*~en|[^;]*;[dw][uhD]|[^;]*;\\).*/\\1'+E5+'/',
+                '/'+E5+'$/!s/;.*/;/','s/'+E5+'$//','t ns',':ns','#@ENV@','s/~en|\\([^|;]*\\)|[^;]*;/~en|\\1;/','t ns',':nd',
+                # the rule of a definition did not fire and an argument is a closure: the
+                # closures among the arguments are named (nam), and the request is made again
+                '/^[0-9]*~F[^;]*{d [^;]*;[dw][uhD]|[(A ]*[^ (|;]*\\( [^ (|;[][^ |;]*\\)* \\[/b nam',
+                '/^[0-9]*~[FD]{o /{']+cmp+['s/^[0-9]*~F[^;]*{[adt] \\([^|}]*\\)|.*/REJECT: \\1 is used before it is declared/',
+                's/^[0-9]*~D.*/REJECT: a definition is used before it is declared/',':no','}',
+                '/^[0-9]*~D/{','s/^[0-9]*~D\\({o [0-9]*}\\)\\{0,1\\}//','G','s/\\n.*\\n/'+E4+'/',
+                's/^\\([^'+E4+']*\\)'+E4+'\\([^~]*~\\)[^;]*;[^;]*;/\\2\\1/','x','s/\\n.*//','x','b top','}',
+                's/^[0-9]*~//','s/^\\(F[^;]*;\\).*/\\1/','s/^en|.*/F;/','b rst','}'])); continue
         if l.startswith('/^sc|/{'):
             L=it['lines']; a=L.index(':scan'); b=L.index(':scx')
             new_items.append(blk(it,['/~sc|/{']+STASH+L[a:b]+[':scx','b rst','}'])); continue
@@ -224,6 +234,10 @@ def anchor(l):
 ROUT=[':cinc']+['PLACEHOLDER']+['b top',
   ':bindg','s/~'+E6+'/~'+EG+E6+'/',':bind','H','x','s/'+E6+'[^'+E6+']*$/}/',
   's/\\n[^~]*@\\([0-9]*\\)i~\\('+EG+'\\{0,1\\}\\)'+E6+'/\\2{x @\\1|/','x','s/~'+EG+'\\{0,1\\}'+E6+'[^'+E6+']*'+E6+'/~/','b cinc',
+  ':nam','g','s/.*\\n//','x','s/\\n.*//','x',':nl','t nl0',':nl0',
+  's/\\(~en|[^;]*;[dw][uhD]|[(A ]*[^ (|;]*\\( [^ (|;[][^ |;]*\\)* \\)\\(\\[[^ ]* \\)/\\1'+E5+'\\3'+E6+'/','t nl1','b '+'NAMEN',':nl1',
+  'H','x','s/'+E6+'.*$/}/','s/\\n[^~]*@\\([0-9]*\\)~[^'+E5+']*'+E5+'/{v -\\1|/','x',
+  's/@\\([0-9]*\\)\\(~[^'+E5+']*\\)'+E5+'[^'+E6+']*'+E6+'/@\\1i\\2-\\1 /','NAMINC','/^REJECT/b end','b nl',
   ':gcut','x','s/'+EG+'[^'+EG+']*$//','x','b top',
   ':split','/^REJECT/b fin','/~REJECT/b fin','/~ACCEPT /b fin','G','s/\\n//','t sp1',':sp1','s/~'+FR*WKEEP+'/&'+ED+'/','t sp2','s/'+E2+'/'+ED+E2+'/',':sp2','h','s/'+ED+'.*//','x','s/^[^'+ED+']*'+ED+'//','x','b top',
   ':rst','/^REJECT/b end','G','s/\\n.*\\n/'+E4+'/','s/^\\([^'+E4+']*\\)'+E4+'\\([^~]*~\\)[^;]*;/\\2\\1/','x','s/\\n.*//','x','/~=[^;]*;wx|/b Kr7778','b top']
@@ -320,6 +334,8 @@ for kind,l in (('','p'),('=','r'),('F','f')):
     res+=[':O'+l]+emit(lambda it:other_fits(it,kind,classes))
 if FAST:
     i0=ROUT.index('PLACEHOLDER'); ROUT[i0:i0+1]=counter[1:-1]
+    i0=ROUT.index('NAMINC'); ROUT[i0:i0+1]=[l.replace('t ci','t nci').replace(':ci',':nci').replace('t cz','t ncz').replace(':cz',':ncz') for l in counter[1:-1]]
+    ROUT[ROUT.index('b NAMEN')]='b '+lab(('','e','n'))
     res+=ROUT+lookup_leaves('ex','-','v')+lookup_leaves('ty','@','x')
 res+=[':end']+(['/^REJECT/b fin','/~REJECT/b fin','/~ACCEPT /b fin','/'+E3+'/!{','G','s/\\n//','s/'+E2+'/'+ED+E2+'/','h','s/'+ED+'.*//','x','s/^[^'+ED+']*'+ED+'//','x','b top','}',':fin','s/^[^~]*~//','s/'+E3+'.*//'] if FAST else [])
 open('kernel.fast.sed' if FAST else 'kernel.run.sed','wb').write('\n'.join(res).encode('latin-1')+b'\n')

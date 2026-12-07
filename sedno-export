@@ -55,7 +55,11 @@ build)
   # checks the names; a line that does not fit rejects the export)
   $SED -f "$here/declenv.sed" "$d/tasks" | paste -d' ' "$d/heights" - | $SED 's/^H \([^ ]*\) \([0-9]*\) \({o [0-9]*}\)\({[adt] \1|\)/\3{h \2}\4/' > "$d/entries0"
   $SED -n '/^{o /!s/.*/REJECT: heights and declarations do not line up/p' "$d/entries0" | $SED 1q >> "$d/bad.out"
-  $SED -f "$here/genenv.sed" "$d/entries0" > "$d/env0"
+  # delta: each definition's value down its lambdas and the head of its body
+  # (gendelta.sed, on the pages of nodes); genenv.sed writes the rules
+  $SED "/^#@NODES@\$/r $d/nodes" "$here/gendelta.sed" > "$d/gendelta.sed"
+  $SED -f "$d/gendelta.sed" "$d/entries0" > "$d/entries0d"
+  $SED -f "$here/genenv.sed" "$d/entries0d" > "$d/env0"
   ;;
 pre)
   d=$2
@@ -86,7 +90,7 @@ pre)
 check)
   d=$2; jobs=${3:-6}
   # (there the request stands behind the place of the declaration: N~en|NAME;)
-  $SED -e 's/^s\/^en|\(.*\);\/F/s\/~en|\1;\/~F/' -e 's/^\/^en|\/{$/\/~en|\/{/' "$d/envtrie" > "$d/envtrief"
+  $SED -e 's,^s/^\(en|[^;/]*;\[dw][^/]*/\)D,s/~\1~D,' -e 's/^s\/^en|\(.*\);\/F/s\/~en|\1;\/~F/' -e 's/^\/^en|\/{$/\/~en|\/{/' "$d/envtrie" > "$d/envtrief"
   # the other declarations go through the fast layout of the kernel
   # (kernel.fast.sed): the line is  {U params}{O place}{Q}@counter~frames,
   # the variables wait in the hold space

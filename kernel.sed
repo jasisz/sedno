@@ -174,33 +174,50 @@ b top
 s/^//
 H
 s/^//
-s/^\(en|[^;]*;\)[^~]*~[^~]*~{O \([0-9]*\)}.*/\1\2/
-s/^\(en|[^;]*;[0-9]*\).*/\1/
+# With a definition's request comes the frame that asked (wh, wD or du; not
+# a wh that must not unfold, nd): the definition's compiled rule (genenv.sed)
+# rewrites both to the unfolded term in one step (the answer D..).  After the
+# frames, behind : the place of the declaration being checked ({O N}).
+/^en|[^;]*;w[hD]|[^;]*;nd;/!s/^\(en|[^;]*;[dw][uhD]|[^;]*;\)/\1/
+//!s/^\(en|[^;]*;\)/\1/
+s/[^~]*~[^~]*~{O \([0-9]*\)}.*/\1/
+/[0-9]*$/!s/.*//
 t ns
 :ns
-/^F/b nd
+/^[FD]/b nd
 #@ENV@
 # no rule R|C: the recursor R itself
 s/^en|\([^|;]*\)|[^;]*;/en|\1;/
 t ns
 :nd
 # {o N}: the place of the declaration in the export; it must come before
-# the declaration being checked ({O N}, here after the frame)
-/^F{o /{
-/^F{o \([0-9]*\)0[0-9]*}[^;]*;\1[123456789]/b no
-/^F{o \([0-9]*\)1[0-9]*}[^;]*;\1[23456789]/b no
-/^F{o \([0-9]*\)2[0-9]*}[^;]*;\1[3456789]/b no
-/^F{o \([0-9]*\)3[0-9]*}[^;]*;\1[456789]/b no
-/^F{o \([0-9]*\)4[0-9]*}[^;]*;\1[56789]/b no
-/^F{o \([0-9]*\)5[0-9]*}[^;]*;\1[6789]/b no
-/^F{o \([0-9]*\)6[0-9]*}[^;]*;\1[789]/b no
-/^F{o \([0-9]*\)7[0-9]*}[^;]*;\1[89]/b no
-/^F{o \([0-9]*\)8[0-9]*}[^;]*;\1[9]/b no
+# the declaration being checked
+/^[FD]{o /{
+/^[FD]{o \([0-9]*\)0[0-9]*}.*\1[123456789]/b no
+/^[FD]{o \([0-9]*\)1[0-9]*}.*\1[23456789]/b no
+/^[FD]{o \([0-9]*\)2[0-9]*}.*\1[3456789]/b no
+/^[FD]{o \([0-9]*\)3[0-9]*}.*\1[456789]/b no
+/^[FD]{o \([0-9]*\)4[0-9]*}.*\1[56789]/b no
+/^[FD]{o \([0-9]*\)5[0-9]*}.*\1[6789]/b no
+/^[FD]{o \([0-9]*\)6[0-9]*}.*\1[789]/b no
+/^[FD]{o \([0-9]*\)7[0-9]*}.*\1[89]/b no
+/^[FD]{o \([0-9]*\)8[0-9]*}.*\1[9]/b no
 s/^F[^;]*{[adt] \([^|}]*\)|.*/REJECT: \1 is used before it is declared/
+s/^D.*/REJECT: a definition is used before it is declared/
 :no
 }
-s/^\(F[^;]*;\)[0-9]*$/\1/
-s/^en|[^;]*;[0-9]*$/F;/
+/^D/{
+s/^D\({o [0-9]*}\)\{0,1\}//
+s/.*//
+G
+s/^\([^;]*;\)\n[^]*[^;]*;[^;]*;/\1/
+x
+s/\n.*//
+x
+b top
+}
+s/^\(F[^;]*;\).*/\1/
+s/^en|.*/F;/
 G
 /^REJECT/s/\n.*//
 s/^\([^;]*;\)\n[^]*[^;]*;/\1/

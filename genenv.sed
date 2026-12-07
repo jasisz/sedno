@@ -6,6 +6,108 @@
 # (Working line: ENTRIES LEFT ^A ESCAPED COPY; ^A is the byte 01.)
 # An iota rule {r R|C|RHS} is asked for by itself, as en|R|C: the answer is
 # that one rule, not the whole declaration with all its rules.
+# Delta: a definition N whose value is  fun x1 .. xn => BODY  is unfolded by
+# one rule of its own.  {D N|PS|DEPTH|BODY}: DEPTH is one i per lambda taken
+# off, BODY has  with k+1 i's for the variable of index k (so i is
+# the last argument), 'u' for the universe parameter u, and  after the
+# number of a node token, where the levels are noted.  The rule:
+#   s/^en|N;[dw][uhD]|\([(A ]*\)(A (A N:\(L1\) \(A1\) \(A2\) /D{o ..}wh|\1BODY/
+# with every variable and parameter of BODY as a back-reference: it fires
+# when the frame that asked (wh, wD, du) has N applied to n arguments that
+# are single tokens, and as many levels as N has parameters; if not, the
+# request is answered as any other.  (A sed rule has nine groups: the
+# lambdas taken off and the parameters are at most eight together.)
+# For an export gendelta.sed writes {D ..} from the nodes.  Here: from a
+# value written as a tree, when the body under the lambdas has no binder
+# (their types are cut off as for the iota rules below).
+/{D /!{
+/{d [^|}]*|[^|}]*|[^|}]*|[^}]*}/{
+h
+s/.*{d \([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)}.*/{D \1|\2|\2iiiiiiii\3}/
+:tp
+s/|:[^:|]*\([^|]*\)i/|\1/
+t tp
+/|/!b tx
+s/|/|/
+:tl
+s/i\(i*\)(L [^( ]* /\1i/
+t tl
+/ii*(L (/{
+s/(\([ALP]\) \([^( ]*\) \([^( ]*\) /\1\2\3 /
+t tl
+s/(Z \([^( ]*\) \([^( ]*\) \([^( ]*\) /Z\1\2\3 /
+t tl
+s/(J \([^( ]*\) \([^( ]*\) \([^( ]*\) /J\1\2\3 /
+t tl
+}
+y//( /
+/.*([LPZ] /b tx
+y/#//
+s//i/g
+s/|i*\(i*\)/|\1|/
+G
+s/^\(.*\)\n\(.*\)$/\2\1/
+b td
+:tx
+g
+:td
+}
+}
+:rd
+/{D [^}]*}/{
+h
+s/^\({o [0-9]*}\)\{0,1\}.*\({D [^}]*}\).*/\2\1/
+s/[\\&/]/\\&/g
+# N ^A PS left ^A DEPTH left ^A BODY ^A group numbers left ^A the pattern of
+# levels and arguments ^A the levels as groups ^A PS ^A spine ^A place
+s/^{D \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|\([^}]*\)}\(.*\)$/\1\2\3\423456789\2\5/
+:dn
+s/^\([^.]*\)\./\1/
+t dn
+# each parameter: the next group; 'u' in BODY is that group
+:dp
+/^[^]*:/{
+/^[^]*[^]*[^]*[^]*/b dx
+:dq
+s/^\([^]*:\([^:]*\)\(:[^]*\)*[^]*[^]*\)'\2'\([^]*\(.\)\)/\1\5\4/
+t dq
+s/^\([^]*\):[^:]*\([^]*[^]*[^]*\)\(.\)\([^]*[^]*\)\([^]*\)/\1\2\4:\\([^ :|;]*\\)\5:\3/
+b dp
+}
+# each argument, the first (the outermost variable) first: the next group
+:da
+/^[^]*i/{
+/^[^]*i*[^]*/b dx
+# (a variable that is a value of a node token takes atoms only: )
+/^[^]*\(i*\)[^]*=\1[^i]/s/^//
+:db
+s/^\([^]*\(i*\)[^]*\)\2\([^i][^]*\(.\)\)/\1\4\3/
+t db
+/^/{
+s/^//
+s/^\([^]*\)i\(i*[^]*\)\(.\)\([^]*[^]*\)\([^]*[^]*\)\([^]*\)/\1\2\4 \\([^ ([|;#][^ |;]*\\)\5(A \6/
+b da
+}
+s/^\([^]*\)i\(i*[^]*\)\(.\)\([^]*[^]*\)\([^]*[^]*\)\([^]*\)/\1\2\4 \\([^ (|;#][^ |;]*\\)\5(A \6/
+b da
+}
+# a variable is left: no lambda binds it
+//b dx
+# the levels of a node token: \PS\LEVELS (none without parameters)
+/^[^]*[^]*[^]*[^]*/s///g
+:dv
+s/\([^]*[^]*[^]*\([^]*\)\([^]*\)\)/\\\\\3\\\\\2\1/
+t dv
+s/^\([^]*\)\([^]*\)[^]*\([^]*\)[^]*[^]*\([^]*\)\(.*\)$/s\/^en|\1;[dw][uhD]|\\([(A ]*\\)\4\1\3 \/D\5wh|\\1\2\//
+s//\\/g
+s//\\./g
+p
+s/.*/t nd/p
+:dx
+g
+s/\(.*\){D [^}]*}/\1/
+b rd
+}
 :rr
 /{r [^}]*}/{
 h

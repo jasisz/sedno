@@ -140,6 +140,18 @@ Lean Kernel Arena runs `init-prelude`, limit 40 s): 203 s at first, about
 operation, 7.7 passes through the dispatcher per operation, about 45 us a
 pass) and 5.7 s on BSD sed; `Pow.noConfusion` 0.62 s and 2.57 s.
 
+Delta as one rule per definition (`gendelta.sed`, `genenv.sed`): the value
+is walked down its leading lambdas and down the head of its body, and the
+definition gets a rule that turns the frame that asked, `N` applied to
+single-token arguments, into the body with each argument in the place of
+its variable (the levels as groups too).  In the fast layout closures among
+the arguments are named first, in the same pass.  `ctorElim`: 7.7 -> 6.1
+passes per operation, 2.15 -> 1.63 s (GNU), 5.8 -> 4.8 s (BSD), measured side
+by side on a loaded machine; `check` of Init.Prelude on 4 GNU processes 58-61
+-> 54 s; the verdicts are the same, line for line.  `dev/checkdelta.py` (a
+development tool) recomputes every such rule from the nodes on its own and
+compares: it caught a rule generator that took `u` for a prefix of `u_1`.
+
 - `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed`
   by `dev/dispatch.py`. This generator is still Python and is to be rewritten
   in sed (sed writes sed) before any milestone counts as done.
