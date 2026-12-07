@@ -1,0 +1,57 @@
+-- Nested inductive types: a type of the block inside the parameters of an
+-- inductive type declared before.  The occurrence becomes an auxiliary type
+-- of the block; in what is declared it is put back.
+inductive List.{u} 1 : (pi (sort (succ u)) (sort (succ u))) | List.nil : (pi (sort (succ u)) (app (const List u) #0)) | List.cons : (pi (sort (succ u)) (pi #0 (pi (app (const List u) #1) (app (const List u) #2))))
+inductive Prod.{u v} 2 : (pi (sort (succ u)) (pi (sort (succ v)) (sort (max (succ u) (succ v))))) | Prod.mk : (pi (sort (succ u)) (pi (sort (succ v)) (pi #1 (pi #1 (app (app (const Prod u v) #3) #2)))))
+--expect accept
+inductive Tree 0 : (sort 1) | Tree.node : (pi (app (const List 0) Tree) Tree)
+-- the recursors are Lean's: Tree.rec, and Tree.rec_1 for List Tree
+--expect accept
+same Tree.rec.{r} : (pi (pi Tree (sort r)) (pi (pi (app (const List 0) Tree) (sort r)) (pi (pi (app (const List 0) Tree) (pi (app #1 #0) (app #3 (app Tree.node #1)))) (pi (app #1 (app (const List.nil 0) Tree)) (pi (pi Tree (pi (app (const List 0) Tree) (pi (app #5 #1) (pi (app #5 #1) (app #6 (app (app (app (const List.cons 0) Tree) #3) #2)))))) (pi Tree (app #5 #0)))))))
+--expect accept
+same Tree.rec_1.{r} : (pi (pi Tree (sort r)) (pi (pi (app (const List 0) Tree) (sort r)) (pi (pi (app (const List 0) Tree) (pi (app #1 #0) (app #3 (app Tree.node #1)))) (pi (app #1 (app (const List.nil 0) Tree)) (pi (pi Tree (pi (app (const List 0) Tree) (pi (app #5 #1) (pi (app #5 #1) (app #6 (app (app (app (const List.cons 0) Tree) #3) #2)))))) (pi (app (const List 0) Tree) (app #4 #0)))))))
+-- (motive_2 of the wrong type)
+--expect reject
+same Tree.rec_1.{r} : (pi (pi Tree (sort r)) (pi (pi Tree (sort r)) (pi (pi (app (const List 0) Tree) (pi (app #1 #0) (app #3 (app Tree.node #1)))) (pi (app #1 (app (const List.nil 0) Tree)) (pi (pi Tree (pi (app (const List 0) Tree) (pi (app #5 #1) (pi (app #5 #1) (app #6 (app (app (app (const List.cons 0) Tree) #3) #2)))))) (pi (app (const List 0) Tree) (app #4 #0)))))))
+-- the auxiliary type is not declared
+--expect reject
+def aux_gone : (sort 1) := Tree._n1
+def Tree.size : (pi Tree Nat) := (lam Tree (app (app (app (app (app (app (const Tree.rec 1) (lam Tree Nat)) (lam (app (const List 0) Tree) Nat)) (lam (app (const List 0) Tree) (lam Nat (app Nat.succ #0)))) Nat.zero) (lam Tree (lam (app (const List 0) Tree) (lam Nat (lam Nat (app (app Nat.add #1) #0)))))) #0))
+--expect accept
+theorem tree_size : (app (app (app (const Eq 1) Nat) (app Tree.size (app Tree.node (app (app (app (const List.cons 0) Tree) (app Tree.node (app (const List.nil 0) Tree))) (app (app (app (const List.cons 0) Tree) (app Tree.node (app (const List.nil 0) Tree))) (app (const List.nil 0) Tree)))))) (app Nat.succ (app Nat.succ (app Nat.succ Nat.zero)))) := (app (app (const Eq.refl 1) Nat) (app Nat.succ (app Nat.succ (app Nat.succ Nat.zero))))
+--expect reject
+theorem tree_size_bad : (app (app (app (const Eq 1) Nat) (app Tree.size (app Tree.node (app (app (app (const List.cons 0) Tree) (app Tree.node (app (const List.nil 0) Tree))) (app (app (app (const List.cons 0) Tree) (app Tree.node (app (const List.nil 0) Tree))) (app (const List.nil 0) Tree)))))) (app Nat.succ (app Nat.succ Nat.zero))) := (app (app (const Eq.refl 1) Nat) (app Nat.succ (app Nat.succ Nat.zero)))
+-- iota of Tree.rec_1 on List.cons: the sizes of a list of trees
+def Tree.sizes : (pi (app (const List 0) Tree) Nat) := (lam (app (const List 0) Tree) (app (app (app (app (app (app (const Tree.rec_1 1) (lam Tree Nat)) (lam (app (const List 0) Tree) Nat)) (lam (app (const List 0) Tree) (lam Nat (app Nat.succ #0)))) Nat.zero) (lam Tree (lam (app (const List 0) Tree) (lam Nat (lam Nat (app (app Nat.add #1) #0)))))) #0))
+--expect accept
+theorem tree_sizes : (app (app (app (const Eq 1) Nat) (app Tree.sizes (app (app (app (const List.cons 0) Tree) (app Tree.node (app (app (app (const List.cons 0) Tree) (app Tree.node (app (const List.nil 0) Tree))) (app (app (app (const List.cons 0) Tree) (app Tree.node (app (const List.nil 0) Tree))) (app (const List.nil 0) Tree))))) (app (app (app (const List.cons 0) Tree) (app Tree.node (app (const List.nil 0) Tree))) (app (const List.nil 0) Tree))))) (app Nat.succ (app Nat.succ (app Nat.succ (app Nat.succ Nat.zero))))) := (app (app (const Eq.refl 1) Nat) (app Nat.succ (app Nat.succ (app Nat.succ (app Nat.succ Nat.zero)))))
+-- with a parameter, twice nested: List (Prod A (RTree A))
+--expect accept
+inductive RTree.{u} 1 : (pi (sort (succ u)) (sort (succ u))) | RTree.leaf : (pi (sort (succ u)) (pi #0 (app (const RTree u) #1))) | RTree.node : (pi (sort (succ u)) (pi (app (const List u) (app (app (const Prod u u) #0) (app (const RTree u) #0))) (app (const RTree u) #1)))
+-- a parameter of the nested type that is a local variable
+--expect reject
+inductive Loc 0 : (sort 1) | Loc.mk : (pi Nat (pi (app (app (const Prod 0 0) Loc) (app (app (const Prod 0 0) Nat) #0)) Loc))
+-- not strictly positive under the nesting
+--expect reject
+inductive Neg 0 : (sort 1) | Neg.mk : (pi (app (const List 0) (pi Neg Nat)) Neg)
+--expect reject
+inductive Neg2 0 : (sort 1) | Neg2.mk : (pi (pi (app (const List 0) Neg2) Nat) Neg2)
+-- the auxiliary type lives in another universe than the block
+--expect reject
+inductive Big 0 : (sort 1) | Big.mk : (pi (app (const List 1) Big) Big)
+-- nesting through something that is not an inductive type
+axiom F : (pi (sort 1) (sort 1))
+--expect reject
+inductive ViaAxiom 0 : (sort 1) | ViaAxiom.mk : (pi (app F ViaAxiom) ViaAxiom)
+-- the outer type uses its parameter to the left of an arrow
+inductive Fn 1 : (pi (sort 1) (sort 1)) | Fn.mk : (pi (sort 1) (pi (pi #0 Nat) (app Fn #1)))
+--expect reject
+inductive ViaFn 0 : (sort 1) | ViaFn.mk : (pi (app Fn ViaFn) ViaFn)
+-- the type stands in an index of the outer type, not in a parameter
+--expect accept
+inductive Ix.{u} 0 : (pi (sort u) (sort 0)) | Ix.mk : (pi (sort u) (app (const Ix u) #0))
+--expect reject
+inductive ViaIndex 0 : (sort 0) | ViaIndex.mk : (pi (app (const Ix 0) ViaIndex) ViaIndex)
+-- a recursor of the block may not be taken twice
+--expect reject
+inductive Tree 0 : (sort 1) | Tree.node : (pi (app (const List 0) Tree) Tree)

@@ -1915,7 +1915,184 @@ t top
 #   _T I|major  _A I|indices major  _m I|motive  _k c|minor|ihs
 #   _H params motives minors  _G I|_H indices major  _Y I|type of I.rec
 #   _P I|spine before I.rec's major  _Q c|iota rule  _Z parameter spine
-s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;ks;kK|\3;/
+# Nested inductive types, as Lean's kernel does them.  A type of the block
+# may occur inside the parameters of an inductive type J declared before
+# (Array Syntax, in a constructor of Syntax).  Every such J As becomes an
+# auxiliary type of the block: its type and its constructors are J's, at
+# J's levels there, with As for J's parameters.  The block so widened is
+# checked as any mutual block (dO); in what it declares the auxiliary types
+# are put back (vf, at the end): AUX params -> J As, a constructor AUX.c
+# params -> c As, and the recursor of the k-th auxiliary type is I.rec_k.
+#   {_0 names}  the types of the block so far   {_1}  the block as given is mutual
+#   {_2 fvs}  the parameters, opened once       {_3}/{_4}  ' ' / '|' and their spine
+#   {_5 K}  auxiliary types so far
+#   {_6 AUX|I.rec_K|J's parameter spine|J LEVELS|As}   {_8 items}  new items
+# vC|DONE|TODO;  walks the constructors; vw|OUT|IN;  walks one constructor
+# type (parameters opened) from the left, as Lean's replace does.
+s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);\(.*\)$/vm|\3|;vA|\1|\2|\3|#\4;\5{_5 0}/
+t top
+s/^vm|&\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^;]*\);/vm|\2|\3\1 ;/
+t top
+s/^vm|\$[^ ]* [^&$|;]*\([^|;]*\)|/vm|\1|/
+t top
+s/^vm||\([^ ;]* [^ ;][^;]*\);\(.*\)$/\2{_0 \1}{_1}/
+t top
+s/^vm||\([^;]*\);\(.*\)$/\2{_0 \1}/
+t top
+s/^vm|.*/REJECT: malformed inductive declaration/
+t top
+s/^vA|\([^|;]*\)|\([^|;]*\)|\(&[^ ]* \([^&$|;]*\)[^|;]*\)|#\(i*\);/qv|\2|;tw|\5||\4;vB|\1|\2|\3|#\5;/
+t top
+s/^=\([^|;]*\)|[^|;]*;vB|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\(#i*\);\(.*\)$/ap| |\1||;v3;ap|\&|\1||;v4;vC||\4;vZ|\2|\3|\5;\6{_2 \1}/
+t top
+s/^= \([^|;]*\);v3;\(.*\)$/\2{_3  \1}/
+t top
+s/^=&\([^|;]*\);v4;\(.*\)$/\2{_4 |\1}/
+t top
+s/^vC|\([^|;]*\)|\(&[^ ]* [^&$|;]*\)\([^|;]*\);/vC|\1\2|\3;/
+t top
+s/^vC|\([^|;]*\)|\$\([^ ]*\) \([^&$|;]*\)\([^|;]*\);\(.*{_2 \([^}]*\)}.*\)$/vo|\6|\3;vD|\1|\2|\3|\4;\5/
+t top
+s/^vC|\([^|;]*\)|;vZ|\([^|;]*\)|\([^|;]*\)|\(#i*\);/dO|\2|\3|\1|\4;/
+t top
+s/^vC|.*/REJECT: malformed inductive declaration/
+t top
+# vo|FVS|T;  T's leading binders opened with the parameters: =BODY;  a binder
+# type that is not the parameter's own type, letter for letter, is noted
+# (vd): such a constructor may not hold a nested occurrence
+s/^vo|\(@[0-9]*\) \([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\3;vp|\1|\2;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);\(.*{x \3|\1}.*\)$/sc|in|n||\3 ||\2;vq|\4;\5/
+t top
+s/^=[^|;]*|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);vD|/sc|in|n||\2 ||\1;vq|\3;vd|/
+t top
+s/^=[^|;]*|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);/sc|in|n||\2 ||\1;vq|\3;/
+t top
+s/^=\([^|;]*\);vq|\([^|;]*\);/vo|\2|\1;/
+t top
+s/^vo||\([^|;]*\);/=\1;/
+t top
+s/^vo|.*/REJECT: a declaration does not take the parameters of its inductive type/
+t top
+s/^=\([^|;]*\);vD|/vw||\1;vE|/
+t top
+s/^=\([^|;]*\);vd|/vw||\1;ve|/
+t top
+# the constructor is walked: unchanged (vE, ve) it stays as it was given;
+# changed (vF) it is closed again over the parameters
+s/^=[^|;]*;v[Ee]|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/vH|\1$\2 \3|\4;/
+t top
+s/^=\([^|;]*\);vF|\([^|;]*\)|\([^|;]*\)|[^|;]*|\([^|;]*\);\(.*{_2 \([^}]*\)}.*\)$/mk|P|\6|\1;vG|\2|\3|\4;\5/
+t top
+s/^=\([^|;]*\);vG|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/vH|\2$\3 \1|\4;/
+t top
+s/^vH|\([^|;]*\)|\([^|;]*\);\(.*\){_8 \([^}]*\)}\(.*\)$/vC|\1|\2\4;\3\5/
+t top
+s/^vH|/vC|/
+t top
+# the walk: atoms and binders pass; a spine with a constant at its head that
+# is not a type of the block is looked up
+s/^vw|\([^|;]*\)|\(\([^ (|;][^ |;]* \)\{1,\}\)/vw|\1\2|/
+t top
+s/^vw|\([^|;]*\)|\(([LPZJ] \)/vw|\1\2|/
+t top
+s/^vw|\([^|;]*\)|\(\((A \)\{1,\}\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\(:[^ |;]*\)\{0,1\} \)\([^;]*;.*{_0 \([^}]* \)\{0,1\}\4 \)/vw|\1\2|\6/
+t top
+s/^vw|\([^|;]*\)|\(\((A \)\{1,\}\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\(:[^ |;]*\)\{0,1\} \([^;]*\);/en|\4;vx|\1|\2|\4|\5|\6;/
+t top
+s/^vw|\([^|;]*\)|\(\((A \)\{1,\}\)/vw|\1\2|/
+t top
+s/^vw|\([^|;]*\)|;/=\1;/
+t top
+s/^vw|.*/REJECT: malformed term in an inductive declaration/
+t top
+# vx|OUT|SPINE|J|LEVELS|REST;  J an inductive type: its parameters' worth of
+# arguments is split off (vy); they are nested if they name a type of the block
+s/^F[^;]*{i \([^|}]*\)|\([^|}]*\)|[^}]*}[^;]*;vx|\([^|;]*\)|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/vy|\2|\4||\6;vz|\3|\4|\1|\5|\6|\2;/
+t top
+s/^F[^;]*;vx|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/vw|\1\2\3\4 |\5;/
+t top
+s/^vy|(A \([^|;]*\)|(A \([^|;]*\)|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\4;vY|\1|\2|\3;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);vY|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/vy|\3|\4|\5\1|\2;/
+t top
+s/^vy||\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/=\1|\2|\3;/
+t top
+s/^vy|[^;]*;vz|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/vw|\1\2\3\4 |\5;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\)|\([^|;]*\);vz|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/v5|\2|\1|\3|\4|\5|\6\7|\8|\9;/
+t top
+# v5|As|SPINE LEFT|REST|OUT|SPINE|J LEVELS|REST AS IT WAS|J's SPINE;
+/^v5|\([^|;]* \)\{0,1\}\([^ (|;:][^ |;:]*\)\(:[^ |;]*\)\{0,1\} [^;]*;.*{_0 \([^}]* \)\{0,1\}\2 /s/^v5|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*|\([^|;]*\)|[^|;]*|\([^|;]*\);/vn|\4|\2|\5|\1|\3|\6;/
+t top
+s/^v5|[^|;]*|[^|;]*|[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/vw|\1\2\3 |\4;/
+t top
+# vn|OUT|SPINE LEFT|J LEVELS|As|REST|J's SPINE;  a nested occurrence: the
+# auxiliary type of J LEVELS As, made (vK) if there is none yet
+s/^vn|[^|;]*|[^|;]*|[^|;]*|[^|;]*#.*/REJECT: the parameters of a nested inductive type contain local variables/
+t top
+s/^vn|[^|;]*|[^|;]*|[^|;]*|[^|;]*([LPZ] .*/REJECT: a binder in the parameters of a nested inductive type is not supported/
+t top
+s/^vn|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;\(.*{_6 \([^|}]*\)|[^|}]*|[^|}]*|\3|\4}.*\)$/vt|\1|\2|\7|\5;\6/
+t top
+s/^vn|\([^|;]*|[^|;]*|\([^|;]*\)|\([^|;]*\)|[^|;]*|\([^|;]*\)\);\(.*\){_5 \([0-9]*\)}/Na|\6|1;vK|\2|\3|\4;vn|\1;\5/
+t top
+s/^=\([0-9]*\);vK|\(\([^:|;]*\)[^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_0 \([^ }]*\) .*\)$/en|\7.rec_\1;v2;en|\3;vL|\7._n\1|\2|\4;\6{_5 \1}{_6 \7._n\1|\7.rec_\1|\5|\2|\4}/
+t top
+s/^F;v2;//
+t top
+s/^F[^;]*;v2;.*/REJECT: the recursor of a nested inductive type is already declared/
+t top
+s/^F[^;]*{i [^|}]*|[^|}]*|m}[^;]*;vL|.*/REJECT: a nested occurrence of a mutual inductive type is not supported/
+t top
+s/^F[^;]*{a \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|}[^;]*;vL|\([^|;]*\)|\1\([^|;]*\)|\([^|;]*\);\(.*\){_0 \([^}]*\)}/ui|\2|\5|\3;vP|\6;vQ|\&\4;vR|\4|\1|\5|\6;\7{_0 \8\4 }/
+t top
+s/^F[^;]*;vL|.*/REJECT: malformed nested inductive declaration/
+t top
+# J's type, or a constructor's, at the levels, with As for J's parameters
+s/^=\([^|;]*\);vP|\([^|;]*\);/fx||\1;vS|\2;/
+t top
+s/^=\([^|;]*\);vS|\([^|;]*\);/vi|\2|\1;/
+t top
+s/^vi|\([^|;][^|;]*\)|(P \([^;]*\);/sc|sp|n||||\1;vI|\2;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);vI|\([^|;]*\);/sc|sp|n||||\3;vJ|\1|\2;/
+t top
+s/^=[^|;]*|\([^|;]*\);vJ|\([^|;]*\)|\([^|;]*\);/sc|in|n||\2||\1;vU|\3;/
+t top
+s/^=\([^|;]*\);vU|\([^|;]*\);/vi|\2|\1;/
+t top
+s/^vi||\([^|;]*\);/fx||\1;/
+t top
+s/^vi|.*/REJECT: malformed nested inductive declaration/
+t top
+s/^=\([^|;]*\);vQ|\([^|;]*\);\(.*{_2 \([^}]*\)}.*\)$/mk|P|\4|\1;vT|\2;\3/
+t top
+s/^=\([^|;]*\);vT|\([^|;]*\);\(.*{_8 [^}]*\)}/\3\2 \1}/
+t top
+s/^=\([^|;]*\);vT|\([^|;]*\);\(.*\)$/\3{_8 \2 \1}/
+t top
+s/^vR|\([^|;]*\)|\([^|;]*\)|/en|\2;vW|\1|\2|/
+t top
+s/^F\([^;]*\){j \([^|}]*\)|\([^|}]*\)}\([^;]*\);vW|\([^|;]*\)|\2|\([^|;]*\)|\([^|;]*\);/F\1\4;vW|\5|\2|\6|\7;vX|\5|\3|\6|\7;/
+t top
+s/^F[^;]*;vW|[^;]*;//
+t top
+s/^vX|\([^|;]*\)|\([^|;]*\)|/en|\2;v1|\1|\2|/
+t top
+s/^F[^;]*{a \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|}[^;]*;v1|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/ui|\2|\5|\3;vP|\6;vQ|$\4.\1;/
+t top
+s/^F[^;]*;v1|.*/REJECT: malformed nested inductive declaration/
+t top
+# vt|OUT|SPINE LEFT|AUX|REST;  the occurrence becomes AUX at the block's
+# levels applied to the parameters; the constructor is marked changed (vF)
+s/^vt|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_v \([^}]*\)}.*{_2 \([^}]*\)}.*\)$/ap||\7|\3\6 |\7;vu|\1\2|\4;\5/
+t top
+s/^=[^|;]*;vu|[^|;]*|[^|;]*;ve|.*/REJECT: the parameters of a constructor with a nested occurrence differ from the type's/
+t top
+s/^=\([^|;]*\);vu|\([^|;]*\)|\([^|;]*\);v[EF]|/vw|\2\1|\3;vF|/
+t top
+s/^dO|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;ks;kK|\3;/
 t top
 # names: every type, I.rec and every constructor must be new and distinct
 /{Q}/s/^nm|\([&$]\)/nN|\1/
@@ -2260,9 +2437,9 @@ s/^=\([^|;]*\);kA|\([^|;]*\);\(.*\)$/kC||\2|\&;\3{_Z \1}/
 t top
 s/^kC|[^|;]*|&\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*\)$/kD|\1|\3|\4{a \1|\7|\2|}{I \1}\&\5;\6/
 t top
-s/^kD|\([^|;]*\)|\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_R \([^}]*\)}.*{_Y \1|\([^}]*\)}.*{_P \1|\([^}]*\)}.*{_Z \([^}]*\)}.*\)$/kC|\1|\2|\3\&\4{a \1.rec|\6|\7|}{R \1.rec|\8|\9};\5/
+s/^kD|\([^|;]*\)|\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_R \([^}]*\)}.*{_Y \1|\([^}]*\)}.*{_P \1|\([^}]*\)}.*{_Z \([^}]*\)}.*\)$/kC|\1|\2|\3\&\4{a \1.rec|\6|\7|}{R \1.rec|\8|\9}{i \1|\9|};\5/
 t top
-s/^kC|\([^|;]*\)|\$\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*{_Q \2|\([^}]*\)}.*\)$/kC|\1|\4|\5{a \2|\8|\3|}{C \2|\1}\&\6{r \1.rec|\2|\9};\7/
+s/^kC|\([^|;]*\)|\$\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*{_Q \2|\([^}]*\)}.*\)$/kC|\1|\4|\5{a \2|\8|\3|}{C \2|\1}{j \1|\2}\&\6{r \1.rec|\2|\9};\7/
 t top
 s/^kC|[^|;]*||\([^&;]*\)&\([^;]*\);/kE|\1\2;/
 t top
@@ -2270,9 +2447,76 @@ s/^kE|\([^;]*\);\(.*{_S \([^}]*\)}.*\)$/kF|\1{S \3};\2/
 t top
 s/^kE|/kF|/
 t top
-s/^kF|\([^;]*\);\(.*{_K \([^}]*\)}.*\)$/ok|\1{K \3};\2/
+s/^kF|\([^;]*\);\(.*{_K \([^}]*\)}.*\)$/vf|\1{K \3};\2/
 t top
-s/^kF|/ok|/
+s/^kF|/vf|/
+t top
+# vf|ENTRIES;  what the block declares.  For each auxiliary type ({_6}, then
+# {_7} while it is done): its recursor takes its name of the export (v0);
+# the type and its constructors are not declared; every use of the type or
+# of a constructor, applied to the parameters, is put back (vg: the
+# arguments are split off, vk puts them into As for the parameters).
+s/^vf|\([^;]*\);\(.*\){_6 \([^}]*\)}\(.*\)$/v0|\1;\2\4{_7 \3}/
+t top
+s/^\(v0|[^;]*[ |]\)\([^ |};:]*\)\.rec\([:| ][^;]*;.*{_7 \2|\([^|}]*\)|\)/\1\4\3/
+t top
+s/^\(v0|[^;]*\){[aIij] \([^|}]*\)\(|[^}]*\)\{0,1\}}\([^;]*;.*{_7 \2|\)/\1\4/
+t top
+s/^\(v0|[^;]*\){a \(\([^|}]*\)\.[^|}]*\)|[^}]*}{C \2|\3}\([^;]*;.*{_7 \3|\)/\1\4/
+t top
+s/^v0|\([^;]*{R \([^|}]*\)|[^|}]*|\)[^}]*\(}[^;]*;.*\){_7 \(\([^|}]*\)|\2|\([^|}]*\)|[^}]*\)}/vf|\1\6\3{_9 \4}/
+t top
+s/^v0|.*/REJECT: the recursor of an auxiliary type is missing/
+t top
+/{_9 /s/^vf|/vg|/
+t top
+# vg: every use of an auxiliary type or constructor is found by the shape
+# of its name (no search with a remembered text over the long line)
+s/^\(vg|[^;]*|\)[^ |};:(]*\._n[0-9][0-9]*\.\([^|}]*|\)/\1\2/
+t top
+s/^vg|\([^;]*[ |]\)\([^ |};:(]*\._n[0-9][0-9]*\)\([: ][^|};]*\)\([^;]*\);/v6|\2||\3;vj|\1\4;/
+t top
+s/^vg|\([^;]*[ |]\)\([^ |};:(]*\._n[0-9][0-9]*\)\.\([^ |};:]*\)\([: ][^|};]*\)\([^;]*\);/v6|\2|\3|\4;vj|\1\5;/
+t top
+s/^vg|/v7|/
+t top
+s/^\(v7|.*\){_9 [^}]*}/\1/
+t top
+s/^v7|/vf|/
+t top
+# v6|AUX|CONSTRUCTOR|LEVELS ARGS;vj|BEFORE^A AFTER;  applied to the parameters
+s/^\(v6|[^;]*;vj|[^;]*\)\( \((A \)*\)\([^;]*;.*{_3 \2}\)/\1 \4/
+t top
+s/^\(v6|[^;]*;vj|[^;]*\)\(|\((A \)*\)\([^;]*;.*{_4 \2}\)/\1|\4/
+t top
+s/^v6|[^;]*;vj|[^;]*.*/REJECT: an auxiliary type is left in a nested inductive declaration/
+t top
+# the use stands at the block's own levels
+s/^v6|\([^|;]*\)|\([^|;]*\)|\(:[^ ]*\) \([^;]*\);vj|\([^;]*;.*{_v \3}.*{_2 \([^}]*\)}.*{_9 \1|[^|}]*|[^|}]*|[^|}]*|\([^}]*\)}.*\)$/vk|\6|\7|\4;vj|\1|\2|\5/
+t top
+s/^v6|\([^|;]*\)|\([^|;]*\)| \([^;]*\);vj|\([^;]*;.*{_v }.*{_2 \([^}]*\)}.*{_9 \1|[^|}]*|[^|}]*|[^|}]*|\([^}]*\)}.*\)$/vk|\5|\6|\3;vj|\1|\2|\4/
+t top
+s/^v6|.*/REJECT: an auxiliary type is used at other levels/
+t top
+s/^vk|\(@[0-9]*\) \([^|;]*\)|\([^|;]*\)|\([^;]*\);/sc|sp|n||||\4;vl|\1|\2|\3;/
+t top
+s/^\(=\([^|;]*\)|[^|;]*;vl|\(@[0-9]*\)|[^|;]*|[^|;]*\)\3 /\1\2/
+t top
+s/^=[^|;]*|\([^|;]*\);vl|[^|;]*|\([^|;]*\)|\([^|;]*\);/vk|\2|\3|\1;/
+t top
+s/^vk||\([^|;]*\)|\([^|;]*\);vj|\([^|;]*\)||\([^;]*\)\([^;]*\);\(.*{_9 \3|[^|}]*|\([^|}]*\)|\([^|}]*\)|.*\)$/vg|\4\7\8 \1\2\5;\6/
+t top
+s/^vk||\([^|;]*\)|\([^|;]*\);vj|\([^|;]*\)|\([^|;]*\)|\([^;]*\)\([^;]*\);\(.*{_9 \3|[^|}]*|\([^|}]*\)|[^:|}]*\([^|}]*\)|.*\)$/vg|\5\8\4\9 \1\2\6;\7/
+t top
+# nothing auxiliary may be left, and no name twice; a mutual block marks
+# its types ({i I|..|m}: no nesting through them)
+/{_5 [1-9]/s/^vf|[^;]*\._n[0-9][^;]*;.*/REJECT: an auxiliary type is left in a nested inductive declaration/
+t top
+/{_5 [1-9]/s/^vf|[^;]*{a \([^|}]*\)|[^;]*{a \1|.*/REJECT: \1 is declared twice/
+t top
+s/^\(vf|[^;]*{i [^|}]*|[^|}]*|\)\(}[^;]*;.*{_1}\)/\1m\2/
+t top
+s/^vf|/ok|/
 t top
 
 # ----------------------------------------------------------- declarations --

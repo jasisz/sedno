@@ -152,6 +152,12 @@ by side on a loaded machine; `check` of Init.Prelude on 4 GNU processes 58-61
 development tool) recomputes every such rule from the nodes on its own and
 compares: it caught a rule generator that took `u` for a prefix of `u_1`.
 
+With nested inductive types Init.Prelude is accepted whole: 127 of 127
+blocks of inductive types in `pre`, 1,822 of 1,822 in `check`, nothing
+rejected, nothing without a verdict.  From the ndjson file on 4 GNU
+processes: `build` 16 s, `pre` 31 s, `check` 64 s (the 185 declarations
+that were rejected before are checked now; machine under load).
+
 - `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed`
   by `dev/dispatch.py`. This generator is still Python and is to be rewritten
   in sed (sed writes sed) before any milestone counts as done.
@@ -167,14 +173,14 @@ of GNU sed shows over half of the time in `dfaexec`: every rule that fails
 still scans the line to its end, so the cost of a step is (rules tried) x
 (line length).  Script load: 0.12 s and 135 MB (GNU), 0.15 s and 34 MB
 (BSD); with one regex per node instead of pages it was 1.1 GB and 455 MB.
-The test suites (240 cases, 7 exports) pass on both seds.
+The test suites (258 cases, 7 exports) pass on both seds.
 A malformed export (a node that refers to a later node, `order.sed`; a name
 declared twice, `dup.sed`) is rejected as a whole.
 
 ### Not there yet (honest list)
 
-- Nested inductive types (in Init.Prelude: `Lean.Syntax`). Everything that
-  uses `Lean.Syntax` is rejected as "unknown constant".
+- Nesting through a type of a mutual block, and a binder inside the
+  parameters of the outer type (`List (Nat -> T)`): rejected, never accepted.
 - No memo of types or normal forms yet, and the continuation frames still
   ride in the work line: these are the next two speed steps.
 
@@ -291,8 +297,21 @@ marks:
 - **structure-like**: one type, one constructor, no indices, not recursive.
 
 The converter checks each recursor Lean exported against the derived one with
-`same`. Nested inductives (an inductive under another type, as in
-`Array Syntax`) are not supported.
+`same`.
+
+Nested inductives (a type of the block inside the parameters of an inductive
+type declared before, as in `Array Syntax`) are eliminated the way Lean's
+kernel does it. Each such occurrence `J As` (As without local variables
+other than the block's parameters) becomes an auxiliary type of the block:
+J's type and constructors with As in the place of J's parameters; the same
+`J As` met again is the same auxiliary type, and the new constructors are
+searched too. The enlarged block is then checked and its recursors derived
+as for any mutual block. In what is declared the auxiliary types and
+their constructors are not kept, the recursors of the auxiliary types take
+the names `I.rec_1`, `I.rec_2`, ..., and every use of an auxiliary type or
+constructor is put back to `J As` or to J's constructor at As. A declaration
+is rejected if anything auxiliary is left after that. `Lean.Syntax` and its
+three recursors are accepted, and with them all of Init.Prelude (`tests/nested.sk`).
 
 ### Reduction and definitional equality
 
@@ -338,7 +357,6 @@ space while they work.
 
 ## Not supported (honest list)
 
-- Nested inductive types.
 - No lazy δ: definitions unfold eagerly to whnf. This is complete, but slow on
   real proofs.
 - Speed. Every rewrite step rescans the task line, which carries the whole
