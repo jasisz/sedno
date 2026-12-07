@@ -130,25 +130,30 @@ E3,E2,ED='\x03','\x02','\x1d'
 FR='[^;]*;'
 E5,E6,E7,EG,E4='\x05','\x06','\x07','\x0e','\x04'
 def lookup(tag,sign,kind):
+    # the key of a name is its last two digits: a tree of addresses to the leaf
     o=['/~%s|%s/{'%(tag,sign),'H','s/^[^~]*~//','s/;.*/;/']
     for a in '0123456789':
         o.append('/^%s|%s[0-9]*%s /{'%(tag,sign,a))
         for b in '0123456789': o.append('/^%s|%s[0-9]*%s%s /b %s%s%s'%(tag,sign,b,a,kind,b,a))
         o.append('}')
-    o+=['b %sslow'%kind,'}']
+    o+=['b %sver'%kind,'}']
     return o
 def lookup_leaves(tag,sign,kind):
+    # a leaf marks the entries with its key; then the stack and every other entry
+    # are dropped, and the name is compared among the few that are left
     o=[]
     for a in '0123456789':
         for b in '0123456789':
             k=b+a
-            o+=[':%s%s'%(kind,k),'G','/{%s %s[0-9]*%s|.*{%s %s[0-9]*%s|/b %sslow'%(kind,sign,k,kind,sign,k,kind),
-                's/{%s %s\\([0-9]*%s\\)|/%s\\1|/'%(kind,sign,k,E7),'s/\\n.*%s/\\n/'%E7,'s/}.*//','b %sver'%kind]
-    o+=[':%sver'%kind,'t %sv2'%kind,':%sv2'%kind,'s/^%s|%s\\([0-9]*\\) ;\\n\\1|\\(.*\\)$/=\\2;/'%(tag,sign),'t rst',
-        ':%sslow'%kind,'g','s/^.*\\n[^~]*~//','s/;.*/;/','G','t %ss2'%kind,':%ss2'%kind,
-        's/^%s|%s\\([0-9]*\\) ;\\n.*{%s %s\\1|\\([^}]*\\)}.*/=\\2;/'%(tag,sign,kind,sign),'t rst',
+            o+=[':%s%s'%(kind,k),'G','s/{%s %s\\([0-9]*%s\\)|/%s\\1|/g'%(kind,sign,k,E7),'b %sver'%kind]
+    o+=[':%sver'%kind,'s/\\n.*\x02/\\n/','s/{[^}]*}//g','t %sv2'%kind,':%sv2'%kind,
+        's/^%s|%s\\([0-9]*\\) ;\\n.*%s\\1|\\([^}]*\\)}.*/=\\2;/'%(tag,sign,E7),'t rst',
         's/.*/REJECT: unknown variable or named value/','b end']
     return o
+import os
+# the window of the stack kept in the pattern space: split off the rest when it
+# reaches WMAX frames, keeping WKEEP
+WKEEP=int(os.environ.get('WKEEP','8')); WMAX=int(os.environ.get('WMAX','16'))
 STASH=['H','s/^[^~]*~//','s/;.*/;/']
 if FAST:
     n_ind=next(i for i,l in enumerate(src) if l.startswith('# ---') and 'inductives --' in l)
@@ -220,8 +225,8 @@ ROUT=[':cinc']+['PLACEHOLDER']+['b top',
   ':bindg','s/~'+E6+'/~'+EG+E6+'/',':bind','H','x','s/'+E6+'[^'+E6+']*$/}/',
   's/\\n[^~]*@\\([0-9]*\\)i~\\('+EG+'\\{0,1\\}\\)'+E6+'/\\2{x @\\1|/','x','s/~'+EG+'\\{0,1\\}'+E6+'[^'+E6+']*'+E6+'/~/','b cinc',
   ':gcut','x','s/'+EG+'[^'+EG+']*$//','x','b top',
-  ':split','/^REJECT/b fin','/~REJECT/b fin','/~ACCEPT /b fin','G','s/\\n//','t sp1',':sp1','s/~'+FR*8+'/&'+ED+'/','t sp2','s/'+E2+'/'+ED+E2+'/',':sp2','h','s/'+ED+'.*//','x','s/^[^'+ED+']*'+ED+'//','x','b top',
-  ':rst','/^REJECT/b end','G','s/\\n.*\\n/'+E4+'/','s/^\\([^'+E4+']*\\)'+E4+'\\([^~]*~\\)[^;]*;/\\2\\1/','x','s/\\n.*//','x','b top']
+  ':split','/^REJECT/b fin','/~REJECT/b fin','/~ACCEPT /b fin','G','s/\\n//','t sp1',':sp1','s/~'+FR*WKEEP+'/&'+ED+'/','t sp2','s/'+E2+'/'+ED+E2+'/',':sp2','h','s/'+ED+'.*//','x','s/^[^'+ED+']*'+ED+'//','x','b top',
+  ':rst','/^REJECT/b end','G','s/\\n.*\\n/'+E4+'/','s/^\\([^'+E4+']*\\)'+E4+'\\([^~]*~\\)[^;]*;/\\2\\1/','x','s/\\n.*//','x','/~=[^;]*;wx|/b Kr7778','b top']
 # the classes: every concrete (kind,c1,c2) named by a rule
 classes=set()
 for it in items:
@@ -247,7 +252,12 @@ def lab(cl): return 'K%s%s'%({'':'p','=':'r','F':'f'}[cl[0]], ''.join('%02x'%ord
 def chain(it):
     if not it.get('t'): return None
     r=it.get('repl')
-    if FAST: return None if it['lines'][-1].startswith('t ') else 'top'   # (every step passes the size test at :top)
+    if FAST:
+        # every step passes the size test at :top, except a step into a frame whose
+        # rules read that frame alone (a look-up, a walk): there the window cannot be short
+        if it['lines'][-1].startswith('t '): return None
+        if r and 'i~' not in r and r[:3] in ('ex|','en|','sc|','ui|','pu|') and ('',r[0],r[1]) in classes: return lab(('',r[0],r[1]))
+        return 'top'
     if r is None or 'i~' in r: return 'top'
     if len(r)>=3 and r[0] not in '=F\\&' and r[1] not in '\\&' and r[2] in '|;' and ('',r[0],r[1]) in classes: return lab(('',r[0],r[1]))
     if r[:1]=='=': return 'topr'
@@ -294,7 +304,7 @@ if FAST:
     # the deeper ones wait at the front of the hold space: DEEP ^C ^B STORE
     # (^C: the bottom of the stack; ^B: where the variables begin)
     head=[l for l in src[:top] if l not in ('x','s/.*//')]+['x','s/.*/'+E2+'/','x','s/$/'+E3+'/']
-    res=head+[':top','t top0',':top0']+pre+['/'+E3+'/!{','/~'+FR*5+'/!b split','}','/~'+FR*16+'/b split',
+    res=head+[':top','t top0',':top0']+pre+['/'+E3+'/!{','/~'+FR*5+'/!b split','}','/~'+FR*WMAX+'/b split',
         '/~X|/{','/;!K|/!{','/'+E3+'/!{','s/\\(~X|[^;]*;\\).*/\\1/','b split','}','}','}']
 else:
     res=src[:top]+[':top','t top0',':top0']+pre+counter   # (a block may come here by b with the flag of t still set)
