@@ -1,21 +1,23 @@
 #!/bin/sh
 # Sedno driver: shell glue only.  For each declaration in the given files:
-# parse it with parse.sed, run kernel.sed on the environment and the task
-# "task~@i~" (two lines), and on
-# ACCEPT append the new entry to the environment.  All checking is in sed.
+# parse it with parse.sed and run the kernel on the task line "task~@i~".
+# The kernel as run is kernel.sed (through gate.sed) with the environment so
+# far put in as rules (genenv.sed); on ACCEPT the new entries are added.
+# All checking is in sed.
 #
 #   ./sedno FILE...      prints ACCEPT/REJECT per declaration
 # A line '--expect accept' or '--expect reject' before a declaration turns
 # its verdict into PASS/FAIL; the exit status is 1 if any FAIL.
+# SED chooses the engine (default /usr/bin/sed; GNU sed runs the same rules).
 export LC_ALL=C
-SED=/usr/bin/sed
+SED=${SED:-/usr/bin/sed}
 here=$(cd "$(dirname "$0")" && pwd)
-# the kernel as run: kernel.sed rearranged by gate.sed for speed (sed =
-# numbers the rules, the second sed joins each number to its rule)
-kernel=$(mktemp)
-trap 'rm -f "$kernel"' EXIT
-$SED = "$here/kernel.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" > "$kernel"
-env=''
+# SEDNO_TMP: keep the generated scripts there (for looking at them)
+if [ -n "$SEDNO_TMP" ]; then tmp=$SEDNO_TMP; mkdir -p "$tmp"
+else tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; fi
+$SED = "$here/kernel.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" > "$tmp/kernel0"
+: > "$tmp/entries"
+: > "$tmp/envrules"
 expect=''
 fails=0
 for f in "$@"; do
@@ -26,9 +28,11 @@ for f in "$@"; do
     esac
     task=$(printf '%s\n' "$line" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed")
     name=$(printf '%s\n' "$task" | $SED -e 's/^decl|[^|]*|\([^|]*\)|.*/\1/')
-    out=$(printf '%s\n%s~@i~\n' "$env" "$task" | $SED -f "$kernel")
+    $SED "/^#@ENV@\$/r $tmp/envrules" "$tmp/kernel0" > "$tmp/kernel"
+    out=$(printf '%s~@i~\n' "$task" | $SED -f "$tmp/kernel")
     case $out in
-      'ACCEPT '*) env="$env${out#ACCEPT }"; got=accept; msg='' ;;
+      'ACCEPT '*) printf '%s\n' "${out#ACCEPT }" >> "$tmp/entries"
+                  $SED -f "$here/genenv.sed" "$tmp/entries" > "$tmp/envrules"; got=accept; msg='' ;;
       'REJECT'*)  got=reject; msg=$(printf '%s\n' "${out#REJECT}" | $SED -f "$here/unparse.sed") ;;
       *)          got=reject; msg=": kernel stuck: $(printf '%.200s' "$out")" ;;
     esac
