@@ -1,0 +1,66 @@
+#!/bin/sh
+# Sedno 2 driver for a lean4export file: shell glue only (it starts sed,
+# joins files, hands the lines out to JOBS processes; all checking is sed).
+#
+#   ./sedno-export build FILE.ndjson DIR    convert
+#   ./sedno-export pre DIR                  check the inductive types, in order
+#   ./sedno-export check DIR [JOBS]         check everything else, in parallel
+#
+# build:  raw.sed -> the tables of names and levels as rules (gentab, trie)
+#         -> resolve -> strings -> parse -> the nodes as rules (gennodes,
+#         trie) and the task lines; the entries of definitions and axioms
+#         (declenv, genenv); then each inductive type in turn through the
+#         kernel, whose entries join the environment.
+# SED chooses the engine (default /usr/bin/sed).  -u (both seds have it,
+# POSIX does not) only makes a verdict reach its file when it is reached.
+export LC_ALL=C
+SED=${SED:-/usr/bin/sed}
+here=$(cd "$(dirname "$0")" && pwd)
+cmd=$1
+case $cmd in
+build)
+  f=$2; d=$3; mkdir -p "$d"
+  $SED -n -f "$here/raw.sed" "$f" > "$d/raw"
+  for t in N L; do
+    { echo "P $t"; $SED -n "/^$t[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trie$t"
+  done
+  $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
+  { echo "Q ex|"
+    $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" | $SED -f "$here/gennodes.sed"
+  } | $SED -n -f "$here/trie.sed" > "$d/nodes"
+  $SED -e '/^[NL][0-9]/d' -e '/^axiom E/d' "$d/raw" | $SED -f "$d/resolve.sed" > "$d/decls"
+  $SED -n '/^--/p' "$d/decls" > "$d/unsupported"
+  $SED '/^--/d' "$d/decls" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" | $SED = | $SED -e 'N' -e 's/^\(.*\)\n\(.*\)$/\2~@0000001~{O 00000000\1}{Q}/' -e 's/{O 0*\([0-9]\{9\}\)}/{O \1}/' > "$d/tasks"
+  $SED -f "$here/declenv.sed" "$d/tasks" > "$d/entries0"
+  $SED -f "$here/genenv.sed" "$d/entries0" > "$d/env0"
+  ;;
+pre)
+  d=$2
+  $SED = "$here/kernel.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED "/^#@NODES@\$/r $d/nodes" > "$d/kernel0"
+  # the inductive types (and quot), in order: each sees those before it
+  : > "$d/entries1"; : > "$d/env1"; : > "$d/pre.out"
+  $SED -n -e '/^decl|inductive|/p' -e '/^decl|quot|/p' "$d/tasks" > "$d/pre.tasks"
+  while IFS= read -r line; do
+    $SED -e "/^#@ENV@\$/r $d/env0" -e "/^#@ENV@\$/r $d/env1" "$d/kernel0" > "$d/kernel"
+    out=$(printf '%s\n' "$line" | $SED -f "$d/kernel")
+    printf '%s\n' "$out" | cut -c1-300 >> "$d/pre.out"
+    case $out in
+      'ACCEPT '*) o=$(printf '%s\n' "$line" | $SED 's/.*{O \([0-9]*\)}.*/\1/')
+                  printf '{o %s}%s\n' "$o" "${out#ACCEPT }" >> "$d/entries1"
+                  $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1" ;;
+    esac
+  done < "$d/pre.tasks"
+  $SED -e "/^#@ENV@\$/r $d/env0" -e "/^#@ENV@\$/r $d/env1" "$d/kernel0" > "$d/kernel"
+  ;;
+check)
+  d=$2; jobs=${3:-6}
+  $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' "$d/tasks" > "$d/par.tasks"
+  k=0
+  while [ $k -lt $jobs ]; do
+    awk -v j=$jobs -v k=$k 'NR%j==k' "$d/par.tasks" > "$d/share.$k"
+    ( $SED -u -f "$d/kernel" "$d/share.$k" > "$d/out.$k" ) &
+    k=$((k+1))
+  done
+  wait
+  ;;
+esac

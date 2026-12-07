@@ -1,6 +1,6 @@
 #!/bin/sh
 # Sedno driver: shell glue only.  For each declaration in the given files:
-# parse it with parse.sed and run the kernel on the task line "task~@i~".
+# parse it with parse.sed and run the kernel on the task line "task~@0000001~".
 # The kernel as run is kernel.sed (through gate.sed) with the environment so
 # far put in as rules (genenv.sed); on ACCEPT the new entries are added.
 # All checking is in sed.
@@ -29,7 +29,7 @@ for f in "$@"; do
     task=$(printf '%s\n' "$line" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed")
     name=$(printf '%s\n' "$task" | $SED -e 's/^decl|[^|]*|\([^|]*\)|.*/\1/')
     $SED "/^#@ENV@\$/r $tmp/envrules" "$tmp/kernel0" > "$tmp/kernel"
-    out=$(printf '%s~@i~\n' "$task" | $SED -f "$tmp/kernel")
+    out=$(printf '%s~@0000001~\n' "$task" | $SED -f "$tmp/kernel")
     case $out in
       'ACCEPT '*) printf '%s\n' "${out#ACCEPT }" >> "$tmp/entries"
                   $SED -f "$here/genenv.sed" "$tmp/entries" > "$tmp/envrules"; got=accept; msg='' ;;
