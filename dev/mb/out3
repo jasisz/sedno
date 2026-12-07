@@ -1,0 +1,33 @@
+== /opt/homebrew/bin/gsed
+G only (1000)                                                   0.01 us
+G; s/\n.*// cut the tail (1000)                                 2.27 us
+G; s/;.*/;/ cut after first frame (1000)                        2.25 us
+G; s/^\([^;]*;\).*/\1/ (1000)                                  44.91 us
+G;h;s/\n.*//;x;s/^[^\n]*\n//;x  full push (1000)                2.45 us
+g; s/\n.*//; x; s/^[^\n]*\n//; x;  pop front (1000)             0.97 us
+static key: G;s/.*\nKEY|\([^\n]*\)\n.*/\1/ (1000)              53.23 us
+static key: G;s/^.*\nKEY|//;s/\n.*// (1000)                     4.53 us
+static key, address only: G;/\nKEY|/s/^/x/ (1000)               0.88 us
+backref: G;s/^ti|\(@[0-9]*\) ;.*\n\1|\([^\n]*\)\n.*/\2/ (1000)    126.40 us
+backref, cut first: G;s/^ti|\(@[0-9]*\) ;.*\n\1|//;s/\n.*// (1000)     88.08 us
+G only (10000)                                                  0.17 us
+G; s/\n.*// cut the tail (10000)                               20.96 us
+G; s/;.*/;/ cut after first frame (10000)                      20.93 us
+G; s/^\([^;]*;\).*/\1/ (10000)                                430.00 us
+G;h;s/\n.*//;x;s/^[^\n]*\n//;x  full push (10000)              21.31 us
+g; s/\n.*//; x; s/^[^\n]*\n//; x;  pop front (10000)            6.50 us
+static key: G;s/.*\nKEY|\([^\n]*\)\n.*/\1/ (10000)            508.57 us
+static key: G;s/^.*\nKEY|//;s/\n.*// (10000)                   39.75 us
+static key, address only: G;/\nKEY|/s/^/x/ (10000)              6.43 us
+backref: G;s/^ti|\(@[0-9]*\) ;.*\n\1|\([^\n]*\)\n.*/\2/ (10000)   1049.62 us
+backref, cut first: G;s/^ti|\(@[0-9]*\) ;.*\n\1|//;s/\n.*// (10000)    794.58 us
+G only (100000)                                                 1.66 us
+G; s/\n.*// cut the tail (100000)                             209.34 us
+G; s/;.*/;/ cut after first frame (100000)                    203.13 us
+G; s/^\([^;]*;\).*/\1/ (100000)                              4301.65 us
+G;h;s/\n.*//;x;s/^[^\n]*\n//;x  full push (100000)            219.29 us
+g; s/\n.*//; x; s/^[^\n]*\n//; x;  pop front (100000)          61.43 us
+static key: G;s/.*\nKEY|\([^\n]*\)\n.*/\1/ (100000)          4928.87 us
+static key: G;s/^.*\nKEY|//;s/\n.*// (100000)                 374.22 us
+static key, address only: G;/\nKEY|/s/^/x/ (100000)            58.09 us
+backref: G;s/^ti|\(@[0-9]*\) ;.*\n\1|\([^\n]*\)\n.*/\2/ (100000)   9971.28 us

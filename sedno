@@ -15,7 +15,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 # SEDNO_TMP: keep the generated scripts there (for looking at them)
 if [ -n "$SEDNO_TMP" ]; then tmp=$SEDNO_TMP; mkdir -p "$tmp"
 else tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; fi
-$SED = "$here/kernel.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" > "$tmp/kernel0"
+$SED = "$here/${KERNEL:-kernel.run.sed}" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" > "$tmp/kernel0"
 : > "$tmp/entries"
 : > "$tmp/envrules"
 expect=''

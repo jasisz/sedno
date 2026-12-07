@@ -50,7 +50,7 @@ build)
   ;;
 pre)
   d=$2
-  $SED = "$here/kernel.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED "/^#@NODES@\$/r $d/nodes" > "$d/kernel0"
+  $SED = "$here/${KERNEL:-kernel.run.sed}" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED "/^#@NODES@\$/r $d/nodes" > "$d/kernel0"
   # the inductive types (and quot), in order: each sees those before it
   : > "$d/entries1"; : > "$d/env1"; : > "$d/pre.out"
   $SED -n -e '/^decl|inductive|/p' -e '/^decl|quot|/p' "$d/tasks" > "$d/pre.tasks"

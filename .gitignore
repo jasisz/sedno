@@ -9,3 +9,14 @@ dev/kernel.*
 dev/test.*
 dev/__pycache__/
 work/
+dev/mb/short
+dev/mb/hold*
+dev/mb/long*
+dev/mb/tab*
+dev/mb/key*
+dev/mb/s1
+dev/mb/s2
+dev/mb/slot
+dev/mb/ff
+dev/run.*
+dev/pow.task
