@@ -4,9 +4,9 @@
 cd "$(dirname "$0")" || exit 1
 GUARD=${GUARD:-$HOME/PycharmProjects/kompost/bin/guard}
 if [ -x "$GUARD" ]; then
-  GUARD_GB=2 GUARD_SECS=20 nice -n 19 "$GUARD" ./sedno prelude.sk tests/cases.sk > test.out
+  GUARD_GB=2 GUARD_SECS=20 nice -n 19 "$GUARD" ./sedno prelude.sk tests/*.sk > test.out
 else
-  nice -n 19 ./sedno prelude.sk tests/cases.sk > test.out
+  nice -n 19 ./sedno prelude.sk tests/*.sk > test.out
 fi
 status=$?
 if grep "^REJECT" test.out; then echo "prelude declaration rejected"; status=1; fi

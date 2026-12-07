@@ -47,25 +47,26 @@ and 20 s. The whole suite takes about 3 s.
 | `parse.sed` | reads one declaration in S-expression syntax, checks the grammar, and writes the kernel's input line |
 | `unparse.sed` | prints the terms in error messages back as S-expressions |
 | `sedno` | shell glue: for each declaration it runs `parse.sed` and then `kernel.sed`, and on ACCEPT adds the new entry to the environment |
-| `prelude.sk` | `Nat`, `Nat.rec`, `Nat.ind`, `Nat.add`, `Eq`, `Eq.refl`, `congrArg` |
-| `tests/cases.sk` | the cases. Each one is marked `--expect accept` or `--expect reject` |
+| `prelude.sk` | `Nat`, `Nat.rec.{u}`, `Nat.add`, `Eq.{u}`, `Eq.refl.{u}`, `congrArg.{u v}` |
+| `tests/*.sk` | the cases. Each one is marked `--expect accept` or `--expect reject` |
 
 ## Surface format
 
 One declaration per line. Lines starting with `--` are comments.
 
 ```
-axiom NAME : TYPE
-def NAME : TYPE := VALUE
+axiom NAME.{u v} : TYPE               -- .{...}: universe parameters, optional
+def NAME.{u} : TYPE := VALUE
 theorem NAME : TYPE := VALUE          -- TYPE must be a Prop
-recursor NAME K : TYPE                -- K arguments come before the major premise
+recursor NAME.{u} K P : TYPE          -- K arguments before the major, P parameters
 iota RECURSOR CTOR := RHS             -- RHS takes those K arguments, then the fields
 ```
 
 Terms use de Bruijn indices, and `#0` is the nearest binder:
 
 ```
-(sort N)  (app F A)  (lam T B)  (pi T B)  (let T V B)  #N  Name
+(sort L)  (const Name L...)  (app F A)  (lam T B)  (pi T B)  (let T V B)  #N  Name
+levels L:  N (a digit)  u  (succ L)  (max L L)  (imax L L)
 ```
 
 ## How it works
@@ -76,7 +77,7 @@ The kernel works on one line, `TASKS~@COUNTER~ENVIRONMENT`.
   Every node has a fixed arity, so closing parentheses add nothing and are
   dropped. The head of an application spine is the first token after the
   leading `(A `. That lets β, δ and ι find their redex with an anchored
-  regex. Numbers are unary: `#ii` is index 2 and `!+` is `Sort 1`. Lowering
+  regex. Numbers are unary: `#ii` is index 2 and `#` is index 0. Lowering
   an index removes one `i`. Comparing an index with the binder depth is a
   backreference match. No decimal arithmetic happens anywhere.
 - **Tasks** form a stack: `wh|t;` reduces to whnf, `eq|s|t;` checks
@@ -109,15 +110,26 @@ The kernel works on one line, `TASKS~@COUNTER~ENVIRONMENT`.
 - **Trusted base**: `recursor` and `iota` declarations are taken on trust.
   Their types are only checked to be types. Lean's kernel derives them from an
   `inductive` declaration, but Sedno has no inductive declarations. The
-  `Nat.rec` and `Nat.ind` rules in the prelude are written by hand.
-- No universe polymorphism and no level parameters. Levels are numerals, so
-  the prelude has two copies of the Nat recursor: `Nat.rec` into `Type` and
-  `Nat.ind` into `Prop`. `congrArg` is an axiom.
+  `Nat.rec` rules in the prelude are written by hand.
+- `congrArg` is an axiom.
 - No η, no proof irrelevance, no lazy δ (definitions unfold eagerly), no
   structures or projections, no literals, no quotients, and no checks for
   positivity or universe constraints on inductives.
-- Constructors with parameters are not handled by ι. The fields are taken to
-  be all of the constructor's arguments, which is right for `Nat`.
-- Surface indices and sort levels are a single digit (0–9).
+- Surface indices and level numerals are a single digit (0–9).
+
+## Universe levels
+
+Declarations take universe parameters, for example `Eq.refl.{u}`. A use names
+its levels, as in `(const Eq.refl 1)`. The kernel stores levels as compact
+tokens: `0`, `s<L>`, `m<L,L>`, `i<L,L>` and `'u'`. To instantiate a constant,
+it replaces every `'u'` in the constant's type or value with the given level.
+All the parameters are replaced at once, so a level put in for one parameter is
+never touched by the next. To decide `A <= B` for every value of the
+parameters, the kernel turns each level into a list of atoms meaning their
+max. An atom is a parameter or zero, with one `+` for each succ. Where an
+`imax` has a second argument that might be zero, the goal splits in two, once
+with `u := 0` and once with `u := u+1`. Then every atom of `A` must be bounded
+by some atom of `B`. This test is complete: there is no normalization
+heuristic. Two sorts are equal when `<=` holds both ways.
 - Speed is quadratic or worse. Each rewrite step rescans the whole line. That
   is fine for these examples and useless for real Lean exports.

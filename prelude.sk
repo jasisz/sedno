@@ -5,25 +5,21 @@
 axiom Nat : (sort 1)
 axiom Nat.zero : Nat
 axiom Nat.succ : (pi Nat Nat)
--- Nat.rec : (motive : Nat -> Type) -> motive zero
+-- Nat.rec.{u} : (motive : Nat -> Sort u) -> motive zero
 --           -> ((n : Nat) -> motive n -> motive (succ n)) -> (t : Nat) -> motive t
-recursor Nat.rec 3 : (pi (pi Nat (sort 1)) (pi (app #0 Nat.zero) (pi (pi Nat (pi (app #2 #0) (app #3 (app Nat.succ #1)))) (pi Nat (app #3 #0)))))
+recursor Nat.rec.{u} 3 0 : (pi (pi Nat (sort u)) (pi (app #0 Nat.zero) (pi (pi Nat (pi (app #2 #0) (app #3 (app Nat.succ #1)))) (pi Nat (app #3 #0)))))
 -- Nat.rec motive z s zero     ~>  z
 iota Nat.rec Nat.zero := (lam _ (lam _ (lam _ #1)))
 -- Nat.rec motive z s (succ n) ~>  s n (Nat.rec motive z s n)
-iota Nat.rec Nat.succ := (lam _ (lam _ (lam _ (lam _ (app (app #1 #0) (app (app (app (app Nat.rec #3) #2) #1) #0))))))
--- the same recursor into Prop (no universe polymorphism here): induction
-recursor Nat.ind 3 : (pi (pi Nat (sort 0)) (pi (app #0 Nat.zero) (pi (pi Nat (pi (app #2 #0) (app #3 (app Nat.succ #1)))) (pi Nat (app #3 #0)))))
-iota Nat.ind Nat.zero := (lam _ (lam _ (lam _ #1)))
-iota Nat.ind Nat.succ := (lam _ (lam _ (lam _ (lam _ (app (app #1 #0) (app (app (app (app Nat.ind #3) #2) #1) #0))))))
+iota Nat.rec Nat.succ := (lam _ (lam _ (lam _ (lam _ (app (app #1 #0) (app (app (app (app (const Nat.rec u) #3) #2) #1) #0))))))
 
 -- as in Lean: recursion on the SECOND argument
 --   n + zero   = n
 --   n + succ m = succ (n + m)
-def Nat.add : (pi Nat (pi Nat Nat)) := (lam Nat (lam Nat (app (app (app (app Nat.rec (lam Nat Nat)) #1) (lam Nat (lam Nat (app Nat.succ #0)))) #0)))
+def Nat.add : (pi Nat (pi Nat Nat)) := (lam Nat (lam Nat (app (app (app (app (const Nat.rec 1) (lam Nat Nat)) #1) (lam Nat (lam Nat (app Nat.succ #0)))) #0)))
 
--- Eq : (A : Type) -> A -> A -> Prop,   Eq.refl : (A : Type) -> (a : A) -> Eq A a a
-axiom Eq : (pi (sort 1) (pi #0 (pi #1 (sort 0))))
-axiom Eq.refl : (pi (sort 1) (pi #0 (app (app (app Eq #1) #0) #0)))
+-- Eq.{u} : (A : Sort u) -> A -> A -> Prop,   Eq.refl.{u} : (A : Sort u) -> (a : A) -> Eq A a a
+axiom Eq.{u} : (pi (sort u) (pi #0 (pi #1 (sort 0))))
+axiom Eq.refl.{u} : (pi (sort u) (pi #0 (app (app (app (const Eq u) #1) #0) #0)))
 -- congrArg is a theorem in Lean; here it is taken as an axiom
-axiom congrArg : (pi (sort 1) (pi (sort 1) (pi (pi #1 #1) (pi #2 (pi #3 (pi (app (app (app Eq #4) #1) #0) (app (app (app Eq #4) (app #3 #2)) (app #3 #1))))))))
+axiom congrArg.{u v} : (pi (sort u) (pi (sort v) (pi (pi #1 #1) (pi #2 (pi #3 (pi (app (app (app (const Eq u) #4) #1) #0) (app (app (app (const Eq v) #4) (app #3 #2)) (app #3 #1))))))))
