@@ -20,3 +20,6 @@ dev/mb/slot
 dev/mb/ff
 dev/run.*
 dev/pow.task
+dev/pd.ftask
+dev/pow.ftask
+dev/mb/v1

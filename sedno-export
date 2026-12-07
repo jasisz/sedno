@@ -69,7 +69,11 @@ pre)
   ;;
 check)
   d=$2; jobs=${3:-6}
-  $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' "$d/tasks" > "$d/par.tasks"
+  # the other declarations go through the fast layout of the kernel
+  # (kernel.fast.sed): the line is  {U params}{O place}{Q}@counter~frames,
+  # the variables wait in the hold space
+  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "/^#@NODES@\$/r $d/nodes" -e "/^#@ENV@\$/r $d/env0" -e "/^#@ENV@\$/r $d/env1" > "$d/kernelf"
+  $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' -e 's/^\(decl|[a-z]*|[^|]*|\([^|]*\)|.*;\)~\(@[0-9]*\)~\(.*\)$/{U \2}\4\3~\1/' "$d/tasks" > "$d/par.tasks"
   # a malformed export (bad.out: a node that refers forward, a name declared
   # twice) is rejected as a whole
   rm -f "$d"/out.[0-9]*
@@ -81,7 +85,7 @@ check)
     rest="$1.rest"; cp "$1" "$rest"; : > "$2"
     while [ -s "$rest" ]; do
       : > "$2.part"
-      $SED -u -f "$d/kernel" "$rest" > "$2.part" &
+      $SED -u -f "$d/kernelf" "$rest" > "$2.part" &
       p=$!; last=-1; idle=0
       while kill -0 $p 2>/dev/null; do
         sleep 1
