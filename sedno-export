@@ -7,8 +7,8 @@
 #   ./sedno-export check DIR [JOBS]         check everything else, in parallel
 #
 # build:  raw.sed -> the tables of names and levels as rules (gentab, trie)
-#         -> resolve -> strings -> parse -> the nodes as rules (gennodes,
-#         trie) and the task lines; the entries of definitions and axioms
+#         -> resolve -> strings -> parse -> the loose ranges (lbr) -> the
+#         nodes as pages (gennodes, trie) and the task lines; the entries of definitions and axioms
 #         (declenv, genenv); then each inductive type in turn through the
 #         kernel, whose entries join the environment.
 # SED chooses the engine (default /usr/bin/sed).  -u (both seds have it,
@@ -25,9 +25,18 @@ build)
     { echo "P $t"; $SED -n "/^$t[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trie$t"
   done
   $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
-  { echo "Q ex|"
-    $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" | $SED -f "$here/gennodes.sed"
-  } | $SED -n -f "$here/trie.sed" > "$d/nodes"
+  $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed"
+  # the loose ranges, in runs of RUN nodes: each run sees the pages of those before
+  rm -f "$d"/run.*; split -a 4 -l ${RUN:-1000} "$d/nodes.parsed" "$d/run."
+  : > "$d/lbrpages"; : > "$d/nodes.lbr"
+  for c in "$d"/run.*; do
+    $SED "/^#@LBR@\$/r $d/lbrpages" "$here/lbr.sed" > "$d/lbr.sed"
+    $SED -n -f "$d/lbr.sed" "$c" > "$d/run.out"
+    $SED -n '/^decl|/p' "$d/run.out" >> "$d/nodes.lbr"
+    { echo 'Q ex|'; $SED -n '/^[0-9]/p' "$d/run.out"; } | $SED -n -f "$here/trie.sed" >> "$d/lbrpages"
+  done
+  rm -f "$d"/run.*
+  { echo 'Q ex|'; $SED -f "$here/gennodes.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes"
   $SED -e '/^[NL][0-9]/d' -e '/^axiom E/d' "$d/raw" | $SED -f "$d/resolve.sed" > "$d/decls"
   $SED -n '/^--/p' "$d/decls" > "$d/unsupported"
   $SED '/^--/d' "$d/decls" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" | $SED = | $SED -e 'N' -e 's/^\(.*\)\n\(.*\)$/\2~@0000001~{O 00000000\1}{Q}/' -e 's/{O 0*\([0-9]\{9\}\)}/{O \1}/' > "$d/tasks"

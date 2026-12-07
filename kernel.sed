@@ -54,6 +54,15 @@ t cz
 :cz
 }
 # every declaration notes its universe parameters as {U :u:v}
+#@G 0
+/^[=F]/!{
+/^[degs]/!b g0
+}
+/^=/{
+/^=[^;]*;[gs]/!b g0
+}
+/^F/b g0
+#@g 0
 /^decl|/{
 /{U /!s/^\(decl|[a-z]*|[^|;]*|\([^|;]*\)|.*\)$/\1{U \2}/
 }
@@ -89,9 +98,9 @@ s/^.*\n9=\([^]*\).*9;/\1/
 //s/.*/REJECT: unknown node/
 # the body of a binder: one more value, #; the bound variables among the
 # others move up
-s/^\([^]*\)\(.*\)\(\\[^=]*\)\{0,1\}\(.*\)$/\1\3=#\4\2\3\4/
+s/^\([^]*\)\(.*\)\(\\[^=]*\)\{0,1\}\(.*\)$/\1\3=#\4\2\3\4/
 :xq
-s/^\([^]*\)\(.*\)\(.*\)$/\1\3\2\3/
+s/^\([^]*\)\(.*\)\(\\[^=]*\)\{0,1\}\(.*\)$/\1\3\4\2\3\4/
 t xq
 :x1
 s/\([^ ]*=\)#/\1%i/
@@ -100,6 +109,12 @@ t x1
 s/\([^ ]*=\)%/\1#/
 t x2
 s///g
+# a child keeps as many values as it uses: {ii} after them
+:x3
+s/\(=[^= {]*\)\([^ {]*\){i/\1\2{/
+t x3
+s/[^ {]*{}//g
+//s/.*/REJECT: a bound variable without a binder/
 # a bound variable is its value, counted from the innermost
 /^=B{/{
 s/\\[^=]*//
@@ -163,7 +178,28 @@ b top
 }
 s/^=\([^;]*\);sC|\([^;]*|\)\([^|;]*\);/sc|\2\1\3;/
 t top
+# gc|@x ;  the binder opened with @x is closed: what stands after gc (and a
+# result before it) was made before @x or has it bound, so @x and every
+# variable and named value made after it are forgotten
+s/^gc|\(@[0-9]*\) ;\(.*\){x \1|.*$/\2/
+t top
+s/^\(=[^;]*;\)gc|\(@[0-9]*\) ;\(.*\){x \2|.*$/\1\3/
+t top
+s/^gc|[^;]*;//
+t top
+s/^\(=[^;]*;\)gc|[^;]*;/\1/
+t top
+:g0
 # fx|OUT|IN;  IN with every token spelled out as a tree: returns =TREE;
+#@G 1
+/^[=F]/!{
+/^[Xfps]/!b g1
+}
+/^=/{
+/^=[^;]*;[f]/!b g1
+}
+/^F/b g1
+#@g 1
 s/^fx|\([^|;]*\)|\([^$[|;-][^$[|;-]*\)/fx|\1\2|/
 t top
 s/^fx|\([^|;]*\)|\(\$[A-Za-z_][^ ]* \)/fx|\1\2|/
@@ -336,6 +372,14 @@ s/^X|[^;]*;.*{w \([^}]*\)}.*/REJECT: \1/
 t top
 s/^X|\([^;]*\);.*/REJECT: \1/
 t top
+:g1
+#@G 2
+/^[=F]/!{
+/^[!luw]/!b g2
+}
+/^=/b g2
+/^F/b g2
+#@g 2
 s/^!K|[^;]*;//
 t top
 s/^w0;\(.*\){w [^}]*}\(.*\)$/\1\2/
@@ -425,6 +469,7 @@ s/^lq||;//
 t top
 s/^lq|[^;]*;/X|wrong number of universe levels;/
 t top
+:g2
 
 # --------------------------------------------------------- Nat arithmetic --
 # Decimal arithmetic for Nat literals.  Numbers are digit strings with no
@@ -433,6 +478,15 @@ t top
 # alone: the rest of the line waits in the hold space, so a step costs the
 # length of the numbers.  One digit at a time, through unary: a digit d
 # becomes d i's, a sum of digits is counted off by tens.
+#@G 3
+/^[=F]/!{
+/^[LNSw]/!b g3
+}
+/^=/{
+/^=[^;]*;[LSw]/!b g3
+}
+/^F/b g3
+#@g 3
 /^N[A-Za-z0-9]*|/{
 s/^//
 H
@@ -959,6 +1013,18 @@ t top
 # beta: (A (L T B a  ->  B[a]      (bt/bb/ba split T, B, a; bw rebuilds)
 s/^wh|\(\((A \)*\)(A (L \([^;]*\);/sc|sp|n||||\3;bt|\1;/
 t top
+:g3
+#@G 4
+/^[=F]/!{
+/^[iw]/!b g4
+}
+/^=/{
+/^=[^;]*;[biz]/!b g4
+}
+/^F/{
+/^F[^;]*;[iw]/!b g4
+}
+#@g 4
 s/^=[^|;]*|\([^|;]*\);bt|\([^|;]*\);/sc|sp|n||||\1;bb|\2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);bb|\([^|;]*\);/sc|sp|n||||\2;ba|\3|\1;/
@@ -1035,12 +1101,22 @@ t top
 # its constructor (r), K-like reduction (K), or stuck
 s/^=\([^;]*\);id|\([^:|;]*\)/en|\2;&/
 t top
+:g4
 s/^F[^;]*{r \([^|}]*\)|\([^|}]*\)|\([^}]*\)}[^;]*;=\(\((A \)*\)\2\(:[^ |;]*\)* \([^|;]*\);id|\1\(:[^|;]*\)*|/ie|\4|\7|\3|\8;id|\1\8|/
 t top
 s/^F[^;]*{R \([^|}]*\)|[^|}]*|\([^}]*\)}[^;]*{K \1|\([^|}]*\)|\([^}]*\)}[^;]*;=\([^;]*\);id|\1\([^;]*\);/ti|\5;k1|\3|\4|\2;!K|kn;id|\1\6;/
 t top
 s/^F[^;]*;=[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t top
+#@G 5
+/^[=F]/!{
+/^[kw]/!b g5
+}
+/^=/{
+/^=[^;]*;[kw]/!b g5
+}
+/^F/b g5
+#@g 5
 s/^=\([^|;]*\);k1|/wh|\1;k2|/
 t top
 s/^=\([^|;]*\);k2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/k7|\1|\2|\3|\4|\1;/
@@ -1074,11 +1150,23 @@ s/^=\([^|;]*\)|\([^|;]*\);w1|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\1;w2|\3|\4|\5
 t top
 s/^=[^;]*;w2|[^|;]*|\([^|;]*\)|/en|\1;&/
 t top
+:g5
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\3\8|\6|\7|\9;/
 t top
 s/^F[^;]*;=\([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/=\2(J \3 \4 \1\5;/
 t top
 # (stuck projection: above)
+#@G 6
+/^[=F]/!{
+/^[ewx]/!b g6
+}
+/^=/{
+/^=[^;]*;[dewx]/!b g6
+}
+/^F/{
+/^F[^;]*;[x]/!b g6
+}
+#@g 6
 s/^\(w3|[^|;]*\)%i/\1(A %/
 t top
 s/^w3|\([^|;]*\)%|/w3|\1|/
@@ -1125,7 +1213,7 @@ s/^=\([^|;]*\)|\([^|;]*\);eb|\([^|;]*\);/sc|sp|n||||\3;ec|\1|\2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);ec|\([^|;]*\)|\([^|;]*\);/eq|\3|\1;ed|\4|\2|\3;/
 t top
-s/^ed|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\1;ef|\5 |\2;\4~\5i~\6{x \5|\3}/
+s/^ed|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\1;ef|\5 |\2;gc|\5 ;\4~\5i~\6{x \5|\3}/
 t top
 s/^=\([^|;]*\);ef|\([^|;]*\)|\([^|;]*\);/sc|in|n||\2||\3;eg|\1;/
 t top
@@ -1238,10 +1326,20 @@ s/^=\([^|;]*\);xb|/wh|\1;xc|/
 t top
 s/^=\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[^|;]*;xc|/en|\3;&/
 t top
+:g6
 s/^F[^;]*{S \([^|}]*\)|[^|}]*|[^|}]*|}[^;]*;=\(\((A \)*\1[: ][^|;]*\);xc|\([^|;]*\)|\([^|;]*\);/ti|\5;xw|\2;/
 t top
 s/^F[^;]*;=[^;]*;xc|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
 t top
+#@G 7
+/^[=F]/!{
+/^[t]/!b g7
+}
+/^=/{
+/^=[^;]*;[tx]/!b g7
+}
+/^F/b g7
+#@g 7
 s/^=[^;]*;xc|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
 t top
 
@@ -1262,9 +1360,21 @@ t top
 # free variable: its type is in the local context
 s/^ty|\(@[0-9]*\) ;\(.*{x \1|\([^}]*\)}.*\)$/=\3;\2/
 t top
+:g7
 # constant: its type from the environment, at the given levels
 /{a /s/^ty|\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* ;\(.*{[adt] \1|\([^|}]*\)|\([^|}]*\)|.*\)$/ui|\4|\2|\5;\3/
 t top
+#@G 8
+/^[=F]/!{
+/^[ty]/!b g8
+}
+/^=/{
+/^=[^;]*;[ty]/!b g8
+}
+/^F/{
+/^F[^;]*;[t]/!b g8
+}
+#@g 8
 s/^ty|\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\(:[^ |;]*\)* ;/en|\1;&/
 t top
 s/^F[^;]*{[adt] \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;ty|\1\(:[^ |;]*\)* ;/ui|\2|\4|\3;/
@@ -1306,11 +1416,23 @@ s/^y8|\([^|;]*\)|\([^;]*\);/wh|\1;y2|\2;/
 t top
 s/^=[^;]*;y2|\([^|;]*\)|/en|\1;&/
 t top
+:g8
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\2|\6|\3|\7|\1|\8;/
 t top
 s/^F[^;]*;=[^;]*;y2|.*/REJECT: projection out of a term whose type is not a structure/
 t top
 # (not a structure: above)
+#@G 9
+/^[=F]/!{
+/^[ty]/!b g9
+}
+/^=/{
+/^=[^;]*;[ptyz]/!b g9
+}
+/^F/{
+/^F[^;]*;[y]/!b g9
+}
+#@g 9
 s/^y3|\([^|;]*\)|/en|\1;&/
 t top
 s/^F[^;]*{a \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;y3|\1|\([^|;]*\)|\([^;]*\);/ui|\2|\4|\3;y4|\5;/
@@ -1373,7 +1495,7 @@ s/^=\([^|;]*\);tn|.*/REJECT: type expected, got `\1`/
 t top
 s/^=\([^|;]*\);to|\([^|;]*\)|\([^|;]*\);/ty|\1;tp|\2|\3;/
 t top
-s/^=\([^|;]*\);tp|\([^|;]*\)|\([^|;]*\);/sc|ab|n||\3||\1;tq|\2;/
+s/^=\([^|;]*\);tp|\([^|;]*\)|\([^|;]*\);/sc|ab|n||\3||\1;tq|\2;gc|\3;/
 t top
 s/^=\([^|;]*\);tq|\([^|;]*\);/=(P \2\1;/
 t top
@@ -1384,7 +1506,7 @@ s/^=\([^|;]*\)|\([^|;]*\);pa;/ty|\1;pb|\1|\2;/
 t top
 s/^=\([^|;]*\);pb|/wh|\1;pc|/
 t top
-s/^=!\([^ |;]*\) ;pc|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\3;pd|\1;\4~\5i~\6{x \5|\2}/
+s/^=!\([^ |;]*\) ;pc|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\3;pd|\1;gc|\5 ;\4~\5i~\6{x \5|\2}/
 t top
 s/^=\([^|;]*\);pc|.*/REJECT: type expected, got `\1`/
 t top
@@ -1440,7 +1562,7 @@ s/^=\([^|;]*\)|\([^|;]*\);t3;/ti|\1;t4|\1|\2;/
 t top
 s/^=\([^|;]*\);t4|/wh|\1;t5|/
 t top
-s/^=!\([^ |;]*\) ;t5|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\3;t6|\1;\4~\5i~\6{x \5|\2}/
+s/^=!\([^ |;]*\) ;t5|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\3;t6|\1;gc|\5 ;\4~\5i~\6{x \5|\2}/
 t top
 s/^=\([^|;]*\);t6|/ti|\1;pe|/
 t top
@@ -1468,8 +1590,18 @@ s/^tw|\**|\([^|;]*\)|\([^|;]*\);/=\1|\2;/
 t top
 s/^tw|.*/REJECT: fewer binders than parameters/
 t top
+:g9
 # mk|K|FVS|BODY;  bind the free variables FVS around BODY (the last one
 # innermost) with K = P (pi) or L (lambda); returns =TERM;
+#@G 10
+/^[=F]/!{
+/^[amno]/!b g10
+}
+/^=/{
+/^=[^;]*;[m]/!b g10
+}
+/^F/b g10
+#@g 10
 s/^mk|\([PL]\)|\([^|;]*\)\(@[0-9]*\) |\([^|;]*\);\(.*{x \3|\([^}]*\)}.*\)$/sc|ab|n||\3 ||\4;ml|\1|\2|\6;\5/
 t top
 s/^=\([^|;]*\);ml|\([PL]\)|\([^|;]*\)|\([^|;]*\);/mk|\2|\3|(\2 \4\1;/
@@ -1506,6 +1638,7 @@ s/^\(nz|[^;]*\)i<[NZ],\([NZ]\)>/\1\2/
 t top
 s/^nz|\([NZ]\);/=\1;/
 t top
+:g10
 
 # ------------------------------------------------------------- inductives --
 # dN|I|:u|BLOCK|#PARAMS;   a block of (mutual) inductive types, as Lean's
@@ -1526,6 +1659,17 @@ t top
 # names: every type, I.rec and every constructor must be new and distinct
 /{Q}/s/^nm|\([&$]\)/nN|\1/
 t top
+#@G 11
+/^[=F]/!{
+/^[noqr]/!b g11
+}
+/^=/{
+/^=[^;]*;[oqr]/!b g11
+}
+/^F/{
+/^F[^;]*;[n]/!b g11
+}
+#@g 11
 s/^nm|\([&$]\)\([^ ]*\) /en|\2;nM|\1\2 /
 t top
 s/^F[^;]*{[adtR] \([^|}]*\)|[^;]*;nM|[&$]\1 .*/REJECT: \1 is already declared/
@@ -1626,8 +1770,18 @@ s/^rs||;//
 t top
 s/^rs|.*/REJECT: wrong number of indices/
 t top
+:g11
 # each field f : F.  F's sort must fit under the result level (unless the
 # types are propositions); a field in Prop is noted; then positivity
+#@G 12
+/^[=F]/!{
+/^[fhpq]/!b g12
+}
+/^=/{
+/^=[^;]*;[fhpq]/!b g12
+}
+/^F/b g12
+#@g 12
 s/^fl|\([^|;]*\)|\(@[0-9]*\) \([^|;]*\);\(.*{x \2|\([^}]*\)}.*\)$/ty|\5;fu|\2;po|\2||\5;fl|\1|\3;\4/
 t top
 s/^fl|[^|;]*|;//
@@ -1752,9 +1906,21 @@ s/^=\([^|;]*\);hg|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|[^|}]*|\([^|}]*\)|.*\)$/mk|P|
 t top
 s/^=\([^|;]*\);hh|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/\4~\5i~\6{x \5|\1}{_k \2|\5 |\3}/
 t top
+:g12
 
 # the recursors: I.rec : params -> motives -> minors -> I's indices
 #   -> (t : I params indices) -> motive_I indices t
+#@G 13
+/^[=F]/!{
+/^[dgjk]/!b g13
+}
+/^=/{
+/^=[^;]*;[gjk]/!b g13
+}
+/^F/{
+/^F[^;]*;[d]/!b g13
+}
+#@g 13
 s/^gm|&\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_m \1|\([^}]*\)}.*\)$/gm|\2|\3\6 |\4;\5/
 t top
 s/^gm|\$\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_k \1|\([^|}]*\)|.*\)$/gm|\2|\3|\4\6;\5/
@@ -1860,6 +2026,7 @@ s/^F[^;]*{a \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;decl|same|\1|\([^|;]*\)|\([^|
 t top
 s/^F[^;]*;decl|same|\([^|;]*\)|.*/REJECT: \1 is not declared/
 t top
+:g13
 # (not declared: above)
 s/^sv|:\([^:|]*\)\([^|;]*\)|\([^;]*\);/sv|\2|\3:'\1';/
 t top
@@ -1873,6 +2040,17 @@ t top
 # order of its declarations is checked apart)
 /{Q}/s/^decl|\([a-z]\)/dcl|\1/
 t top
+#@G 14
+/^[=F]/!{
+/^[dop]/!b g14
+}
+/^=/{
+/^=[^;]*;[d]/!b g14
+}
+/^F/{
+/^F[^;]*;[d]/!b g14
+}
+#@g 14
 s/^decl|\([a-z]*\)|\([^|;]*\)|/en|\2;&/
 t top
 s/^F[^;]*{[adtR] \([^|}]*\)|[^;]*;decl|[a-z]*|\1|.*/REJECT: \1 is already declared/
@@ -1931,3 +2109,4 @@ s/^=\([^|;]*\);dv|\([^|;]*\);/eq|\1|\2;/
 t top
 s/^ok|\([^;]*\);.*/ACCEPT \1/
 t top
+:g14

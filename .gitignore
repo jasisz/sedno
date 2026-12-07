@@ -2,5 +2,10 @@ dev/t/
 dev/trace
 dev/k.traced
 dev/k1
+dev/k2
 dev/in1
+dev/l1
+dev/kernel.*
+dev/test.*
+dev/__pycache__/
 work/
