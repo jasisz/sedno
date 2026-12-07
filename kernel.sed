@@ -1100,6 +1100,15 @@ s/^=\([0-9]*\);S3||\([^|;]*\)|/S1|\1.\2|/
 t top
 
 # beta: (A (L T B a  ->  B[a]      (bt/bb/ba split T, B, a; bw rebuilds)
+# beta in one rule when type, body and argument are single tokens: the body
+# is a closure whose first value is the bound variable (the argument goes
+# there), the variable itself, or a closed token
+s/^wh|\(\((A \)*\)(A (L [^ (|;]* \(\[[^ =|;]*\)=#\(\(=[^ #=|;]*\)*\) \([^ ([|;#][^ |;]*\) /wh|\1\3=\6\4 /
+t top
+s/^wh|\(\((A \)*\)(A (L [^ (|;]* # \([^ (|;#][^ |;]* \)/wh|\1\3/
+t top
+s/^wh|\(\((A \)*\)(A (L [^ (|;]* \([^ ([|;#][^ |;]* \)[^ (|;]* /wh|\1\3/
+t top
 s/^wh|\(\((A \)*\)(A (L \([^;]*\);/sc|sp|n||||\3;bt|\1;/
 t top
 s/^=[^|;]*|\([^|;]*\);bt|\([^|;]*\);/sc|sp|n||||\1;bb|\2;/
