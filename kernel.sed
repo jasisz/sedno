@@ -106,11 +106,25 @@ b top
 # X|MESSAGE;  a failed check.  It drops the frames above the nearest !K|ALT;
 # (an attempt) and goes on with ALT; with no attempt pending it is final.
 # !K|ALT; reached normally: the attempt succeeded, ALT is not needed.
+# The first failure caught by a fallback of definitional equality (xs) is
+# kept as {w reason} until that fallback succeeds (w0), and is the reason
+# given if the check fails in the end: it names the innermost terms that
+# differ.
+s/^X|[^;]*;\([^!;~][^;]*;\)*!K|\(xs|[^;]*\);\(.*{w [^}]*}.*\)$/\2;w0;\3/
+t top
+s/^X|\([^;]*\);\([^!;~][^;]*;\)*!K|\(xs|[^;]*\);\(.*\)$/\3;w0;\4{w \1}/
+t top
 s/^X|[^;]*;\([^!;~][^;]*;\)*!K|\([^;]*\);/\2;/
+t top
+s/^X|[^;]*;.*{w \([^}]*\)}.*/REJECT: \1/
 t top
 s/^X|\([^;]*\);.*/REJECT: \1/
 t top
 s/^!K|[^;]*;//
+t top
+s/^w0;\(.*\){w [^}]*}\(.*\)$/\1\2/
+t top
+s/^w0;//
 t top
 
 # ------------------------------------------------------ universe parameters --
