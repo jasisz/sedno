@@ -64,10 +64,35 @@ pre)
 check)
   d=$2; jobs=${3:-6}
   $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' "$d/tasks" > "$d/par.tasks"
+  # a worker: one sed over its share of the lines; if no verdict comes for
+  # LIMIT seconds (default 30) the line gets "TIMEOUT" (which is not ACCEPT)
+  # and a new sed goes on with the lines after it
+  worker() {
+    rest="$1.rest"; cp "$1" "$rest"; : > "$2"
+    while [ -s "$rest" ]; do
+      : > "$2.part"
+      $SED -u -f "$d/kernel" "$rest" > "$2.part" &
+      p=$!; last=-1; idle=0
+      while kill -0 $p 2>/dev/null; do
+        sleep 1
+        n=$(wc -l < "$2.part" | tr -d ' ')
+        if [ "$n" = "$last" ]; then idle=$((idle+1)); else idle=0; last=$n; fi
+        if [ $idle -ge ${LIMIT:-30} ]; then kill $p; break; fi
+      done
+      wait $p 2>/dev/null
+      n=$(wc -l < "$2.part" | tr -d ' ')
+      cat "$2.part" >> "$2"
+      if [ "$n" -lt "$(wc -l < "$rest" | tr -d ' ')" ]; then
+        echo "TIMEOUT: no verdict in ${LIMIT:-30} s" >> "$2"; n=$((n+1))
+      fi
+      tail -n +$((n+1)) "$rest" > "$rest.new"; mv "$rest.new" "$rest"
+    done
+    rm -f "$rest" "$2.part"
+  }
   k=0
   while [ $k -lt $jobs ]; do
     awk -v j=$jobs -v k=$k 'NR%j==k' "$d/par.tasks" > "$d/share.$k"
-    ( $SED -u -f "$d/kernel" "$d/share.$k" > "$d/out.$k" ) &
+    worker "$d/share.$k" "$d/out.$k" &
     k=$((k+1))
   done
   wait

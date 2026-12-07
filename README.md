@@ -35,6 +35,96 @@ reduction, Nat literals with arithmetic, String literals, quotients. It also
 reads real Lean exports: `convert.sed` turns lean4export ndjson into Sedno
 declarations.
 
+## Sedno 2 (branch `v2`): a Lean export on its own term graph
+
+Sedno 1 (branch `main`, described below) spells every term out as a tree.
+That cannot reach a real library: all of Init is 7.7e8 tree nodes, but only
+6e6 nodes in the export, which is a graph with shared subterms. Sedno 2 runs
+the same kernel rules on that graph. What is independent of how terms are
+written (universe levels, strings, Nat arithmetic, the inductive checks, the
+messages) is the same code; the 240 cases of `./test.sh` pass unchanged.
+
+What changed:
+
+- **Tokens.** A term may hold `$:17 ` (node 17 of the export, closed) or
+  `[:17=@0000003=#i ` (node 17 with values for the bound variables it uses:
+  a closure). `ex` opens a token one level; its children are tokens again.
+  A value that is not one token is named (`-0000007`, kept as
+  `{v -0000007|TERM}`), so closures hold only atoms.
+- **The export's nodes are sed rules** (sed writes sed). `raw.sed` turns each
+  ndjson record into one line and keeps nothing between lines. The tables of
+  names and levels become rules (`gentab.sed`, `trie.sed`) that
+  `resolve.sed` applies. `lbr.sed` finds for each node how many enclosing
+  binders' variables it uses, so a child is handed only those values.
+  `gennodes.sed` and `trie.sed` write the nodes as pages of ten records
+  inside nested blocks, one block per digit of the node's number: a lookup
+  is a handful of failing addresses, with no table to search.
+- **The environment is sed rules** too (`genenv.sed`, `declenv.sed`): asking
+  for a constant (`en|Nat.add;`) is a rule that answers with its entries.
+  In an export every declaration is known from the start, so the
+  declarations can be checked in parallel; each entry carries its place in
+  the export (`{o N}`) and a use before the declaration is rejected.
+- **Names are forgotten when their binder closes** (`gc`), and names are
+  fixed-width decimal numbers: the work line stays short.
+- **Skip guards** (`dev/guards.py` writes them into `kernel.sed`, plain sed):
+  a line jumps over runs of rules that act on other kinds of frame.
+
+```
+./sedno-export build FILE.ndjson DIR     convert (all sed)
+./sedno-export pre DIR                   the inductive types, in order
+./sedno-export check DIR 6               everything else, on 6 processes
+./test-export.sh                         2 good exports accepted, 3 spoiled ones rejected
+```
+
+Everything that decides is a sed rule. The shell starts sed, joins files
+and hands lines out (`split`, `awk 'NR%j==k'`); it decides nothing. The
+scripts are POSIX sed and give the same output on BSD `/usr/bin/sed` and
+GNU sed; `SED=` chooses the engine. The only option outside POSIX is `-u`
+(both have it), so that a verdict reaches its file when it is reached.
+
+### Measured on Init.Prelude (1,824 declarations, 54,799 nodes; M2, 6 processes)
+
+GNU sed 4.10, 20 s limit per declaration:
+
+| step | time | result |
+|---|---|---|
+| `build` (ndjson to rules; 1 process) | 76 s | 54,799 nodes, 7,373 names |
+| `pre` (inductive types; 1 process) | 34 s | 118 of 126 accepted |
+| `check` (the rest; 6 processes) | 444 s | 1,596 accepted, 182 rejected, 41 no verdict, of 1,819 |
+
+All 8 + 182 rejections are `Lean.Syntax` and what uses it (nested inductive
+type, not supported yet). The 41 without a verdict are mostly `match_1`,
+`noConfusion` and `Nat.mod_lt`-like proofs: equality is still decided by
+reducing both sides all the way, where Lean unfolds the taller definition
+first; some of these run away. No declaration was rejected for a wrong
+reason, and none of the three spoiled exports is accepted.
+
+One declaration alone, `Pow.noConfusion` (716 kernel operations in the
+reference count, 30,400 rewriting steps, mean line 7.7 KB):
+
+| | BSD sed | GNU sed |
+|---|---|---|
+| before skip guards | 34.3 s | 7.6 s |
+| with skip guards | 17.1 s | 4.6 s |
+
+That is 6.4 ms per kernel operation on GNU sed, 24 ms on BSD sed. A sample
+of GNU sed shows over half of the time in `dfaexec`: every rule that fails
+still scans the line to its end, so the cost of a step is (rules tried) x
+(line length).  Script load: 0.12 s and 135 MB (GNU), 0.15 s and 34 MB
+(BSD); with one regex per node instead of pages it was 1.1 GB and 455 MB.
+The test suites (240 cases, 5 exports) were run on both seds.
+
+### Not there yet (honest list)
+
+- Nested inductive types (in Init.Prelude: `Lean.Syntax`). Everything that
+  uses `Lean.Syntax` is rejected as "unknown constant".
+- In an export, two declarations of one name are not yet rejected (the
+  `{Q}` mode skips the check that `./sedno` does one declaration at a time).
+- A node must refer only to nodes before it; this is not checked yet (a
+  cyclic graph would make the kernel run forever, not accept).
+- No memo of types or normal forms yet, and the continuation frames still
+  ride in the work line: these are the next two speed steps.
+
 ## Running
 
 ```
