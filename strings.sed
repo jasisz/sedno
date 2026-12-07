@@ -15,6 +15,11 @@ s/@S\([0-9u,.]*\):\\n/@S\1.10:/
 t str
 s/@S\([0-9u,.]*\):\\t/@S\1.9:/
 t str
+# \o and \c: the braces { } (convert.sed writes them so)
+s/@S\([0-9u,.]*\):\\o/@S\1.123:/
+t str
+s/@S\([0-9u,.]*\):\\c/@S\1.125:/
+t str
 s/@S\([0-9u,.]*\): /@S\1.32:/
 t str
 s/@S\([0-9u,.]*\):!/@S\1.33:/
