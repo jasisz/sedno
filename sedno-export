@@ -17,6 +17,14 @@ export LC_ALL=C
 SED=${SED:-/usr/bin/sed}
 here=$(cd "$(dirname "$0")" && pwd)
 cmd=$1
+# the environment rules of env0 and env1 as a trie by the last characters of
+# the name (envkey.sed, trie.sed, envaddr.sed); rules whose name has no key
+# follow the trie
+mkenv() {
+  cat "$d/env0" "$d/env1" | $SED -f "$here/envkey.sed" > "$d/env.keyed"
+  { echo 'P en|'; $SED '/^X /d' "$d/env.keyed" | sort -s -k1,1; } | $SED -n -f "$here/trie.sed" | $SED -f "$here/envaddr.sed" > "$d/envtrie"
+  $SED -n -e '/^X /!d' -e 's/^X //' -e "y/$(printf '\001')/\n/" -e p "$d/env.keyed" >> "$d/envtrie"
+}
 case $cmd in
 build)
   f=$2; d=$3; mkdir -p "$d"
@@ -55,7 +63,7 @@ pre)
   : > "$d/entries1"; : > "$d/env1"; : > "$d/pre.out"
   $SED -n -e '/^decl|inductive|/p' -e '/^decl|quot|/p' "$d/tasks" > "$d/pre.tasks"
   while IFS= read -r line; do
-    $SED -e "/^#@ENV@\$/r $d/env0" -e "/^#@ENV@\$/r $d/env1" "$d/kernel0" > "$d/kernel"
+    mkenv; $SED -e "/^#@ENV@\$/r $d/envtrie" "$d/kernel0" > "$d/kernel"
     out=$(printf '%s\n' "$line" | $SED -f "$d/kernel")
     printf '%s\n' "$out" | cut -c1-300 >> "$d/pre.out"
     case $out in
@@ -64,15 +72,18 @@ pre)
                   $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1" ;;
     esac
   done < "$d/pre.tasks"
-  $SED -e "/^#@ENV@\$/r $d/env0" -e "/^#@ENV@\$/r $d/env1" "$d/kernel0" > "$d/kernel"  # the declared names (the keys of the environment rules), each once
+  mkenv; $SED -e "/^#@ENV@\$/r $d/envtrie" "$d/kernel0" > "$d/kernel"
+  # the declared names (the keys of the environment rules), each once
   cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\(.*\);\/F.*/\1/p' | sort | $SED -n -f "$here/dup.sed" >> "$d/bad.out"
   ;;
 check)
   d=$2; jobs=${3:-6}
+  # (there the request stands behind the place of the declaration: N~en|NAME;)
+  $SED -e 's/^s\/^en|\(.*\);\/F/s\/~en|\1;\/~F/' -e 's/^\/^en|\/{$/\/~en|\/{/' "$d/envtrie" > "$d/envtrief"
   # the other declarations go through the fast layout of the kernel
   # (kernel.fast.sed): the line is  {U params}{O place}{Q}@counter~frames,
   # the variables wait in the hold space
-  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "/^#@NODES@\$/r $d/nodes" -e "/^#@ENV@\$/r $d/env0" -e "/^#@ENV@\$/r $d/env1" > "$d/kernelf"
+  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "/^#@NODES@\$/r $d/nodes" -e "/^#@ENV@\$/r $d/envtrief" > "$d/kernelf"
   $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' -e 's/^\(decl|[a-z]*|[^|]*|\([^|]*\)|.*;\)~\(@[0-9]*\)~\(.*\)$/{U \2}\4\3~\1/' "$d/tasks" > "$d/par.tasks"
   # a malformed export (bad.out: a node that refers forward, a name declared
   # twice) is rejected as a whole

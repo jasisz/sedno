@@ -168,8 +168,12 @@ if FAST:
             L=it['lines']; a=L.index(':xs'); b=L.index('G')
             new_items.append(blk(it,['/~ex|/{']+STASH+['t xs']+L[a:b]+['b rst','}'])); continue
         if l.startswith('/^en|/{'):
-            L=it['lines']; a=L.index(':ns'); b=L.index('G')
-            new_items.append(blk(it,['/~en|/{','H','s/^[^~]*{O \\([0-9]*\\)}[^~]*~/\\1~/','s/;.*/;/','s/^\\([0-9]*\\)~\\(.*\\)$/\\2\\1/','t ns']+L[a:b]+['b rst','}'])); continue
+            # the place of the declaration checked ({O}) stands in front of the request, so
+            # the answer's own place {o} is next to it: the comparison is a short match
+            cmp=['/^\\([0-9]*\\)%d[0-9]*~F{o \\1[%s]/b no'%(k,''.join(map(str,range(k)))) for k in range(1,10)]
+            new_items.append(blk(it,['/~en|/{','H','s/^[^~]*{O \\([0-9]*\\)}[^~]*~/\\1~/','s/;.*/;/','t ns',':ns','#@ENV@',':nd',
+                '/^[0-9]*~F{o /{']+cmp+['s/^[0-9]*~F[^;]*{[adt] \\([^|}]*\\)|.*/REJECT: \\1 is used before it is declared/',':no','}',
+                's/^[0-9]*~//','s/^en|[^;]*;$/F;/','b rst','}'])); continue
         if l.startswith('/^sc|/{'):
             L=it['lines']; a=L.index(':scan'); b=L.index(':scx')
             new_items.append(blk(it,['/~sc|/{']+STASH+L[a:b]+[':scx','b rst','}'])); continue
