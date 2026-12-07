@@ -1569,6 +1569,9 @@ s/^decl|def|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/pc|\2|\3\4;sc|ck|n||||\
 t top
 s/^decl|theorem|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/pc|\2|\3\4;sc|ck|n||||\3;dr;sc|ck|n||||\4;dr;ty|\3;dp;ty|\4;dv|\3;ok|{t \1|\2|\3|\4};/
 t top
+# opaque: checked like a definition, kept like a theorem (never unfolded)
+s/^decl|opaque|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/pc|\2|\3\4;sc|ck|n||||\3;dr;sc|ck|n||||\4;dr;ty|\3;ds;ty|\4;dv|\3;ok|{t \1|\2|\3|\4};/
+t top
 # pc|:u:v|TEXT;  every universe parameter in TEXT must be declared
 s/^pc|\([^|]*:\([^:|]*\)\)\(\(:[^|]*\)*\)|\([^;']*\)'\2'/pc|\1\3|\5/
 t top

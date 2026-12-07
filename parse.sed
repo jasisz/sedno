@@ -2,6 +2,7 @@
 #   axiom NAME.{u v} : TYPE              (.{...} universe parameters, optional)
 #   def NAME.{u} : TYPE := VALUE
 #   theorem NAME.{u} : TYPE := VALUE
+#   opaque NAME.{u} : TYPE := VALUE    (checked like def, never unfolded)
 #   inductive NAME.{u} P : TYPE | C1 : T1 | C2 : T2     (P parameters)
 #     with NAME2 : TYPE2 | C3 : T3 ..                     (mutual types)
 # Terms: (sort L) (const N L..) (app F A) (lam T B) (pi T B) (let T V B) #N Name
@@ -91,13 +92,14 @@ s/(pi [^ ()][^ ()]* [^ ()][^ ()]* )/T/
 t fold
 s/(let [^ ()][^ ()]* [^ ()][^ ()]* [^ ()][^ ()]* )/T/
 t fold
-s/(proj [A-Za-z_][A-Za-z0-9_.]* %[0-9] [^ ()][^ ()]* )/T/
+s/(proj [A-Za-z_][A-Za-z0-9_.]* %[0-9i]* [^ ()][^ ()]* )/T/
 t fold
 /#[0-9][0-9]/b bad
 /^axiom [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]*$/b good
-/^inductive [A-Za-z_][A-Za-z0-9_.]* {[^}]*} #[0-9] : [^ ()][^ ()]*\( |&\{0,1\} [A-Za-z_][A-Za-z0-9_.]* : [^ ()][^ ()]*\)*$/b good
+/^inductive [A-Za-z_][A-Za-z0-9_.]* {[^}]*} #[0-9i]* : [^ ()][^ ()]*\( |&\{0,1\} [A-Za-z_][A-Za-z0-9_.]* : [^ ()][^ ()]*\)*$/b good
 /^def [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]* := [^ ()][^ ()]*$/b good
 /^theorem [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]* := [^ ()][^ ()]*$/b good
+/^opaque [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]* := [^ ()][^ ()]*$/b good
 :bad
 s/^[^ ]* \([^ ]*\).*/decl|bad|\1|/
 b
@@ -138,6 +140,7 @@ s/%\(i*\)0/%\1/g
 s/^axiom \([^ ]*\) {\([^}]*\)} : \(.*\)$/decl|axiom|\1|\2|\3 |;/
 s/^def \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|def|\1|\2|\3 |\4 ;/
 s/^theorem \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|theorem|\1|\2|\3 |\4 ;/
+s/^opaque \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|opaque|\1|\2|\3 |\4 ;/
 # inductive: a block of types &NAME TYPE, each followed by its constructors
 # $NAME TYPE; 'with' starts the next type of a mutual block
 s/ |& \([A-Za-z_][A-Za-z0-9_.]*\) : / \&\1 /g
