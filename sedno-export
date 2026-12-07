@@ -3,7 +3,7 @@
 # joins files, hands the lines out to JOBS processes; all checking is sed).
 #
 #   ./sedno-export build FILE.ndjson DIR    convert
-#   ./sedno-export pre DIR                  check the inductive types, in order
+#   ./sedno-export pre DIR [JOBS]           check the inductive types, in rounds
 #   ./sedno-export check DIR [JOBS]         check everything else, in parallel
 #
 # build:  raw.sed -> the tables of names and levels as rules (gentab, trie)
@@ -62,7 +62,7 @@ build)
   $SED -f "$here/genenv.sed" "$d/entries0d" > "$d/env0"
   ;;
 pre)
-  d=$2
+  d=$2; jobs=${3:-4}
   $SED = "$here/${KERNEL:-kernel.run.sed}" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED "/^#@NODES@\$/r $d/nodes" > "$d/kernel0"
   # the inductive types (and quot), in order: each sees those before it
   : > "$d/entries1"; : > "$d/env1"; : > "$d/pre.out"
@@ -73,16 +73,38 @@ pre)
   $SED '/^#@ENV@$/q' "$d/kernel0" > "$d/kernel.a"
   $SED '1,/^#@ENV@$/d' "$d/kernel0" > "$d/kernel.b"
   mkenv; cp "$d/envtrie" "$d/envtrie0"
-  while IFS= read -r line; do
-    out=$(printf '%s\n' "$line" | $SED -f "$d/kernel.a" -f "$d/envtrie0" -f "$d/env1" -f "$d/kernel.b")
-    printf '%s\n' "$out" | cut -c1-300 >> "$d/pre.out"
-    case $out in
-      'ACCEPT '*) o=$(printf '%s\n' "$line" | $SED 's/.*{O \([0-9]*\)}.*/\1/')
-                  printf '{o %s}%s\n' "$o" "${out#ACCEPT }" > "$d/entry"
-                  cat "$d/entry" >> "$d/entries1"
-                  $SED -f "$here/genenv.sed" "$d/entry" >> "$d/env1" ;;
-    esac
-  done < "$d/pre.tasks"
+  # rounds: what is left goes through the kernel in JOBS shares, one sed a
+  # share; a type that needs one not accepted yet is rejected for now and
+  # comes back in the next round, until a round accepts nothing.  (A type
+  # that is accepted with fewer types declared is accepted with more; the
+  # place of each name is checked as everywhere, names declared twice by
+  # dup.sed below.)
+  a=$(printf '\001')
+  $SED 's/.*{O \([0-9]*\)}.*/\1/' "$d/pre.tasks" | paste -d "$a" - "$d/pre.tasks" > "$d/pre.todo"
+  : > "$d/pre.done"; : > "$d/pre.rounds"
+  while [ -s "$d/pre.todo" ]; do
+    rm -f "$d"/pshare.*
+    split -a 2 -l $(( ($(wc -l < "$d/pre.todo") + jobs - 1) / jobs )) "$d/pre.todo" "$d/pshare."
+    for s in "$d"/pshare.??; do
+      $SED "s/^[^$a]*$a//" "$s" | $SED -f "$d/kernel.a" -f "$d/envtrie0" -f "$d/env1" -f "$d/kernel.b" | paste -d "$a" - "$s" > "$s.out" &
+    done
+    wait
+    cat "$d"/pshare.??.out > "$d/pre.round"
+    $SED -n "s/^ACCEPT \([^$a]*\)$a\([0-9]*\)$a.*/{o \2}\1/p" "$d/pre.round" > "$d/entry"
+    if [ ! -s "$d/entry" ]; then break; fi
+    echo "round: $(wc -l < "$d/entry") accepted of $(wc -l < "$d/pre.todo")" >> "$d/pre.rounds"
+    cat "$d/entry" >> "$d/entries1"
+    $SED -f "$here/genenv.sed" "$d/entry" >> "$d/env1"
+    $SED -n "s/^\(ACCEPT [^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.round" | cut -c1-310 >> "$d/pre.done"
+    $SED -n "/^ACCEPT /!s/^[^$a]*$a//p" "$d/pre.round" > "$d/pre.todo"
+    : > "$d/pre.round"
+  done
+  $SED -n "s/^\([^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.round" | cut -c1-310 >> "$d/pre.done"
+  sort -n "$d/pre.done" | $SED 's/^[0-9]* //' > "$d/pre.out"
+  # the rules in the order of the declarations, whatever the rounds were
+  sort "$d/entries1" > "$d/entry"; cp "$d/entry" "$d/entries1"
+  $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1"
+  rm -f "$d"/pshare.*
   mkenv; $SED -e "/^#@ENV@\$/r $d/envtrie" "$d/kernel0" > "$d/kernel"
   # the declared names (the keys of the environment rules), each once
   cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\(.*\);\/F.*/\1/p' | sort | $SED -n -f "$here/dup.sed" >> "$d/bad.out"

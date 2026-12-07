@@ -158,6 +158,17 @@ rejected, nothing without a verdict.  From the ndjson file on 4 GNU
 processes: `build` 16 s, `pre` 31 s, `check` 64 s (the 185 declarations
 that were rejected before are checked now; machine under load).
 
+`pre` in rounds: what is left of the inductive types goes through the kernel
+in JOBS shares, one sed a share; a type that needs one not accepted yet is
+rejected for now and comes back in the next round, until a round accepts
+nothing (Init.Prelude: 12 rounds, 87 of 127 in the first).  The node pages
+are loaded 4 x 12 times instead of 127 times: 31 -> 12-13 s on 4 GNU
+processes, 44 -> 21 s on BSD sed; entries, rules and verdicts are the same
+files, byte for byte.  A type used before its declaration is still rejected
+by the place of its name (`tests/bad/type_after_its_use.ndjson`).  In
+`build`, 9.8 of 16 s is the loose ranges (`lbr.sed`, 55 runs in a row, each
+after the pages of those before): not parallel yet.
+
 - `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed`
   by `dev/dispatch.py`. This generator is still Python and is to be rewritten
   in sed (sed writes sed) before any milestone counts as done.
@@ -173,7 +184,7 @@ of GNU sed shows over half of the time in `dfaexec`: every rule that fails
 still scans the line to its end, so the cost of a step is (rules tried) x
 (line length).  Script load: 0.12 s and 135 MB (GNU), 0.15 s and 34 MB
 (BSD); with one regex per node instead of pages it was 1.1 GB and 455 MB.
-The test suites (258 cases, 7 exports) pass on both seds.
+The test suites (258 cases, 8 exports) pass on both seds.
 A malformed export (a node that refers to a later node, `order.sed`; a name
 declared twice, `dup.sed`) is rejected as a whole.
 
