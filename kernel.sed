@@ -1175,6 +1175,31 @@ t top
 s/^F[^;]*{a \([^|}]*\)|\([^|}]*\)|[^;]*;ip||\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);ix|\([^|;]*\);id|\1\([:|][^;]*\);/ui|\2|\6|\5;if|\3|\4|\7;id|\1\8;/
 t top
 # result: RHS applied to the arguments before the major, then to the fields
+# A rule whose body has no binder comes from the environment as DEPTHBODY
+# (genenv.sed): its N leading lambdas are gone, DEPTH is N i's, and the
+# variable of index k is \x1e with k+1 i's (never an empty back-reference).  Every
+# lambda is applied and nothing under them is bound, so each argument just
+# takes the place of its variable, the outermost first: no index moves.
+# (The rule's variables are written with \x1e for #, so a bound variable
+# inside an argument already put in is never taken for one of them.)
+# im|DEPTHBODY|ARGS|SPINE|REST;   ij|DEPTHBODY|ARG|ARGS|SPINE|REST;
+s/^=\(i*\)\([^|;]*\);if|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);id|[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/im|\1\2|\7\4|\6|\8;/
+t top
+s/^im|\([^|;]*\)|\([^ (|;][^ |;]* \)\([^|;]*\)|/ij|\1|\2|\3|/
+t top
+s/^im|\([^|;]*\)|\(([^|;]*\)|/sc|sp|n||||\2;ik|\1|/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);ik|\([^|;]*\)|/ij|\3|\1|\2|/
+t top
+/^ij|/{
+:ijl
+s/^\(ij|\(i*\)\([^ |;]* \)*\)\2 \([^|;]*\)|\([^|;]*\)|/\1\5\4|\5|/
+t ijl
+s/^ij|i\(ii*[^|;]*\)|[^|;]*|/im|\1|/
+s/^ij|i\([^|;]*\)|[^|;]*||\([^|;]*\)|\([^|;]*\);/wh|\2\1\3;/
+s/^ij|.*/REJECT: an iota rule and its arguments do not fit/
+b top
+}
 s/^=\([^|;]*\);if|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);id|[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/wh|\5\4\2\1\6\3\7;/
 t top
 # a literal major premise: as constructors

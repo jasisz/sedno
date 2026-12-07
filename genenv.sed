@@ -28,6 +28,23 @@ t rs
 }
 s///
 y//( /
+# a body without a binder: the lambdas go, the rule is DEPTHBODY with one
+# i for each lambda (the kernel puts each argument in place of its variable)
+s/^\({r [^|}]*|[^|}]*|\)(L !0 /\1i/
+:ri
+s/^\({r [^|}]*|[^|}]*|i*\)(L !0 /\1i/
+t ri
+/.*([LPZ] /{
+:rb
+s/i/(L !0 /
+t rb
+s///
+}
+# (the variables of such a body are written with \x1e for #)
+//{
+y/#//
+s//i/g
+}
 s/[\\&/]/\\&/g
 G
 s/^\({r \([^|}]*\)|\([^|}]*\)|[^}]*}\)\n\({o [0-9]*}\)*.*/s\/^en|\2|\3;\/F\4\1;\//

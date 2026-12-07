@@ -8,7 +8,10 @@ status=0
 out=$(mktemp)
 for t in tests/*.sk; do
   if [ -x "$GUARD" ]; then
-    GUARD_GB=2 GUARD_SECS=20 nice -n 19 "$GUARD" ./sedno prelude.sk "$t" > "$out" || status=1
+    GUARD_GB=2 GUARD_SECS=20 nice -n 19 "$GUARD" ./sedno prelude.sk "$t" > "$out"
+    rc=$?; [ $rc -eq 0 ] || status=1
+    # a run the guard had to kill (a loop, too much memory) is a failure, not a gap
+    [ $rc -eq 137 ] && echo "FAIL  $t: killed by the guard (20 s, 2 GB)" >> "$out"
   else
     nice -n 19 ./sedno prelude.sk "$t" > "$out" || status=1
   fi
