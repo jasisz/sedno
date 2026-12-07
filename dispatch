@@ -1,0 +1,23 @@
+#!/bin/sh
+# Sedno 2: kernel.sed -> kernel.run.sed, the same rules laid out so that a
+# step tries only the rules of its frame (all sed: disp1.sed .. disp7.sed;
+# this file is the glue).  It changes how fast the rules run, never what
+# they do.
+export LC_ALL=C
+SED=${SED:-/usr/bin/sed}
+here=$(cd "$(dirname "$0")" && pwd)
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+o=$(printf '\017')
+$SED -n -f "$here/disp1.sed" "$here/kernel.sed" | $SED -f "$here/disp2.sed" > "$t/items"
+if grep '^E' "$t/items"; then exit 1; fi
+$SED -n -f "$here/disp3.sed" "$t/items" | sort -u > "$t/classes"
+$SED -f "$here/disp4.sed" "$t/classes" | $SED -f "$here/disp7.sed" > "$t/lists.sed"
+{
+  $SED -n 's/^H//p' "$t/items"
+  printf ':top\nt top0\n:top0\n'
+  $SED -n 's/^P//p' "$t/items"
+  $SED -n 's/^C//p' "$t/items"
+  $SED -n -f "$here/disp6.sed" "$t/classes" | $SED -f "$here/disp7.sed"
+  $SED -n -f "$t/lists.sed" "$t/items" | sort -s -t "$o" -k 1,1 | $SED -n -f "$here/disp5.sed"
+  echo ':end'
+} > "${1:-$here/kernel.run.sed}"

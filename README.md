@@ -169,9 +169,19 @@ by the place of its name (`tests/bad/type_after_its_use.ndjson`).  In
 `build`, 9.8 of 16 s is the loose ranges (`lbr.sed`, 55 runs in a row, each
 after the pages of those before): not parallel yet.
 
-- `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed`
-  by `dev/dispatch.py`. This generator is still Python and is to be rewritten
-  in sed (sed writes sed) before any milestone counts as done.
+- `kernel.run.sed` is generated from `kernel.sed` by `./dispatch`: seven
+  sed scripts (`disp1.sed` .. `disp7.sed`; the shell file is glue with
+  `sort`).  Step 1 cuts the rules after `:top` into items; step 2 reads the
+  key of each item off its pattern (the kind of line and the two tag
+  characters it can act on; what it does not understand makes the key
+  wider, never narrower); step 3 lists the classes; step 4 writes a sed
+  script that deals the items to the classes; step 5 lays the lists out
+  under their labels; step 6 builds the tree of addresses at `:top`; step 7
+  writes the labels.  Its output is byte for byte what the Python generator
+  made, on GNU and on BSD sed (under 1 s).
+- `kernel.fast.sed` is still made by `dev/dispatch.py --fast` (the same
+  dealing plus the fast layout's own blocks).  This is the last Python on
+  the path from an export to a verdict and is to be rewritten in sed.
 - The environment (`genenv.sed`, `envkey.sed`, `trie.sed`, `envaddr.sed`):
   `en|N;` walks a few character classes of the name and answers with N's own
   records; `en|R|C;` answers with the one iota rule of recursor R for
