@@ -3,6 +3,7 @@
 #   def NAME.{u} : TYPE := VALUE
 #   theorem NAME.{u} : TYPE := VALUE
 #   inductive NAME.{u} P : TYPE | C1 : T1 | C2 : T2     (P parameters)
+#     with NAME2 : TYPE2 | C3 : T3 ..                     (mutual types)
 # Terms: (sort L) (const N L..) (app F A) (lam T B) (pi T B) (let T V B) #N Name
 # Levels: N (a digit), u, (succ L), (max L L), (imax L L).
 # Output: decl|KIND|NAME|:u:v|TYPE|VALUE;  in the kernel's Polish notation.
@@ -65,6 +66,8 @@ t level
 s/(const \([^ ()]*\) )/\1/
 t level
 
+# 'with' (the next type of a mutual block) -> '|&', checked like '|'
+s/ with \([A-Za-z_]\)/ |\& \1/g
 # grammar check on a copy: fold innermost well-formed groups into the atom T
 h
 :fold
@@ -78,7 +81,7 @@ s/(let [^ ()][^ ()]* [^ ()][^ ()]* [^ ()][^ ()]* )/T/
 t fold
 /#[0-9][0-9]/b bad
 /^axiom [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]*$/b good
-/^inductive [A-Za-z_][A-Za-z0-9_.]* {[^}]*} #[0-9] : [^ ()][^ ()]*\( | [A-Za-z_][A-Za-z0-9_.]* : [^ ()][^ ()]*\)*$/b good
+/^inductive [A-Za-z_][A-Za-z0-9_.]* {[^}]*} #[0-9] : [^ ()][^ ()]*\( |&\{0,1\} [A-Za-z_][A-Za-z0-9_.]* : [^ ()][^ ()]*\)*$/b good
 /^def [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]* := [^ ()][^ ()]*$/b good
 /^theorem [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]* := [^ ()][^ ()]*$/b good
 :bad
@@ -109,7 +112,8 @@ s/#\(i*\)0/#\1/g
 s/^axiom \([^ ]*\) {\([^}]*\)} : \(.*\)$/decl|axiom|\1|\2|\3 |;/
 s/^def \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|def|\1|\2|\3 |\4 ;/
 s/^theorem \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|theorem|\1|\2|\3 |\4 ;/
-# inductive: constructors become $NAME TYPE
+# inductive: a block of types &NAME TYPE, each followed by its constructors
+# $NAME TYPE; 'with' starts the next type of a mutual block
+s/ |& \([A-Za-z_][A-Za-z0-9_.]*\) : / \&\1 /g
 s/ | \([A-Za-z_][A-Za-z0-9_.]*\) : / $\1 /g
-s/^inductive \([^ ]*\) {\([^}]*\)} \(#i*\) : \([^$]*\) \(\$.*\)$/decl|inductive|\1|\2|\4 |\5 |\3;/
-s/^inductive \([^ ]*\) {\([^}]*\)} \(#i*\) : \([^$]*\)$/decl|inductive|\1|\2|\4 ||\3;/
+s/^inductive \([^ ]*\) {\([^}]*\)} \(#i*\) : \(.*\)$/decl|inductive|\1|\2|\&\1 \4 |\3;/

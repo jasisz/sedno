@@ -1,0 +1,37 @@
+-- Phase 2: inductive declarations that must be rejected (one check each)
+
+-- must reject: each check
+--expect reject
+inductive Bad 0 : (sort 1) | Bad.mk : (pi (pi Bad Nat) Bad)
+--expect reject
+inductive Bad2 0 : (sort 1) | Bad2.mk : (pi (pi (pi Bad2 Nat) Nat) Bad2)
+--expect reject
+inductive WrongResult 0 : (sort 1) | WrongResult.mk : Nat
+--expect reject
+inductive WrongParam 1 : (pi (sort 1) (sort 1)) | WrongParam.mk : (pi (sort 1) (app WrongParam Nat))
+--expect reject
+inductive MissingParam 1 : (pi (sort 1) (sort 1)) | MissingParam.mk : (app MissingParam Nat)
+--expect reject
+inductive TooBig 0 : (sort 1) | TooBig.mk : (pi (sort 1) TooBig)
+--expect accept
+inductive BigEnough 0 : (sort 2) | BigEnough.mk : (pi (sort 1) BigEnough)
+--expect accept
+inductive PropAnything 0 : (sort 0) | PropAnything.mk : (pi (sort 1) PropAnything)
+--expect reject
+inductive IdxSelf 0 : (pi (sort 1) (sort 1)) | IdxSelf.mk : (app IdxSelf (app IdxSelf Nat))
+--expect reject
+inductive NotASort 0 : Nat
+--expect reject
+inductive TooManyParams 2 : (pi (sort 1) (sort 1))
+--expect reject
+inductive DupCtor 0 : (sort 1) | DupCtor.a : DupCtor | DupCtor.a : DupCtor
+--expect reject
+inductive SelfCtor 0 : (sort 1) | SelfCtor : SelfCtor
+--expect reject
+inductive Clash 0 : (sort 1) | Nat.zero : Clash
+--expect reject
+inductive Nat 0 : (sort 1) | Nat.mk : Nat
+--expect reject
+inductive BadIdxCount 0 : (pi Nat (sort 1)) | BadIdxCount.mk : BadIdxCount
+--expect reject
+inductive OtherLevel.{u} 0 : (sort (succ u)) | OtherLevel.mk : (const OtherLevel 0)

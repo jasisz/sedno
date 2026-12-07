@@ -1,0 +1,35 @@
+-- Phase 2: more inductives: function-typed recursive fields, propositions
+
+-- an infinitely branching tree: the recursive field is a function
+--expect accept
+inductive Tree 0 : (sort 1) | Tree.leaf : Tree | Tree.node : (pi (pi Nat Tree) Tree)
+--expect accept
+def Tree.zero : (pi Tree Nat) := (lam Tree (app (app (app (app (const Tree.rec 1) (lam Tree Nat)) Nat.zero) (lam (pi Nat Tree) (lam (pi Nat Nat) (app #0 Nat.zero)))) #0))
+--expect accept
+theorem tree_zero : (app (app (app (const Eq 1) Nat) (app Tree.zero (app Tree.node (lam Nat Tree.leaf)))) Nat.zero) := (app (app (const Eq.refl 1) Nat) Nat.zero)
+
+-- propositions: which eliminate into every sort, which only into Prop
+--expect accept
+inductive False 0 : (sort 0)
+--expect accept
+def False.elim.{u} : (pi (sort u) (pi False #1)) := (lam (sort u) (lam False (app (app (const False.rec u) (lam False #2)) #0)))
+--expect accept
+inductive And 2 : (pi (sort 0) (pi (sort 0) (sort 0))) | And.intro : (pi (sort 0) (pi (sort 0) (pi #1 (pi #1 (app (app And #3) #2)))))
+--expect accept
+def And.left_type : (pi (app (app And False) False) (sort 1)) := (lam (app (app And False) False) (app (app (app (app (app (const And.rec 2) False) False) (lam (app (app And False) False) (sort 1))) (lam False (lam False Nat))) #0))
+--expect accept
+inductive Or 2 : (pi (sort 0) (pi (sort 0) (sort 0))) | Or.inl : (pi (sort 0) (pi (sort 0) (pi #1 (app (app Or #2) #1)))) | Or.inr : (pi (sort 0) (pi (sort 0) (pi #0 (app (app Or #2) #1))))
+-- Or has two constructors: Or.rec has no universe of its own, so no large elimination
+--expect reject
+def Or.into_type : (pi (app (app Or False) False) (sort 1)) := (lam (app (app Or False) False) (app (app (app (app (app (app (const Or.rec 2) False) False) (lam (app (app Or False) False) (sort 1))) (lam False Nat)) (lam False Nat)) #0))
+--expect accept
+theorem Or.into_prop : (pi (app (app Or False) False) False) := (lam (app (app Or False) False) (app (app (app (app (app (app Or.rec False) False) (lam (app (app Or False) False) False)) (lam False #0)) (lam False #0)) #0))
+-- Exists: one constructor, but its witness is data: only into Prop
+--expect accept
+inductive Exists.{u} 2 : (pi (sort u) (pi (pi #0 (sort 0)) (sort 0))) | Exists.intro : (pi (sort u) (pi (pi #0 (sort 0)) (pi #1 (pi (app #1 #0) (app (app (const Exists u) #3) #2)))))
+--expect reject
+def Exists.witness : (pi (app (app (const Exists 1) Nat) (lam Nat (app (app (app (const Eq 1) Nat) #0) #0))) Nat) := (lam (app (app (const Exists 1) Nat) (lam Nat (app (app (app (const Eq 1) Nat) #0) #0))) (app (app (app (app (app (const Exists.rec 1 1) Nat) (lam Nat (app (app (app (const Eq 1) Nat) #0) #0))) (lam (app (app (const Exists 1) Nat) (lam Nat (app (app (app (const Eq 1) Nat) #0) #0))) Nat)) (lam Nat (lam (app (app (app (const Eq 1) Nat) #0) #0) #1))) #0))
+-- Eq is a Prop with one constructor and no fields: it eliminates anywhere
+--expect accept
+def Eq.cast.{u} : (pi (sort u) (pi (sort u) (pi (app (app (app (const Eq (succ u)) (sort u)) #1) #0) (pi #2 #2)))) := (lam (sort u) (lam (sort u) (lam (app (app (app (const Eq (succ u)) (sort u)) #1) #0) (app (app (app (app (app (app (const Eq.rec u (succ u)) (sort u)) #2) (lam (sort u) (lam (app (app (app (const Eq (succ u)) (sort u)) #3) #0) (pi #4 #2)))) (lam #2 #0)) #1) #0))))
+

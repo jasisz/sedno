@@ -380,14 +380,18 @@ s/^ap|\([^|]*\)|[^ |;]* \([^|;]*\)|/ap|\1(A |\2|/
 t top
 s/^ap|\([^|;]*\)||\([^|;]*\)|\([^|;]*\);/=\1\2\3;/
 t top
-# oc|I|TEXT;  TEXT must not mention the constant I
+# oc|I|TEXT;  TEXT must not mention the constant I; oc|I J ..|TEXT: any of them
+s/^oc|\([^ |;]*\) \([^|;]*\)|\([^|;]*\);/oc|\1|\3;oc|\2|\3;/
+t top
+s/^oc||[^;]*;//
+t top
 s/^oc|\([^|;]*\)|\([^|;]* \)\{0,1\}\1[ :].*/REJECT: \1 occurs where it may not/
 t top
 s/^oc|[^;]*;//
 t top
 # nz|LEVEL;  =N; if the level is never zero, =Z; if it may be (as Lean's
 # is_not_zero: succ, max with such an arm, imax with such a second argument)
-s/^\(nz|[^;]*\)'[^']*'/\1Z/
+s/^\(nz|[^;]*\)'[^';]*'/\1Z/
 t top
 s/^\(nz|[^;]*\)0/\1Z/
 t top
@@ -403,74 +407,104 @@ s/^nz|\([NZ]\);/=\1;/
 t top
 
 # ------------------------------------------------------------- inductives --
-# decl|inductive|I|:u|TYPE|$c1 T1 $c2 T2 |#PARAMS;   as Lean's kernel does it:
-# check the type and the constructors, then generate the recursor I.rec and
-# its iota rules.  Working state lives in tags {_x ...} after the environment:
-#   _n I  _s :u  _t TYPE  _v :'u' (levels of I)  _p params  _i indices
-#   _u result level  _c c|fields|result indices  _r f|ys|indices (recursive
-#   field f : ys -> I .. indices)  _z f (field in Prop)  _E L/S large or small
-#   elimination  _R/_W/_S levels, level list and motive sort of the recursor
-#   _T major  _A indices+major  _m motive  _k c|minor|ihs  _Q c|rule
-s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3\4;iX|\1|\4;sc|ck|n||||\3;dr;iY|\4;ty|\3;ds;iA|\1|\2|\5|\3;iC|\1|\4;iE|\1;iM|\1;iB|\1|\4;iR|\1|\4;iK|\1|\4;kK|\1|\4;/
+# dN|I|:u|BLOCK|#PARAMS;   a block of (mutual) inductive types, as Lean's
+# kernel does it: check the types and the constructors, then generate for
+# each type I the recursor I.rec and its iota rules.
+# BLOCK is  &I1 T1 $c T $c T &I2 T2 $c T ..  (each $c belongs to the &I before)
+# Working state lives in tags {_x ...} after the environment:
+#   _s :u  _v :'u' (the levels of the types)  _N names of the types
+#   _p parameter variables  _y I|index variables  _u result level
+#   _c c|I|fields|result indices   _r f|J|ys|indices  (recursive field f :
+#   ys -> J .. indices)  _z f (field in Prop)  _E L/S (large or small
+#   elimination)  _R/_W/_S the recursor's parameters, levels, motive sort
+#   _T I|major  _A I|indices major  _m I|motive  _k c|minor|ihs
+#   _H params motives minors  _G I|_H indices major  _Y I|type of I.rec
+#   _P I|spine before I.rec's major  _Q c|iota rule  _Z parameter spine
+s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;kK|\3;/
 t top
-# names: I.rec and the constructors must be new and distinct
-s/^iX|\([^|;]*\)|[^;]*;.*{[adtR] \1\.rec|.*/REJECT: \1.rec is already declared/
+# names: every type, I.rec and every constructor must be new and distinct
+s/^nm|[&$]\([^ ]*\) [^;]*;.*{[adtR] \1|.*/REJECT: \1 is already declared/
 t top
-s/^iX|[^|;]*|\$\([^ ]*\) [^$|;]*\([^;]*\);.*{[adtR] \1|.*/REJECT: \1 is already declared/
+s/^nm|&\([^ ]*\) [^;]*;.*{[adtR] \1\.rec|.*/REJECT: \1.rec is already declared/
 t top
-s/^iX|\([^|;]*\)|\$\1 .*/REJECT: a constructor named like its type/
+s/^nm|[&$]\([^ ]*\) [^|;]*|[^|;]* \1 .*/REJECT: \1 declared twice/
 t top
-s/^iX|[^|;]*|\$\([^ ]*\) [^$|;]*[^;]*\$\1 .*/REJECT: constructor \1 twice/
+s/^nm|&\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^|;]*\);/nm|\2|\3 \1 \1.rec ;/
 t top
-s/^iX|\([^|;]*\)|\$[^ ]* [^$|;]*\([^|;]*\);/iX|\1|\2;/
+s/^nm|\$\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^|;]*\);/nm|\2|\3 \1 ;/
 t top
-s/^iX|[^|;]*|;//
+s/^nm||[^;]*;//
 t top
-# input check of every constructor type
-s/^iY|\$[^ ]* \([^$|;]*\)\([^;]*\);/sc|ck|n||||\1;dr;iY|\2;/
+# input check of every term; the types of the types must be types
+s/^qy|&[^ ]* \([^&$|;]*\)\([^|;]*\);/sc|ck|n||||\1;dr;ty|\1;ds;qy|\2;/
 t top
-s/^iY|;//
+s/^qy|\$[^ ]* \([^&$|;]*\)\([^|;]*\);/sc|ck|n||||\1;dr;qy|\2;/
 t top
-# I becomes a constant (for the constructor types); open its parameters and
-# indices; the rest must reduce to a sort, the result level
-s/^iA|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*\)$/iv|\2|;tw|\3||\4;iT;\5{a \1|\2|\4|}{_n \1}{_s \2}{_t \4}/
+s/^qy|;//
 t top
-s/^iv|:\([^:|]*\)\([^|;]*\)|\([^;]*\);/iv|\2|\3:'\1';/
+# the types become constants (for the constructor types); the parameters
+# are the first type's first binders
+s/^qa|\([^|;]*\)|\([^|;]*\)|&\([^ ]*\) \([^&$|;]*\)\([^|;]*\);\(.*\)$/qv|\1|;qn|\&\3 \4\5|;tw|\2||\4;qt|\&\3 \4\5;\6{_s \1}/
 t top
-s/^iv||\([^;]*\);\(.*\)$/\2{_v \1}/
+s/^qv|:\([^:|]*\)\([^|;]*\)|\([^;]*\);/qv|\2|\3:'\1';/
 t top
-s/^=\([^|;]*\)|\([^|;]*\);iT;/tw|*||\2;iU|\1;/
+s/^qv||\([^;]*\);\(.*\)$/\2{_v \1}/
 t top
-s/^=\([^|;]*\)|\([^|;]*\);iU|\([^|;]*\);/wh|\2;iW|\3|\1;/
+s/^qn|&\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^|;]*\);\(.*{_s \([^}]*\)}.*\)$/qn|\3|\4\1 ;\5{a \1|\6|\2|}/
 t top
-s/^=!\([^ |;]*\) ;iW|\([^|;]*\)|\([^|;]*\);\(.*\)$/\4{_p \2}{_i \3}{_u \1}/
+s/^qn|\$[^ ]* [^&$|;]*\([^|;]*\)|/qn|\1|/
 t top
-s/^=\([^|;]*\);iW|.*/REJECT: an inductive type must end in a sort, not `\1`/
+s/^qn||\([^|;]*\);\(.*\)$/\2{_N \1}/
+t top
+s/^=\([^|;]*\)|[^|;]*;qt|\([^|;]*\);\(.*\)$/qu|\2;\3{_p \1}/
+t top
+# every type: same parameters (defeq), then indices, then a sort; all the
+# types live in the same universe
+s/^qu|&\([^ ]*\) \([^&$|;]*\)\([^|;]*\);\(.*{_p \([^}]*\)}.*\)$/op|\5|\2;qw|\1;qu|\3;\4/
+t top
+s/^qu|\$[^ ]* [^&$|;]*\([^|;]*\);/qu|\1;/
+t top
+s/^qu|;//
+t top
+s/^=\([^|;]*\);qw|\([^|;]*\);/tw|*||\1;qx|\2;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);qx|\([^|;]*\);/wh|\2;qz|\3|\1;/
+t top
+s/^=!\([^ |;]*\) ;qz|\([^|;]*\)|\([^|;]*\);\(.*{_u \([^}]*\)}.*\)$/le|\1|\5;le|\5|\1;\4{_y \2|\3}/
+t top
+s/^=!\([^ |;]*\) ;qz|\([^|;]*\)|\([^|;]*\);\(.*\)$/\4{_y \2|\3}{_u \1}/
+t top
+s/^=\([^|;]*\);qz|.*/REJECT: an inductive type must end in a sort, not `\1`/
+t top
+# op|PARAMS|T;  T's first binders must have the parameters' types; they are
+# opened with the parameter variables themselves; returns =REST;
+s/^op|\(@i*\) \([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\3;oq|\1|\2;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);oq|\([^|;]*\)|\([^|;]*\);\(.*{x \3|\([^}]*\)}.*\)$/eq|\1|\6;sc|in|n||\3 ||\2;or|\4;\5/
+t top
+s/^=\([^|;]*\);or|\([^|;]*\);/op|\2|\1;/
+t top
+s/^op||\([^|;]*\);/=\1;/
+t top
+s/^op|.*/REJECT: a declaration does not take the parameters of its inductive type/
 t top
 
-# each constructor c : T.  T is a type; its first binders are the parameters
-# (defeq to I's, and opened with I's parameter variables); then the fields
-s/^iC|\([^|;]*\)|\$\([^ ]*\) \([^$|;]*\)\([^;]*\);\(.*{_p \([^}]*\)}.*\)$/ty|\3;ds;cp|\2|\6|\3;iC|\1|\4;\5/
+# each constructor c : T of type I.  T is a type; its first binders are the
+# parameters, then come the fields; the result must be I (at its own levels)
+# applied to the parameters, then to indices that do not mention the types
+s/^qc|[^|;]*|&\([^ ]*\) [^&$|;]*\([^|;]*\);/qc|\1|\2;/
 t top
-s/^iC|[^|;]*|;//
+s/^qc|\([^|;]*\)|\$\([^ ]*\) \([^&$|;]*\)\([^|;]*\);\(.*{_p \([^}]*\)}.*\)$/ty|\3;ds;op|\6|\3;qd|\1|\2;qc|\1|\4;\5/
 t top
-s/^cp|\([^|;]*\)|\(@i*\) \([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\4;cq|\1|\2|\3;/
+s/^qc|[^|;]*|;//
 t top
-s/^=\([^|;]*\)|\([^|;]*\);cq|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{x \4|\([^}]*\)}.*\)$/eq|\1|\7;sc|in|n||\4 ||\2;cr|\3|\5;\6/
+s/^=\([^|;]*\);qd|\([^|;]*\)|\([^|;]*\);/tw|*||\1;qs|\2|\3;/
 t top
-s/^=\([^|;]*\);cr|\([^|;]*\)|\([^|;]*\);/cp|\2|\3|\1;/
+s/^=\([^|;]*\)|\([^|;]*\);qs|\([^|;]*\)|\([^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}.*{_y \3|\([^}]*\)}.*\)$/ap||\7\8|\3\6 |\7;qr|\3|\4|\1|\2;\5/
 t top
-s/^cp|\([^|;]*\)||\([^|;]*\);/tw|*||\2;cs|\1;/
+s/^=\([^|;]*\);qr|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\1\([^|;]*\);\(.*{_N \([^}]*\)}.*{_y \2|\([^}]*\)}.*\)$/oc|\7|\5;rs|\8|\5;fl|\3|\4;\6{_c \3|\2|\4|\5}/
 t top
-s/^cp|\([^|;]*\)|.*/REJECT: constructor \1 does not take the parameters of its type/
-t top
-# the result must be I (at its own levels) applied to the parameters, then to
-# indices that do not mention I
-s/^=\([^|;]*\)|\([^|;]*\);cs|\([^|;]*\);\(.*{_n \([^}]*\)}.*{_v \([^}]*\)}.*{_p \([^}]*\)}{_i \([^}]*\)}.*\)$/ap||\7\8|\5\6 |\7;rr|\3|\1|\2;\4/
-t top
-s/^=\([^|;]*\);rr|\([^|;]*\)|\([^|;]*\)|\1\([^|;]*\);\(.*{_n \([^}]*\)}.*{_i \([^}]*\)}.*\)$/oc|\6|\4;rs|\7|\4;fl|\2|\3;\5{_c \2|\3|\4}/
-t top
-s/^=[^;]*;rr|\([^|;]*\)|.*/REJECT: constructor \1 must return its type applied to the parameters/
+s/^=[^;]*;qr|[^|;]*|\([^|;]*\)|.*/REJECT: constructor \1 must return its type applied to the parameters/
 t top
 # rs|COUNT|TERMS;  exactly as many terms as COUNT has tokens
 s/^rs|[^ |;]* \([^|;]*\)|\([^|;]*\);/sc|sp|n||||\2;ru|\1;/
@@ -481,8 +515,8 @@ s/^rs||;//
 t top
 s/^rs|.*/REJECT: wrong number of indices/
 t top
-# each field f : F.  F's sort must fit under the result level (unless I is
-# a Prop); a field in Prop is noted; then positivity
+# each field f : F.  F's sort must fit under the result level (unless the
+# types are propositions); a field in Prop is noted; then positivity
 s/^fl|\([^|;]*\)|\(@i*\) \([^|;]*\);\(.*{x \2|\([^}]*\)}.*\)$/ty|\5;fu|\2;po|\2||\5;fl|\1|\3;\4/
 t top
 s/^fl|[^|;]*|;//
@@ -495,12 +529,13 @@ s/^=![^ |;]* ;fv|[^|;]*;\(.*{_u 0}.*\)$/\1/
 t top
 s/^=!\([^ |;]*\) ;fv|[^|;]*;\(.*{_u \([^}]*\)}.*\)$/le|\1|\3;\2/
 t top
-# po|f|YS|F;  strict positivity of field f.  After whnf: a Pi must not have I
-# in its domain and is opened (ys); where I occurs it must be I applied to the
-# parameters and indices free of I, and f is recursive: {_r f|ys|indices}
+# po|f|YS|F;  strict positivity of field f.  After whnf: a Pi must not have
+# the types in its domain and is opened (ys); if the head is one of the types
+# J, it must be J applied to the parameters and to indices free of the types,
+# and f is recursive: {_r f|J|ys|indices}; any other term must not mention them
 s/^po|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\3;pw|\1|\2;/
 t top
-s/^=\([^|;]*\);pw|\([^|;]*\)|\([^|;]*\);\(.*{_n \([^}]*\)}.*\)$/px|\5|\2|\3|\1;\4/
+s/^=\([^|;]*\);pw|\([^|;]*\)|\([^|;]*\);\(.*{_N \([^}]*\)}.*\)$/px|\5|\2|\3|\1;\4/
 t top
 s/^px|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\4;py|\1|\2|\3;/
 t top
@@ -508,131 +543,167 @@ s/^=\([^|;]*\)|\([^|;]*\);py|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~
 t top
 s/^=\([^|;]*\);pz|\([^|;]*\)|\([^|;]*\);/po|\2|\3|\1;/
 t top
-s/^px|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\(\([^|;]* \)\{0,1\}\1[ :][^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}{_i \([^}]*\)}.*\)$/ap||\8\9|\1\7 |\8;pq|\2|\3|\4;\6/
+s/^px|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\(\((A \)*\)\([^ (!#@|;:][^ |;:]*\)\([^|;]*\);/pj|\6|\1|\2|\3|\4\6\7;/
 t top
-s/^=\([^|;]*\);pq|\([^|;]*\)|\([^|;]*\)|\1\([^|;]*\);\(.*{_n \([^}]*\)}.*{_i \([^}]*\)}.*\)$/oc|\6|\4;rs|\7|\4;\5{_r \2|\3|\4}/
+s/^px|\([^|;]*\)|[^|;]*|[^|;]*|\([^|;]*\);/oc|\1|\2;/
 t top
-s/^=[^;]*;pq|.*/REJECT: non-positive occurrence of the inductive type/
+s/^pj|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}.*{_y \1|\([^}]*\)}.*\)$/ap||\8\9|\1\7 |\8;pq|\2|\1|\3|\4|\5;\6/
 t top
-s/^px|[^;]*;//
+s/^pj|[^|;]*|\([^|;]*\)|[^|;]*|[^|;]*|\([^|;]*\);/oc|\1|\2;/
+t top
+s/^=\([^|;]*\);pq|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\1\([^|;]*\);\(.*{_y \3|\([^}]*\)}.*\)$/oc|\2|\6;rs|\8|\6;\7{_r \4|\3|\5|\6}/
+t top
+s/^=[^;]*;pq|.*/REJECT: non-positive occurrence of an inductive type/
 t top
 
 # elimination: into any sort if the result level is never zero; else only
-# into Prop, unless I has no constructor, or one whose every field is in
-# Prop or appears among its result indices (Lean's elim_only_at_universe_zero)
-s/^iE|[^;]*;\(.*{_u \([^}]*\)}.*\)$/nz|\2;iF;\1/
+# into Prop, unless there is a single type with no constructor, or with one
+# whose every field is in Prop or is itself one of its result indices
+s/^qe;\(.*{_u \([^}]*\)}.*\)$/nz|\2;qf;\1/
 t top
-s/^=N;iF;\(.*\)$/\1{_E L}/
+s/^=N;qf;\(.*\)$/\1{_E L}/
 t top
-s/^=Z;iF;\(.*{_c [^}]*}.*{_c .*\)$/\1{_E S}/
+s/^=Z;qf;\(.*{_y [^}]*}.*{_y .*\)$/\1{_E S}/
 t top
-s/^=Z;iF;\(.*{_c [^|}]*|\([^|}]*\)|\([^}]*\)}.*\)$/iG|\2|\3;\1/
+s/^=Z;qf;\(.*{_c [^}]*}.*{_c .*\)$/\1{_E S}/
 t top
-s/^=Z;iF;\(.*\)$/\1{_E L}/
+s/^=Z;qf;\(.*{_c [^|}]*|[^|}]*|\([^|}]*\)|\([^}]*\)}.*\)$/qi|\3|;qg|\2;\1/
 t top
-s/^iG|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_z \1}.*\)$/iG|\2|\3;\4/
+# qi|TERMS|ACC;  the terms that are free variables themselves: =VARS;
+s/^qi||\([^|;]*\);/=\1;/
 t top
-s/^iG|\(@i*\) \([^|;]*\)|\(\([^|;]* \)\{0,1\}\1 [^|;]*\);/iG|\2|\3;/
+s/^qi|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\1;qj|\2;/
 t top
-s/^iG||[^;]*;\(.*\)$/\1{_E L}/
+s/^=\(@i* \)|\([^|;]*\);qj|\([^|;]*\);/qi|\2|\3\1;/
 t top
-s/^iG|[^;]*;\(.*\)$/\1{_E S}/
+s/^=[^|;]*|\([^|;]*\);qj|\([^|;]*\);/qi|\1|\2;/
 t top
-
-# the recursor's universes: large elimination adds a fresh parameter r
-s/^iM|\([^|;]*\);\(.*{_E L}.*\)$/iN|r;\2/
+s/^=\([^|;]*\);qg|\([^|;]*\);/qg|\2|\1;/
 t top
-s/^iN|\([^|;]*\);\(.*{_s [^}]*:\1[:}].*\)$/iN|\1_;\2/
+s/^=Z;qf;\(.*\)$/\1{_E L}/
 t top
-s/^iN|\([^|;]*\);\(.*{_s \([^}]*\)}.*{_v \([^}]*\)}.*\)$/iO;\2{_R :\1\3}{_W :'\1'\4}{_S !'\1' }/
+s/^qg|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_z \1}.*\)$/qg|\2|\3;\4/
 t top
-s/^iM|\([^|;]*\);\(.*{_s \([^}]*\)}.*{_v \([^}]*\)}.*\)$/iO;\2{_R \3}{_W \4}{_S !0 }/
+s/^qg|\(@i*\) \([^|;]*\)|\(\([^|;]* \)\{0,1\}\1 [^|;]*\);/qg|\2|\3;/
 t top
-# major t : I params indices; motive m : (indices) -> (t) -> Sort
-s/^iO;\(.*{_n \([^}]*\)}.*{_v \([^}]*\)}.*{_p \([^}]*\)}{_i \([^}]*\)}.*\)$/ap||\4\5|\2\3 |\4\5;iP;\1/
+s/^qg||[^;]*;\(.*\)$/\1{_E L}/
 t top
-s/^=\([^|;]*\);iP;\([^~]*\)~\(@i*\)~\(.*{_i \([^}]*\)}.*{_S \([^}]*\)}.*\)$/mk|P|\5\3 |\6;iQ;\2~\3i~\4{x \3|\1}{_T \3}{_A \5\3 }/
-t top
-s/^=\([^|;]*\);iQ;\([^~]*\)~\(@i*\)~\(.*\)$/\2~\3i~\4{x \3|\1}{_m \3}/
+s/^qg|[^;]*;\(.*\)$/\1{_E S}/
 t top
 
-# minor premise of each constructor c with fields fs: for each recursive
-# field f : ys -> I .. js an ih : ys -> motive js (f ys); then
-# minor : fs -> ihs -> motive (c's indices) (c params fs)
-s/^iB|\([^|;]*\)|\$\([^ ]*\) [^$|;]*\([^;]*\);\(.*{_c \2|\([^|}]*\)|[^}]*}.*\)$/ih|\2|\5|;iB|\1|\3;\4/
+# the recursors' universes: large elimination adds a fresh parameter r
+s/^qm;\(.*{_E L}.*\)$/qk|r;\1/
 t top
-s/^iB|[^|;]*|;//
+s/^qk|\([^|;]*\);\(.*{_s [^}]*:\1[:}].*\)$/qk|\1_;\2/
 t top
-s/^ih|\([^|;]*\)|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_r \2|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\6|\2 |\6;iI|\1|\2|\3|\4|\6|\7;\5/
+s/^qk|\([^|;]*\);\(.*{_s \([^}]*\)}.*{_v \([^}]*\)}.*\)$/\2{_R :\1\3}{_W :'\1'\4}{_S !'\1' }/
 t top
-s/^=\([^|;]*\);iI|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/iJ|\2|\3|\4|\5|\6|\7\1;/
+s/^qm;\(.*{_s \([^}]*\)}.*{_v \([^}]*\)}.*\)$/\1{_R \2}{_W \3}{_S !0 }/
 t top
-s/^iJ|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_A \([^}]*\)}.*{_m \([^}]*\)}.*\)$/ap||\8|\9 |\6;iL|\1|\2|\3|\4|\5;\7/
+# for each type I: major t : I params indices; motive m : indices -> t -> Sort
+s/^qo|&\([^ ]*\) [^&$|;]*\([^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}.*{_y \1|\([^}]*\)}.*\)$/ap||\5\6|\1\4 |\5\6;qp|\1;qo|\2;\3/
 t top
-s/^=\([^|;]*\);iL|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/mk|P|\6|\1;iV|\2|\3|\4|\5;/
+s/^qo|\$[^ ]* [^&$|;]*\([^|;]*\);/qo|\1;/
 t top
-s/^=\([^|;]*\);iV|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/ih|\2|\4|\5\7 ;\6~\7i~\8{x \7|\1}/
+s/^qo|;//
 t top
-s/^ih|\([^|;]*\)|@i* \([^|;]*\)|\([^|;]*\);/ih|\1|\2|\3;/
+s/^=\([^|;]*\);qp|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*{_y \2|\([^}]*\)}.*{_S \([^}]*\)}.*\)$/mk|P|\6\4 |\7;qq|\2;\3~\4i~\5{x \4|\1}{_T \2|\4}{_A \2|\6\4 }/
 t top
-s/^ih|\([^|;]*\)||\([^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}.*{_c \1|\([^|}]*\)|.*\)$/ap||\5\6|\1\4 |\5\6;iS|\1|\2;\3/
-t top
-s/^=\([^|;]*\);iS|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|[^|}]*|\([^}]*\)}.*{_A \([^}]*\)}.*{_m \([^}]*\)}.*\)$/ap||\6|\7 |\5\1;iZ|\2|\3;\4/
-t top
-s/^=\([^|;]*\);iZ|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|\([^|}]*\)|.*\)$/mk|P|\5\3|\1;jA|\2|\3;\4/
-t top
-s/^=\([^|;]*\);jA|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/\4~\5i~\6{x \5|\1}{_k \2|\5 |\3}/
+s/^=\([^|;]*\);qq|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/\3~\4i~\5{x \4|\1}{_m \2|\4}/
 t top
 
-# the recursor: I.rec : params -> motive -> minors -> indices -> (t : I ..)
-#   -> motive indices t
-s/^iR|\([^|;]*\)|\([^;]*\);/jm|\2|;jn|\1;/
+# minor premise of each constructor c of I with fields fs: for each
+# recursive field f : ys -> J .. js an ih : ys -> motive_J js (f ys); then
+# minor : fs -> ihs -> motive_I (c's indices) (c params fs)
+s/^qb|&[^ ]* [^&$|;]*\([^|;]*\);/qb|\1;/
 t top
-s/^jm|\$\([^ ]*\) [^$|;]*\([^|;]*\)|\([^;]*\);\(.*{_k \1|\([^|}]*\)|.*\)$/jm|\2|\3\5;\4/
+s/^qb|\$\([^ ]*\) [^&$|;]*\([^|;]*\);\(.*{_c \1|[^|}]*|\([^|}]*\)|.*\)$/ha|\1|\4|;qb|\2;\3/
 t top
-s/^jm||\([^;]*\);/=\1;/
+s/^qb|;//
 t top
-s/^=\([^|;]*\);jn|\([^|;]*\);\(.*{_p \([^}]*\)}.*{_W \([^}]*\)}.*{_A \([^}]*\)}.*{_m \([^}]*\)}.*\)$/ap||\6|\7 |\6;jo;\3{_H \4\7 \1}{_G \4\7 \1\6}{_F \2.rec\5}/
+s/^ha|\([^|;]*\)|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_r \2|\([^|}]*\)|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\7|\2 |\7;hb|\1|\3|\4|\6|\7|\8;\5/
 t top
-s/^=\([^|;]*\);jo;\(.*{_H \([^}]*\)}{_G \([^}]*\)}.*\)$/mk|P|\4|\1;jp;\2/
+s/^=\([^|;]*\);hb|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/hc|\2|\3|\4|\5|\6|\7\1;/
 t top
-s/^=\([^|;]*\);jp;\(.*\)$/\2{_Y \1}/
+s/^hc|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_A \4|\([^}]*\)}.*{_m \4|\([^}]*\)}.*\)$/ap||\8|\9 |\6;hd|\1|\2|\3|\5;\7/
 t top
-# iota rule of c: params motive minors indices fs => minor fs ihs, where the
-# ih of a recursive field f is  fun ys => I.rec params motive minors js (f ys)
-s/^iK|[^|;]*|\([^;]*\);/jr|\1;/
+s/^=\([^|;]*\);hd|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/mk|P|\5|\1;he|\2|\3|\4;/
 t top
-s/^jr|\$\([^ ]*\) [^$|;]*\([^;]*\);\(.*{_c \1|\([^|}]*\)|.*\)$/jv|\1|\4|;jr|\2;\3/
+s/^=\([^|;]*\);he|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/ha|\2|\3|\4\6 ;\5~\6i~\7{x \6|\1}/
 t top
-s/^jr|;//
+s/^ha|\([^|;]*\)|@i* \([^|;]*\)|\([^|;]*\);/ha|\1|\2|\3;/
 t top
-s/^jv|\([^|;]*\)|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_r \2|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\6|\2 |\6;jw|\1|\3|\4|\6|\7;\5/
+s/^ha|\([^|;]*\)||\([^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}.*{_c \1|[^|}]*|\([^|}]*\)|.*\)$/ap||\5\6|\1\4 |\5\6;hf|\1|\2;\3/
 t top
-s/^=\([^|;]*\);jw|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_H \([^}]*\)}{_G \([^}]*\)}.*\)$/jx|\2|\3|\4|\5|\8\6\1;\7/
+s/^=\([^|;]*\);hf|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|\([^|}]*\)|[^|}]*|\([^}]*\)}.*{_A \5|\([^}]*\)}.*{_m \5|\([^}]*\)}.*\)$/ap||\7|\8 |\6\1;hg|\2|\3;\4/
 t top
-s/^jx|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_G \([^}]*\)}{_F \([^}]*\)}.*\)$/ap||\7|\8 |\5;jy|\1|\2|\3|\4;\6/
+s/^=\([^|;]*\);hg|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|[^|}]*|\([^|}]*\)|.*\)$/mk|P|\5\3|\1;hh|\2|\3;\4/
 t top
-s/^=\([^|;]*\);jy|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/mk|L|\5|\1;jz|\2|\3|\4;/
+s/^=\([^|;]*\);hh|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/\4~\5i~\6{x \5|\1}{_k \2|\5 |\3}/
+t top
+
+# the recursors: I.rec : params -> motives -> minors -> I's indices
+#   -> (t : I params indices) -> motive_I indices t
+s/^gm|&\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_m \1|\([^}]*\)}.*\)$/gm|\2|\3\6 |\4;\5/
+t top
+s/^gm|\$\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_k \1|\([^|}]*\)|.*\)$/gm|\2|\3|\4\6;\5/
+t top
+s/^gm||\([^|;]*\)|\([^|;]*\);\(.*{_p \([^}]*\)}.*\)$/\3{_H \4\1\2}/
+t top
+s/^gt|&\([^ ]*\) [^&$|;]*\([^|;]*\);\(.*{_A \1|\([^}]*\)}.*{_m \1|\([^}]*\)}.*\)$/ap||\4|\5 |\4;gu|\1;gt|\2;\3/
+t top
+s/^gt|\$[^ ]* [^&$|;]*\([^|;]*\);/gt|\1;/
+t top
+s/^gt|;//
+t top
+s/^=\([^|;]*\);gu|\([^|;]*\);\(.*{_A \2|\([^}]*\)}.*{_H \([^}]*\)}.*\)$/mk|P|\5\4|\1;gv|\2;\3{_G \2|\5\4}/
+t top
+s/^=\([^|;]*\);gv|\([^|;]*\);\(.*{_G \2|\([^}]*\)}.*\)$/ap||\4||;gw|\2;\3{_Y \2|\1}/
+t top
+s/^=(A \([^|;]*\);gw|\([^|;]*\);\(.*\)$/\3{_P \2|\1}/
+t top
+
+# iota rule of c: params motives minors indices fs => minor fs ihs, where
+# the ih of a recursive field f : ys -> J .. js is
+#   fun ys => J.rec params motives minors js (f ys)
+s/^ja|&[^ ]* [^&$|;]*\([^|;]*\);/ja|\1;/
+t top
+s/^ja|\$\([^ ]*\) [^&$|;]*\([^|;]*\);\(.*{_c \1|[^|}]*|\([^|}]*\)|.*\)$/jv|\1|\4|;ja|\2;\3/
+t top
+s/^ja|;//
+t top
+s/^jv|\([^|;]*\)|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_r \2|\([^|}]*\)|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\7|\2 |\7;jw|\1|\3|\4|\6|\7|\8;\5/
+t top
+s/^=\([^|;]*\);jw|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/jx|\5|\6|\7\1;jz|\2|\3|\4;/
+t top
+s/^jx|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_W \([^}]*\)}.*{_H \([^}]*\)}.*{_G \1|\([^}]*\)}.*\)$/ap||\7|\1.rec\5 |\6\3;jy|\2;\4/
+t top
+s/^=\([^|;]*\);jy|\([^|;]*\);/mk|L|\2|\1;/
 t top
 s/^=\([^|;]*\);jz|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/jv|\2|\3|\4\1;/
 t top
 s/^jv|\([^|;]*\)|@i* \([^|;]*\)|\([^|;]*\);/jv|\1|\2|\3;/
 t top
-s/^jv|\([^|;]*\)||\([^|;]*\);\(.*{_c \1|\([^|}]*\)|.*{_k \1|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\4\6|\5|\4\2;jb|\1;\3/
+s/^jv|\([^|;]*\)||\([^|;]*\);\(.*{_c \1|[^|}]*|\([^|}]*\)|.*{_k \1|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\4\6|\5|\4\2;jb|\1;\3/
 t top
-s/^=\([^|;]*\);jb|\([^|;]*\);\(.*{_i \([^}]*\)}.*{_c \2|\([^|}]*\)|.*{_H \([^}]*\)}.*\)$/mk|L|\6\4\5|\1;jc|\2;\3/
+s/^=\([^|;]*\);jb|\([^|;]*\);\(.*{_c \2|\([^|}]*\)|.*\)$/jd|\4|\2|\1;\3/
+t top
+s/^jd|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_y \1|\([^}]*\)}.*{_c \2|[^|}]*|\([^|}]*\)|.*{_H \([^}]*\)}.*\)$/mk|L|\7\5\6|\3;jc|\2;\4/
 t top
 s/^=\([^|;]*\);jc|\([^|;]*\);\(.*\)$/\3{_Q \2|\1}/
 t top
 
-# the new declarations: I, its constructors, I.rec with its iota rules
-s/^kK|\([^|;]*\)|\([^;]*\);\(.*{_p \([^}]*\)}.*{_H \([^}]*\)}.*\)$/ap||\4||;kA|\1|\2;\3/
+# the new declarations: the types, their constructors, each I.rec with its
+# iota rules
+s/^kK|\([^|;]*\);\(.*{_p \([^}]*\)}.*\)$/ap||\3||;kA|\1;\2/
 t top
-s/^=\([^|;]*\);kA|\([^|;]*\)|\([^;]*\);\(.*{_i \([^}]*\)}.*{_H \([^}]*\)}.*\)$/ap||\6\5||;kB|\2|\3|\1;\4/
+s/^=\([^|;]*\);kA|\([^|;]*\);\(.*\)$/kC||\2|\&;\3{_Z \1}/
 t top
-s/^=\([^|;]*\);kB|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_s \([^}]*\)}{_t \([^}]*\)}.*{_R \([^}]*\)}.*{_Y \([^}]*\)}.*\)$/kC|\2|\3|{a \2|\6|\7|}{I \2}\&{a \2.rec|\8|\9|}{R \2.rec|\1|\4};\5/
+s/^kC|[^|;]*|&\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*\)$/kD|\1|\3|\4{a \1|\7|\2|}{I \1}\&\5;\6/
 t top
-s/^kC|\([^|;]*\)|\$\([^ ]*\) \([^$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*{_Q \2|\([^}]*\)}.*\)$/kC|\1|\4|\5{a \2|\8|\3|}{C \2|\1}\&\6{r \1.rec|\2|\9};\7/
+s/^kD|\([^|;]*\)|\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_R \([^}]*\)}.*{_Y \1|\([^}]*\)}.*{_P \1|\([^}]*\)}.*{_Z \([^}]*\)}.*\)$/kC|\1|\2|\3\&\4{a \1.rec|\6|\7|}{R \1.rec|\8|\9};\5/
+t top
+s/^kC|\([^|;]*\)|\$\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*{_Q \2|\([^}]*\)}.*\)$/kC|\1|\4|\5{a \2|\8|\3|}{C \2|\1}\&\6{r \1.rec|\2|\9};\7/
 t top
 s/^kC|[^|;]*||\([^&;]*\)&\([^;]*\);/ok|\1\2;/
 t top
