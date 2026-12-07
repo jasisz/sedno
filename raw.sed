@@ -7,6 +7,8 @@
 #   axiom E<i> : TERM                a node of the term graph, one level:
 #                                    its children are $:<j>
 #   def NAME : $:<i> := $:<j> ...    the declarations, as in a .sk file
+#   H NAME HEIGHT                    after each: its height (Lean's hint for
+#                                    which definition to unfold first)
 # resolve.sed (made from the N and L lines) fills in the names and levels.
 1i\
 L0 0
@@ -417,18 +419,19 @@ p
 d
 }
 /^{"quot":/d
-s/"hints":{[^}]*},//
-s/"hints":"[a-z]*",//
+s/"hints":{"regular":\([0-9]*\)},\(.*\)$/\2@H\1@/
+s/"hints":"abbrev",\(.*\)$/\1@H999999@/
+s/"hints":"[a-z]*",\(.*\)$/\1@H0@/
 s/"all":\[[0-9,]*\],//g
 /"isUnsafe":true/d
 /"safety":"[^s]/d
 /"safety":"s[^a]/d
 s/"isUnsafe":false,//g
 s/"safety":"safe",//
-s/^{"axiom":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\)}}$/axiom {N\2}@U\1@ : {E\3}/
-s/^{"def":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/def {N\2}@U\1@ : {E\3} := {E\4}/
-s/^{"thm":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/theorem {N\2}@U\1@ : {E\3} := {E\4}/
-s/^{"opaque":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/opaque {N\2}@U\1@ : {E\3} := {E\4}/
+s/^{"axiom":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\)}}$/axiom {N\2}@U\1@ : {E\3}H {N\2} 0/
+s/^{"def":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}@H\([0-9]*\)@$/def {N\2}@U\1@ : {E\3} := {E\4}H {N\2} \5/
+s/^{"thm":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/theorem {N\2}@U\1@ : {E\3} := {E\4}H {N\2} 0/
+s/^{"opaque":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/opaque {N\2}@U\1@ : {E\3} := {E\4}H {N\2} 0/
 # an inductive block: the types &, each followed by its constructors $
 /^{"inductive":/{
 # each recursor Lean derived is checked against Sedno's: same NAME : TYPE
