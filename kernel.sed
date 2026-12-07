@@ -352,28 +352,303 @@ t top
 s/^=\([^|;]*\);zg;/ty|\1;/
 t top
 
+# ------------------------------------------------------- building blocks --
+# tw|N|FVS|TERM;  open N leading Pis (N: i's, or * for all) with fresh free
+# variables, recording their types; returns =FVS|BODY;
+s/^tw|i\(i*\)|\([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\3;tf|\1|\2;/
+t top
+s/^tw|\*|\([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\2;tf|*|\1;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);tf|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/sc|in|n||\6 ||\2;tg|\3|\4\6 ;\5~\6i~\7{x \6|\1}/
+t top
+s/^=\([^|;]*\);tg|\([^|;]*\)|\([^|;]*\);/tw|\2|\3|\1;/
+t top
+s/^tw|\**|\([^|;]*\)|\([^|;]*\);/=\1|\2;/
+t top
+s/^tw|.*/REJECT: fewer binders than parameters/
+t top
+# mk|K|FVS|BODY;  bind the free variables FVS around BODY (the last one
+# innermost) with K = P (pi) or L (lambda); returns =TERM;
+s/^mk|\([PL]\)|\([^|;]*\)\(@i*\) |\([^|;]*\);\(.*{x \3|\([^}]*\)}.*\)$/sc|ab|n||\3 ||\4;ml|\1|\2|\6;\5/
+t top
+s/^=\([^|;]*\);ml|\([PL]\)|\([^|;]*\)|\([^|;]*\);/mk|\2|\3|(\2 \4\1;/
+t top
+s/^mk|[PL]||\([^|;]*\);/=\1;/
+t top
+# ap|PFX|COUNT|F|ARGS;  F applied to ARGS: one '(A ' per token of COUNT
+s/^ap|\([^|]*\)|[^ |;]* \([^|;]*\)|/ap|\1(A |\2|/
+t top
+s/^ap|\([^|;]*\)||\([^|;]*\)|\([^|;]*\);/=\1\2\3;/
+t top
+# oc|I|TEXT;  TEXT must not mention the constant I
+s/^oc|\([^|;]*\)|\([^|;]* \)\{0,1\}\1[ :].*/REJECT: \1 occurs where it may not/
+t top
+s/^oc|[^;]*;//
+t top
+# nz|LEVEL;  =N; if the level is never zero, =Z; if it may be (as Lean's
+# is_not_zero: succ, max with such an arm, imax with such a second argument)
+s/^\(nz|[^;]*\)'[^']*'/\1Z/
+t top
+s/^\(nz|[^;]*\)0/\1Z/
+t top
+s/^\(nz|[^;]*\)s<[NZ]>/\1N/
+t top
+s/^\(nz|[^;]*\)m<N,[NZ]>/\1N/
+t top
+s/^\(nz|[^;]*\)m<Z,\([NZ]\)>/\1\2/
+t top
+s/^\(nz|[^;]*\)i<[NZ],\([NZ]\)>/\1\2/
+t top
+s/^nz|\([NZ]\);/=\1;/
+t top
+
+# ------------------------------------------------------------- inductives --
+# decl|inductive|I|:u|TYPE|$c1 T1 $c2 T2 |#PARAMS;   as Lean's kernel does it:
+# check the type and the constructors, then generate the recursor I.rec and
+# its iota rules.  Working state lives in tags {_x ...} after the environment:
+#   _n I  _s :u  _t TYPE  _v :'u' (levels of I)  _p params  _i indices
+#   _u result level  _c c|fields|result indices  _r f|ys|indices (recursive
+#   field f : ys -> I .. indices)  _z f (field in Prop)  _E L/S large or small
+#   elimination  _R/_W/_S levels, level list and motive sort of the recursor
+#   _T major  _A indices+major  _m motive  _k c|minor|ihs  _Q c|rule
+s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3\4;iX|\1|\4;sc|ck|n||||\3;dr;iY|\4;ty|\3;ds;iA|\1|\2|\5|\3;iC|\1|\4;iE|\1;iM|\1;iB|\1|\4;iR|\1|\4;iK|\1|\4;kK|\1|\4;/
+t top
+# names: I.rec and the constructors must be new and distinct
+s/^iX|\([^|;]*\)|[^;]*;.*{[adtR] \1\.rec|.*/REJECT: \1.rec is already declared/
+t top
+s/^iX|[^|;]*|\$\([^ ]*\) [^$|;]*\([^;]*\);.*{[adtR] \1|.*/REJECT: \1 is already declared/
+t top
+s/^iX|\([^|;]*\)|\$\1 .*/REJECT: a constructor named like its type/
+t top
+s/^iX|[^|;]*|\$\([^ ]*\) [^$|;]*[^;]*\$\1 .*/REJECT: constructor \1 twice/
+t top
+s/^iX|\([^|;]*\)|\$[^ ]* [^$|;]*\([^|;]*\);/iX|\1|\2;/
+t top
+s/^iX|[^|;]*|;//
+t top
+# input check of every constructor type
+s/^iY|\$[^ ]* \([^$|;]*\)\([^;]*\);/sc|ck|n||||\1;dr;iY|\2;/
+t top
+s/^iY|;//
+t top
+# I becomes a constant (for the constructor types); open its parameters and
+# indices; the rest must reduce to a sort, the result level
+s/^iA|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*\)$/iv|\2|;tw|\3||\4;iT;\5{a \1|\2|\4|}{_n \1}{_s \2}{_t \4}/
+t top
+s/^iv|:\([^:|]*\)\([^|;]*\)|\([^;]*\);/iv|\2|\3:'\1';/
+t top
+s/^iv||\([^;]*\);\(.*\)$/\2{_v \1}/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);iT;/tw|*||\2;iU|\1;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);iU|\([^|;]*\);/wh|\2;iW|\3|\1;/
+t top
+s/^=!\([^ |;]*\) ;iW|\([^|;]*\)|\([^|;]*\);\(.*\)$/\4{_p \2}{_i \3}{_u \1}/
+t top
+s/^=\([^|;]*\);iW|.*/REJECT: an inductive type must end in a sort, not `\1`/
+t top
+
+# each constructor c : T.  T is a type; its first binders are the parameters
+# (defeq to I's, and opened with I's parameter variables); then the fields
+s/^iC|\([^|;]*\)|\$\([^ ]*\) \([^$|;]*\)\([^;]*\);\(.*{_p \([^}]*\)}.*\)$/ty|\3;ds;cp|\2|\6|\3;iC|\1|\4;\5/
+t top
+s/^iC|[^|;]*|;//
+t top
+s/^cp|\([^|;]*\)|\(@i*\) \([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\4;cq|\1|\2|\3;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);cq|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{x \4|\([^}]*\)}.*\)$/eq|\1|\7;sc|in|n||\4 ||\2;cr|\3|\5;\6/
+t top
+s/^=\([^|;]*\);cr|\([^|;]*\)|\([^|;]*\);/cp|\2|\3|\1;/
+t top
+s/^cp|\([^|;]*\)||\([^|;]*\);/tw|*||\2;cs|\1;/
+t top
+s/^cp|\([^|;]*\)|.*/REJECT: constructor \1 does not take the parameters of its type/
+t top
+# the result must be I (at its own levels) applied to the parameters, then to
+# indices that do not mention I
+s/^=\([^|;]*\)|\([^|;]*\);cs|\([^|;]*\);\(.*{_n \([^}]*\)}.*{_v \([^}]*\)}.*{_p \([^}]*\)}{_i \([^}]*\)}.*\)$/ap||\7\8|\5\6 |\7;rr|\3|\1|\2;\4/
+t top
+s/^=\([^|;]*\);rr|\([^|;]*\)|\([^|;]*\)|\1\([^|;]*\);\(.*{_n \([^}]*\)}.*{_i \([^}]*\)}.*\)$/oc|\6|\4;rs|\7|\4;fl|\2|\3;\5{_c \2|\3|\4}/
+t top
+s/^=[^;]*;rr|\([^|;]*\)|.*/REJECT: constructor \1 must return its type applied to the parameters/
+t top
+# rs|COUNT|TERMS;  exactly as many terms as COUNT has tokens
+s/^rs|[^ |;]* \([^|;]*\)|\([^|;]*\);/sc|sp|n||||\2;ru|\1;/
+t top
+s/^=[^|;]*|\([^|;]*\);ru|\([^|;]*\);/rs|\2|\1;/
+t top
+s/^rs||;//
+t top
+s/^rs|.*/REJECT: wrong number of indices/
+t top
+# each field f : F.  F's sort must fit under the result level (unless I is
+# a Prop); a field in Prop is noted; then positivity
+s/^fl|\([^|;]*\)|\(@i*\) \([^|;]*\);\(.*{x \2|\([^}]*\)}.*\)$/ty|\5;fu|\2;po|\2||\5;fl|\1|\3;\4/
+t top
+s/^fl|[^|;]*|;//
+t top
+s/^=\([^|;]*\);fu|/wh|\1;fv|/
+t top
+s/^=!0 ;fv|\([^|;]*\);\(.*\)$/\2{_z \1}/
+t top
+s/^=![^ |;]* ;fv|[^|;]*;\(.*{_u 0}.*\)$/\1/
+t top
+s/^=!\([^ |;]*\) ;fv|[^|;]*;\(.*{_u \([^}]*\)}.*\)$/le|\1|\3;\2/
+t top
+# po|f|YS|F;  strict positivity of field f.  After whnf: a Pi must not have I
+# in its domain and is opened (ys); where I occurs it must be I applied to the
+# parameters and indices free of I, and f is recursive: {_r f|ys|indices}
+s/^po|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\3;pw|\1|\2;/
+t top
+s/^=\([^|;]*\);pw|\([^|;]*\)|\([^|;]*\);\(.*{_n \([^}]*\)}.*\)$/px|\5|\2|\3|\1;\4/
+t top
+s/^px|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\4;py|\1|\2|\3;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);py|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/oc|\3|\1;sc|in|n||\7 ||\2;pz|\4|\5\7 ;\6~\7i~\8{x \7|\1}/
+t top
+s/^=\([^|;]*\);pz|\([^|;]*\)|\([^|;]*\);/po|\2|\3|\1;/
+t top
+s/^px|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\(\([^|;]* \)\{0,1\}\1[ :][^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}{_i \([^}]*\)}.*\)$/ap||\8\9|\1\7 |\8;pq|\2|\3|\4;\6/
+t top
+s/^=\([^|;]*\);pq|\([^|;]*\)|\([^|;]*\)|\1\([^|;]*\);\(.*{_n \([^}]*\)}.*{_i \([^}]*\)}.*\)$/oc|\6|\4;rs|\7|\4;\5{_r \2|\3|\4}/
+t top
+s/^=[^;]*;pq|.*/REJECT: non-positive occurrence of the inductive type/
+t top
+s/^px|[^;]*;//
+t top
+
+# elimination: into any sort if the result level is never zero; else only
+# into Prop, unless I has no constructor, or one whose every field is in
+# Prop or appears among its result indices (Lean's elim_only_at_universe_zero)
+s/^iE|[^;]*;\(.*{_u \([^}]*\)}.*\)$/nz|\2;iF;\1/
+t top
+s/^=N;iF;\(.*\)$/\1{_E L}/
+t top
+s/^=Z;iF;\(.*{_c [^}]*}.*{_c .*\)$/\1{_E S}/
+t top
+s/^=Z;iF;\(.*{_c [^|}]*|\([^|}]*\)|\([^}]*\)}.*\)$/iG|\2|\3;\1/
+t top
+s/^=Z;iF;\(.*\)$/\1{_E L}/
+t top
+s/^iG|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_z \1}.*\)$/iG|\2|\3;\4/
+t top
+s/^iG|\(@i*\) \([^|;]*\)|\(\([^|;]* \)\{0,1\}\1 [^|;]*\);/iG|\2|\3;/
+t top
+s/^iG||[^;]*;\(.*\)$/\1{_E L}/
+t top
+s/^iG|[^;]*;\(.*\)$/\1{_E S}/
+t top
+
+# the recursor's universes: large elimination adds a fresh parameter r
+s/^iM|\([^|;]*\);\(.*{_E L}.*\)$/iN|r;\2/
+t top
+s/^iN|\([^|;]*\);\(.*{_s [^}]*:\1[:}].*\)$/iN|\1_;\2/
+t top
+s/^iN|\([^|;]*\);\(.*{_s \([^}]*\)}.*{_v \([^}]*\)}.*\)$/iO;\2{_R :\1\3}{_W :'\1'\4}{_S !'\1' }/
+t top
+s/^iM|\([^|;]*\);\(.*{_s \([^}]*\)}.*{_v \([^}]*\)}.*\)$/iO;\2{_R \3}{_W \4}{_S !0 }/
+t top
+# major t : I params indices; motive m : (indices) -> (t) -> Sort
+s/^iO;\(.*{_n \([^}]*\)}.*{_v \([^}]*\)}.*{_p \([^}]*\)}{_i \([^}]*\)}.*\)$/ap||\4\5|\2\3 |\4\5;iP;\1/
+t top
+s/^=\([^|;]*\);iP;\([^~]*\)~\(@i*\)~\(.*{_i \([^}]*\)}.*{_S \([^}]*\)}.*\)$/mk|P|\5\3 |\6;iQ;\2~\3i~\4{x \3|\1}{_T \3}{_A \5\3 }/
+t top
+s/^=\([^|;]*\);iQ;\([^~]*\)~\(@i*\)~\(.*\)$/\2~\3i~\4{x \3|\1}{_m \3}/
+t top
+
+# minor premise of each constructor c with fields fs: for each recursive
+# field f : ys -> I .. js an ih : ys -> motive js (f ys); then
+# minor : fs -> ihs -> motive (c's indices) (c params fs)
+s/^iB|\([^|;]*\)|\$\([^ ]*\) [^$|;]*\([^;]*\);\(.*{_c \2|\([^|}]*\)|[^}]*}.*\)$/ih|\2|\5|;iB|\1|\3;\4/
+t top
+s/^iB|[^|;]*|;//
+t top
+s/^ih|\([^|;]*\)|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_r \2|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\6|\2 |\6;iI|\1|\2|\3|\4|\6|\7;\5/
+t top
+s/^=\([^|;]*\);iI|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/iJ|\2|\3|\4|\5|\6|\7\1;/
+t top
+s/^iJ|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_A \([^}]*\)}.*{_m \([^}]*\)}.*\)$/ap||\8|\9 |\6;iL|\1|\2|\3|\4|\5;\7/
+t top
+s/^=\([^|;]*\);iL|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/mk|P|\6|\1;iV|\2|\3|\4|\5;/
+t top
+s/^=\([^|;]*\);iV|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/ih|\2|\4|\5\7 ;\6~\7i~\8{x \7|\1}/
+t top
+s/^ih|\([^|;]*\)|@i* \([^|;]*\)|\([^|;]*\);/ih|\1|\2|\3;/
+t top
+s/^ih|\([^|;]*\)||\([^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}.*{_c \1|\([^|}]*\)|.*\)$/ap||\5\6|\1\4 |\5\6;iS|\1|\2;\3/
+t top
+s/^=\([^|;]*\);iS|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|[^|}]*|\([^}]*\)}.*{_A \([^}]*\)}.*{_m \([^}]*\)}.*\)$/ap||\6|\7 |\5\1;iZ|\2|\3;\4/
+t top
+s/^=\([^|;]*\);iZ|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|\([^|}]*\)|.*\)$/mk|P|\5\3|\1;jA|\2|\3;\4/
+t top
+s/^=\([^|;]*\);jA|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@i*\)~\(.*\)$/\4~\5i~\6{x \5|\1}{_k \2|\5 |\3}/
+t top
+
+# the recursor: I.rec : params -> motive -> minors -> indices -> (t : I ..)
+#   -> motive indices t
+s/^iR|\([^|;]*\)|\([^;]*\);/jm|\2|;jn|\1;/
+t top
+s/^jm|\$\([^ ]*\) [^$|;]*\([^|;]*\)|\([^;]*\);\(.*{_k \1|\([^|}]*\)|.*\)$/jm|\2|\3\5;\4/
+t top
+s/^jm||\([^;]*\);/=\1;/
+t top
+s/^=\([^|;]*\);jn|\([^|;]*\);\(.*{_p \([^}]*\)}.*{_W \([^}]*\)}.*{_A \([^}]*\)}.*{_m \([^}]*\)}.*\)$/ap||\6|\7 |\6;jo;\3{_H \4\7 \1}{_G \4\7 \1\6}{_F \2.rec\5}/
+t top
+s/^=\([^|;]*\);jo;\(.*{_H \([^}]*\)}{_G \([^}]*\)}.*\)$/mk|P|\4|\1;jp;\2/
+t top
+s/^=\([^|;]*\);jp;\(.*\)$/\2{_Y \1}/
+t top
+# iota rule of c: params motive minors indices fs => minor fs ihs, where the
+# ih of a recursive field f is  fun ys => I.rec params motive minors js (f ys)
+s/^iK|[^|;]*|\([^;]*\);/jr|\1;/
+t top
+s/^jr|\$\([^ ]*\) [^$|;]*\([^;]*\);\(.*{_c \1|\([^|}]*\)|.*\)$/jv|\1|\4|;jr|\2;\3/
+t top
+s/^jr|;//
+t top
+s/^jv|\([^|;]*\)|\(@i*\) \([^|;]*\)|\([^|;]*\);\(.*{_r \2|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\6|\2 |\6;jw|\1|\3|\4|\6|\7;\5/
+t top
+s/^=\([^|;]*\);jw|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_H \([^}]*\)}{_G \([^}]*\)}.*\)$/jx|\2|\3|\4|\5|\8\6\1;\7/
+t top
+s/^jx|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_G \([^}]*\)}{_F \([^}]*\)}.*\)$/ap||\7|\8 |\5;jy|\1|\2|\3|\4;\6/
+t top
+s/^=\([^|;]*\);jy|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/mk|L|\5|\1;jz|\2|\3|\4;/
+t top
+s/^=\([^|;]*\);jz|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/jv|\2|\3|\4\1;/
+t top
+s/^jv|\([^|;]*\)|@i* \([^|;]*\)|\([^|;]*\);/jv|\1|\2|\3;/
+t top
+s/^jv|\([^|;]*\)||\([^|;]*\);\(.*{_c \1|\([^|}]*\)|.*{_k \1|\([^|}]*\)|\([^}]*\)}.*\)$/ap||\4\6|\5|\4\2;jb|\1;\3/
+t top
+s/^=\([^|;]*\);jb|\([^|;]*\);\(.*{_i \([^}]*\)}.*{_c \2|\([^|}]*\)|.*{_H \([^}]*\)}.*\)$/mk|L|\6\4\5|\1;jc|\2;\3/
+t top
+s/^=\([^|;]*\);jc|\([^|;]*\);\(.*\)$/\3{_Q \2|\1}/
+t top
+
+# the new declarations: I, its constructors, I.rec with its iota rules
+s/^kK|\([^|;]*\)|\([^;]*\);\(.*{_p \([^}]*\)}.*{_H \([^}]*\)}.*\)$/ap||\4||;kA|\1|\2;\3/
+t top
+s/^=\([^|;]*\);kA|\([^|;]*\)|\([^;]*\);\(.*{_i \([^}]*\)}.*{_H \([^}]*\)}.*\)$/ap||\6\5||;kB|\2|\3|\1;\4/
+t top
+s/^=\([^|;]*\);kB|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_s \([^}]*\)}{_t \([^}]*\)}.*{_R \([^}]*\)}.*{_Y \([^}]*\)}.*\)$/kC|\2|\3|{a \2|\6|\7|}{I \2}\&{a \2.rec|\8|\9|}{R \2.rec|\1|\4};\5/
+t top
+s/^kC|\([^|;]*\)|\$\([^ ]*\) \([^$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*{_Q \2|\([^}]*\)}.*\)$/kC|\1|\4|\5{a \2|\8|\3|}{C \2|\1}\&\6{r \1.rec|\2|\9};\7/
+t top
+s/^kC|[^|;]*||\([^&;]*\)&\([^;]*\);/ok|\1\2;/
+t top
+
 # ----------------------------------------------------------- declarations --
 # decl|KIND|NAME|:u:v|TYPE|VALUE;  (from parse.sed)
 s/^decl|bad|\([^|;]*\)|.*/REJECT: malformed declaration \1/
-t top
-# iota rule (decl|iota|R|C|RHS;): trusted, like the rules Lean derives
-s/^decl|iota|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{R \1|.*\)$/dI|\1|\2|\3;\4/
-t top
-s/^decl|iota|\([^|;]*\)|.*/REJECT: \1 is not a recursor/
-t top
-s/^dI|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{a \2|.*\)$/dJ|\1|\2|\3;\4/
-t top
-s/^dI|[^|;]*|\([^|;]*\)|.*/REJECT: \1 is not a declared constant/
-t top
-s/^dJ|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{a \1|\([^|}]*\)|.*\)$/pc|\5|\3;sc|ck|n||||\3;dr;ok|{r \1|\2|\3};\4/
 t top
 s/^decl|[a-z]*|\([^|;]*\)|.*{[adtR] \1|.*/REJECT: \1 is already declared/
 t top
 s/^decl|[a-z]*|[^|;]*|[^|;]*:\([^:|;]*\)[^|;]*:\1[:|].*/REJECT: universe parameter \1 twice/
 t top
-s/^decl|axiom|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|;/pc|\2|\3;sc|ck|n||||\3;dr;ty|\3;ds;ok|{a \1|\2|\3|};/
+# an inductive declaration goes on to the inductive section above
+s/^decl|inductive|/dN|/
 t top
-s/^decl|recursor|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/pc|\2|\3;sc|ck|n||||\3;dr;ty|\3;ds;ok|{a \1|\2|\3|}{R \1|\4|\5};/
+s/^decl|axiom|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|;/pc|\2|\3;sc|ck|n||||\3;dr;ty|\3;ds;ok|{a \1|\2|\3|};/
 t top
 s/^decl|def|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/pc|\2|\3\4;sc|ck|n||||\3;dr;sc|ck|n||||\4;dr;ty|\3;ds;ty|\4;dv|\3;ok|{d \1|\2|\3|\4};/
 t top
