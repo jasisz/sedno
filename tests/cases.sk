@@ -1,0 +1,82 @@
+-- Sedno test cases, checked after prelude.sk.  Each one says what it expects.
+
+-- The claim on X: "a string rewriter can't tell 0 + n = n from n + 0 = n".
+-- n + 0 reduces (recursion is on the second argument): rfl works.
+--expect accept
+theorem add_zero : (pi Nat (app (app (app Eq Nat) (app (app Nat.add #0) Nat.zero)) #0)) := (lam Nat (app (app Eq.refl Nat) #0))
+-- 0 + n is stuck on the variable n: rfl must fail.
+--expect reject
+theorem zero_add_rfl : (pi Nat (app (app (app Eq Nat) (app (app Nat.add Nat.zero) #0)) #0)) := (lam Nat (app (app Eq.refl Nat) #0))
+-- ...but it is true, by induction (Nat.ind) and congrArg.
+--expect accept
+theorem zero_add : (pi Nat (app (app (app Eq Nat) (app (app Nat.add Nat.zero) #0)) #0)) := (lam Nat (app (app (app (app Nat.ind (lam Nat (app (app (app Eq Nat) (app (app Nat.add Nat.zero) #0)) #0))) (app (app Eq.refl Nat) Nat.zero)) (lam Nat (lam (app (app (app Eq Nat) (app (app Nat.add Nat.zero) #0)) #0) (app (app (app (app (app (app congrArg Nat) Nat) Nat.succ) (app (app Nat.add Nat.zero) #1)) #1) #0)))) #0))
+-- for a concrete number 0 + 2 does reduce, so rfl works there
+--expect accept
+theorem zero_add_two : (app (app (app Eq Nat) (app (app Nat.add Nat.zero) (app Nat.succ (app Nat.succ Nat.zero)))) (app Nat.succ (app Nat.succ Nat.zero))) := (app (app Eq.refl Nat) (app Nat.succ (app Nat.succ Nat.zero)))
+-- n + succ m = succ (n + m) by rfl
+--expect accept
+theorem add_succ : (pi Nat (pi Nat (app (app (app Eq Nat) (app (app Nat.add #1) (app Nat.succ #0))) (app Nat.succ (app (app Nat.add #1) #0))))) := (lam Nat (lam Nat (app (app Eq.refl Nat) (app Nat.succ (app (app Nat.add #1) #0)))))
+-- succ n + 0 = n is false
+--expect reject
+theorem succ_add_zero_bad : (pi Nat (app (app (app Eq Nat) (app (app Nat.add (app Nat.succ #0)) Nat.zero)) #0)) := (lam Nat (app (app Eq.refl Nat) #0))
+
+-- small definitions
+--expect accept
+def one : Nat := (app Nat.succ Nat.zero)
+--expect accept
+def two : Nat := (app Nat.succ one)
+--expect accept
+def three : Nat := (app Nat.succ two)
+--expect accept
+theorem one_add_one : (app (app (app Eq Nat) (app (app Nat.add one) one)) two) := (app (app Eq.refl Nat) two)
+--expect reject
+theorem one_add_one_three : (app (app (app Eq Nat) (app (app Nat.add one) one)) three) := (app (app Eq.refl Nat) three)
+--expect accept
+def id : (pi Nat Nat) := (lam Nat #0)
+--expect accept
+def const : (pi Nat (pi Nat Nat)) := (lam Nat (lam Nat #1))
+--expect accept
+theorem id_beta : (app (app (app Eq Nat) (app id two)) (app (app const two) three)) := (app (app Eq.refl Nat) two)
+-- let: zeta reduction
+--expect accept
+def two_let : Nat := (let Nat one (app Nat.succ #0))
+--expect accept
+theorem two_let_eq : (app (app (app Eq Nat) two_let) two) := (app (app Eq.refl Nat) two)
+-- a function on types: (fun T => T -> T) Nat reduces to Nat -> Nat
+--expect accept
+def endo : (pi (sort 1) (sort 1)) := (lam (sort 1) (pi #0 #1))
+--expect accept
+def id2 : (app endo Nat) := (lam Nat #0)
+-- Type : Type 1, so Type -> Type lives in Type 1
+--expect accept
+def TT : (sort 2) := (pi (sort 1) (sort 1))
+
+-- must reject
+--expect reject
+def bad_value : Nat := (lam Nat #0)
+--expect reject
+def apply_non_function : Nat := (app Nat.zero Nat.zero)
+--expect reject
+def wrong_argument : Nat := (app Nat.succ (sort 0))
+--expect reject
+def refl_wrong_type : (app (app (app Eq Nat) one) one) := (app (app Eq.refl Nat) two)
+--expect reject
+theorem not_a_prop : Nat := Nat.zero
+--expect reject
+def loose_index : Nat := #0
+--expect reject
+def unknown_name : Nat := Nat.foo
+--expect reject
+axiom not_a_type : Nat.zero
+--expect reject
+axiom Nat : (sort 1)
+--expect reject
+def missing_argument : Nat := (app Nat.succ)
+--expect reject
+def bad_domain : (pi Nat Nat) := (lam Nat.zero #0)
+--expect reject
+def type_in_type : (sort 1) := (sort 1)
+--expect reject
+def let_bad : Nat := (let Nat (sort 0) #0)
+--expect reject
+iota Nat.add Nat.zero := (lam _ #0)
