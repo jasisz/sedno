@@ -77,3 +77,11 @@ def double : (pi Nat Nat) := (lam Nat (app (app (app (app (const Nat.rec 1) (lam
 theorem double_two : (app (app (app (const Eq 1) Nat) (app double (app Nat.succ (app Nat.succ Nat.zero)))) (app Nat.succ (app Nat.succ (app Nat.succ (app Nat.succ Nat.zero))))) := (app (app (const Eq.refl 1) Nat) (app (app Nat.add (app Nat.succ (app Nat.succ Nat.zero))) (app Nat.succ (app Nat.succ Nat.zero))))
 --expect reject
 def rec_bad_motive : (pi Nat Nat) := (lam Nat (app (app (app (app (const Nat.rec 0) (lam Nat Nat)) Nat.zero) (lam Nat (lam Nat #0))) #0))
+
+-- instantiating u_1 and u: u is not the start of u_1 (here u_1 is unused)
+--expect accept
+def two_params.{u_1 u} : (sort (succ (succ u))) := (sort (succ u))
+--expect accept
+def use_two : (sort (succ (succ (succ 1)))) := (const two_params 0 2)
+--expect reject
+def use_two_bad : (sort (succ (succ 1))) := (const two_params 0 2)

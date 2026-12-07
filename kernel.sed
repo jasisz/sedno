@@ -146,7 +146,9 @@ t top
 # never matches inside them; at the end every ^ turns back into '.
 s/^\(ui|[^|]*|[^|']*\)'/\1^/
 t top
-s/^ui|:\([^:|]*\)\([^|]*\)|:\([^:|]*\)\([^|]*\)|\([^;]*\)'\1'/ui|:\1\2|:\3\4|\5\3/
+# (each name is taken whole: after it comes ':' or '|', so u never stands
+# for the start of u_1)
+s/^ui|:\([^:|]*\)\(\(:[^:|]*\)*\)|:\([^:|]*\)\(\(:[^:|]*\)*\)|\([^;]*\)'\1'/ui|:\1\2|:\4\5|\7\4/
 t top
 s/^ui|:[^:|]*\([^|]*\)|:[^:|]*\([^|]*\)|/ui|\1|\2|/
 t top
