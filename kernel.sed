@@ -1548,6 +1548,20 @@ t top
 # decl|KIND|NAME|:u:v|TYPE|VALUE;  (from parse.sed)
 s/^decl|bad|\([^|;]*\)|.*/REJECT: malformed declaration \1/
 t top
+# same: NAME is declared, at these universe parameters its type is TYPE
+# (used to compare the recursors Sedno derives with those Lean exported)
+s/^decl|same|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|;\(.*{a \1|\([^|}]*\)|\([^|}]*\)|.*\)$/sv|\2|;sm|\5|\6|\3;\4/
+t top
+s/^decl|same|\([^|;]*\)|.*/REJECT: \1 is not declared/
+t top
+s/^sv|:\([^:|]*\)\([^|;]*\)|\([^;]*\);/sv|\2|\3:'\1';/
+t top
+s/^sv||\([^;]*\);/=\1;/
+t top
+s/^=\([^;]*\);sm|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ui|\2|\1|\3;sn|\4;/
+t top
+s/^=\([^|;]*\);sn|\([^|;]*\);/eq|\1|\2;ok|;/
+t top
 s/^decl|[a-z]*|\([^|;]*\)|.*{[adtR] \1|.*/REJECT: \1 is already declared/
 t top
 s/^decl|[a-z]*|[^|;]*|[^|;]*:\([^:|;]*\)[^|;]*:\1[:|].*/REJECT: universe parameter \1 twice/

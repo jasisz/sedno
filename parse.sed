@@ -3,6 +3,7 @@
 #   def NAME.{u} : TYPE := VALUE
 #   theorem NAME.{u} : TYPE := VALUE
 #   opaque NAME.{u} : TYPE := VALUE    (checked like def, never unfolded)
+#   same NAME.{u} : TYPE    the declared NAME has this type (adds nothing)
 #   inductive NAME.{u} P : TYPE | C1 : T1 | C2 : T2     (P parameters)
 #     with NAME2 : TYPE2 | C3 : T3 ..                     (mutual types)
 # Terms: (sort L) (const N L..) (app F A) (lam T B) (pi T B) (let T V B) #N Name
@@ -96,6 +97,7 @@ s/(proj [A-Za-z_][A-Za-z0-9_.]* %[0-9i]* [^ ()][^ ()]* )/T/
 t fold
 /#[0-9][0-9]/b bad
 /^axiom [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]*$/b good
+/^same [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]*$/b good
 /^inductive [A-Za-z_][A-Za-z0-9_.]* {[^}]*} #[0-9i]* : [^ ()][^ ()]*\( |&\{0,1\} [A-Za-z_][A-Za-z0-9_.]* : [^ ()][^ ()]*\)*$/b good
 /^def [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]* := [^ ()][^ ()]*$/b good
 /^theorem [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]* := [^ ()][^ ()]*$/b good
@@ -138,6 +140,7 @@ s/%\(i*\)0/%\1/g
 
 # fields; every token of a term ends with a space
 s/^axiom \([^ ]*\) {\([^}]*\)} : \(.*\)$/decl|axiom|\1|\2|\3 |;/
+s/^same \([^ ]*\) {\([^}]*\)} : \(.*\)$/decl|same|\1|\2|\3 |;/
 s/^def \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|def|\1|\2|\3 |\4 ;/
 s/^theorem \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|theorem|\1|\2|\3 |\4 ;/
 s/^opaque \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|opaque|\1|\2|\3 |\4 ;/

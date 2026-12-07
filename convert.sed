@@ -434,17 +434,28 @@ s/^{"thm":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"va
 s/^{"opaque":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/opaque {N\2}@U\1@ : {E\3} := {E\4}/
 # an inductive block: the types &, each followed by its constructors $
 /^{"inductive":/{
-s/,"recs":\[.*\],"types":/,"types":/
+# each recursor Lean derived is checked against Sedno's: same NAME : TYPE
+# (kept after @O, one per  line break)
+s/,"recs":\[\(.*\)\],"types":\[\(.*\)\]}}$/,"types":[\2]}}@R\1/
+:recs
+s/@R,*{"k":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numMinors":[0-9]*,"numMotives":[0-9]*,"numParams":[0-9]*,"rules":\[[^]]*\],"type":\([0-9]*\)}\(.*\)$/@R\4same {N\2}@V\1@ : {E\3}/
+t recs
+:recv
+s/@V\([0-9][0-9]*\),*\([0-9,]*\)@/ {N\1}@V\2@/
+t recv
+s/@V@//g
+s/\(same {N[0-9]*}\) \({N[^:]*}\) :/\1.{\2} :/g
+s/@R//
 s/{"cidx":[0-9]*,"induct":\([0-9]*\),"levelParams":\[[0-9,]*\],"name":\([0-9]*\),"numFields":[0-9]*,"numParams":[0-9]*,"type":\([0-9]*\)},*/ $\1|{N\2}|{E\3}/g
 s/{"ctors":\[[0-9,]*\],"isRec":[a-z]*,"isReflexive":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]*\),"type":\([0-9]*\)},*/ \&\2|\1|<\4|\3|{N\2}|{E\5}/g
-s/^{"inductive":{"ctors":\[\(.*\)\],"types":\[\(.*\)\]}}$/@C\1@T\2@O/
+s/^{"inductive":{"ctors":\[\(.*\)\],"types":\[\(.*\)\]}}\(.*\)$/@C\1@T\2@O\3/
 # nested types are not supported
 /@T.*&[0-9]*|[0-9,]*|<[0-9]*|[1-9]/{
 s/@C.*&\([0-9]*\)|.*/-- nested inductive {N\1} not supported/
 b look
 }
 # header from the first type: levels, parameter count (unary)
-s/@T *&\([0-9]*\)|\([0-9,]*\)|<\([0-9]*\)|[0-9]*|\([^ @]*\)|\([^ @]*\)\(.*\)@O/@T\6@O inductive \4@U\2@ #<\3 : \5@I\1/
+s/@T *&\([0-9]*\)|\([0-9,]*\)|<\([0-9]*\)|[0-9]*|\([^ @]*\)|\([^ @]*\)\(.*\)@O\([^]*\)/@T\6@O inductive \4@U\2@ #<\3 : \5@I\1\7/
 :ipar
 s/#\(i*\)<\([0-9]\)/#\1\1\1\1\1\1\1\1\1\1\2</
 s/0</</
@@ -461,18 +472,18 @@ s/9</iiiiiiiii</
 s/< / /
 # constructors of the current type @I, then the next type (with)
 :ictor
-s/@C *\$\([0-9]*\)|\([^ @]*\)|\([^ @]*\)\(.*\)@I\1$/@C\4 | \2 : \3@I\1/
+s/@C *\$\([0-9]*\)|\([^ @]*\)|\([^ @]*\)\(.*\)@I\1\(.*\)\{0,1\}$/@C\4 | \2 : \3@I\1\5/
 t ictor
-s/@T *&\([0-9]*\)|[0-9,]*|<[0-9]*|[0-9]*|\([^ @]*\)|\([^ @]*\)\(.*\)@I[0-9]*$/@T\4 with \2 : \3@I\1/
+s/@T *&\([0-9]*\)|[0-9,]*|<[0-9]*|[0-9]*|\([^ @]*\)|\([^ @]*\)\(.*\)@I[0-9]*\(.*\)\{0,1\}$/@T\4 with \2 : \3@I\1\5/
 t ictor
-s/^@C *@T *@O \(.*\)@I[0-9]*$/\1/
+s/^@C *@T *@O \(.*\)@I[0-9]*/\1/
 }
 /@U/{
 :lp
 s/@U\([0-9][0-9]*\),*\([0-9,]*\)@/ {N\1}@U\2@/
 t lp
 s/@U@//
-s/^\([a-z]*\) \({N[0-9]*}\) \({N[^:#]*}\) /\1 \2.{\3} /
+s/^\([a-z]*\) \({N[0-9]*}\) \({N[^:#]*}\) /\1 \2.{\3} /
 }
 /^[a-z]* {N/b look
 /^-- /p
@@ -487,6 +498,7 @@ s/^\([^]*\){\([NLE][0-9]*\)}\(.*\)\2 \([^]*\)/\1\4\3\2 \4/
 t find
 s/\n.*//
 /{[NLE][0-9]*}/s/^/-- missing entry: /
+/^[NLE][0-9]* /!y//\n/
 /^[NLE][0-9]* /{
 s/^//
 s/$//

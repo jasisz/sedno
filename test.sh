@@ -16,6 +16,21 @@ for t in tests/*.sk; do
   grep -E '^(PASS|FAIL)' "$out"
   p=$((${p:-0} + $(grep -c '^PASS' "$out"))); f=$((${f:-0} + $(grep -c '^FAIL' "$out")))
 done
+# Lean exports (tests/export/*.ndjson): converted by convert.sed, every
+# declaration must be accepted
+for x in tests/export/*.ndjson; do
+  sk=$(mktemp)
+  LC_ALL=C nice -n 19 sed -n -f convert.sed "$x" > "$sk"
+  if [ -x "$GUARD" ]; then
+    GUARD_GB=2 GUARD_SECS=20 nice -n 19 "$GUARD" ./sedno "$sk" > "$out" || status=1
+  else
+    nice -n 19 ./sedno "$sk" > "$out" || status=1
+  fi
+  rm -f "$sk"
+  n=$(grep -c '^ACCEPT' "$out"); r=$(grep -c -v '^ACCEPT' "$out")
+  if [ "$r" -eq 0 ] && [ "$n" -gt 0 ]; then echo "PASS  $x: $n accepted"; p=$((p + 1))
+  else echo "FAIL  $x: $(grep -v '^ACCEPT' "$out" | head -1)"; f=$((f + 1)); status=1; fi
+done
 rm -f "$out"
 echo "$p passed, $f failed"
 exit $status

@@ -35,3 +35,13 @@ inductive Nat 0 : (sort 1) | Nat.mk : Nat
 inductive BadIdxCount 0 : (pi Nat (sort 1)) | BadIdxCount.mk : BadIdxCount
 --expect reject
 inductive OtherLevel.{u} 0 : (sort (succ u)) | OtherLevel.mk : (const OtherLevel 0)
+
+-- same: the type Lean exported for a derived constant must match Sedno's
+--expect accept
+same Nat.rec.{u} : (pi (pi Nat (sort u)) (pi (app #0 Nat.zero) (pi (pi Nat (pi (app #2 #0) (app #3 (app Nat.succ #1)))) (pi Nat (app #3 #0)))))
+--expect reject
+same Nat.rec.{u} : (pi (pi Nat (sort u)) (pi (app #0 Nat.zero) (pi (pi Nat (pi (app #2 #0) (app #3 #1))) (pi Nat (app #3 #0)))))
+--expect reject
+same Nat.rec : (pi (pi Nat (sort 1)) (pi (app #0 Nat.zero) (pi (pi Nat (pi (app #2 #0) (app #3 (app Nat.succ #1)))) (pi Nat (app #3 #0)))))
+--expect reject
+same NoSuchThing : Nat
