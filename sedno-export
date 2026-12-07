@@ -94,8 +94,19 @@ check)
   $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' -e 's/^\(decl|[a-z]*|[^|]*|\([^|]*\)|.*;\)~\(@[0-9]*\)~\(.*\)$/{U \2}\4\3~\1/' "$d/tasks" > "$d/par.tasks"
   # a malformed export (bad.out: a node that refers forward, a name declared
   # twice) is rejected as a whole
-  rm -f "$d"/out.[0-9]*
+  rm -f "$d"/out.[0-9]* "$d"/share.[0-9]*
   if [ -s "$d/bad.out" ]; then cp "$d/bad.out" "$d/out.0"; cat "$d/bad.out"; exit 1; fi
+  # the lines are dealt into 8 shares for each process; xargs keeps JOBS
+  # workers busy, each taking the next share: a heavy share holds up one
+  # process, not the end of the run
+  n=$((jobs*8)); k=0
+  while [ $k -lt $n ]; do
+    awk -v j=$n -v k=$k 'NR%j==k' "$d/par.tasks" > "$d/share.$k"
+    echo $k; k=$((k+1))
+  done | SED=$SED xargs -P "$jobs" -n 1 "$here/sedno-export" worker "$d"
+  ;;
+worker)
+  d=$2
   # a worker: one sed over its share of the lines; if no verdict comes for
   # LIMIT seconds (default 30) the line gets "TIMEOUT" (which is not ACCEPT)
   # and a new sed goes on with the lines after it
@@ -106,10 +117,10 @@ check)
       $SED -u -f "$d/kernelf" "$rest" > "$2.part" &
       p=$!; last=-1; idle=0
       while kill -0 $p 2>/dev/null; do
-        sleep 1
+        sleep 0.2
         n=$(wc -l < "$2.part" | tr -d ' ')
         if [ "$n" = "$last" ]; then idle=$((idle+1)); else idle=0; last=$n; fi
-        if [ $idle -ge ${LIMIT:-30} ]; then kill $p; break; fi
+        if [ $idle -ge $(( ${LIMIT:-30} * 5 )) ]; then kill $p; break; fi
       done
       wait $p 2>/dev/null
       n=$(wc -l < "$2.part" | tr -d ' ')
@@ -121,12 +132,6 @@ check)
     done
     rm -f "$rest" "$2.part"
   }
-  k=0
-  while [ $k -lt $jobs ]; do
-    awk -v j=$jobs -v k=$k 'NR%j==k' "$d/par.tasks" > "$d/share.$k"
-    worker "$d/share.$k" "$d/out.$k" &
-    k=$((k+1))
-  done
-  wait
+  worker "$d/share.$3" "$d/out.$3"
   ;;
 esac

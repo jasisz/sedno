@@ -126,6 +126,20 @@ and 1.9 ms on the second; Init.Prelude: 1,637 accepted, 182 rejected (nested
 `Lean.Syntax`), none without a verdict.  `dev/prof.sh` shows where the time
 of a declaration goes (it replays recorded steps of each frame kind alone).
 
+From the ndjson file to the last verdict on 4 GNU processes (the way the
+Lean Kernel Arena runs `init-prelude`, limit 40 s): 203 s at first, about
+100 s now.
+
+| stage | first | now | what changed |
+|---|---|---|---|
+| `build`, 1 process | 76 s | 16 s (BSD: 54 -> 25 s) | the loose ranges of a run's nodes sit in a positional table, reached by cuts on the last three digits of the number |
+| `pre`, serial | 54 s | 22 s | the trie of the definitions is made once; an accepted type appends its rules; the kernel is read as four files |
+| `check`, 4 processes | 73 s | 58-63 s | names without a slow path, chained exposure, iota by a compiled body, shares handed out by `xargs` |
+
+`Lean.ParserDescr.ctorElim` now takes 1.63 s on GNU sed (0.34 ms per kernel
+operation, 7.7 passes through the dispatcher per operation, about 45 us a
+pass) and 5.7 s on BSD sed; `Pow.noConfusion` 0.62 s and 2.57 s.
+
 - `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed`
   by `dev/dispatch.py`. This generator is still Python and is to be rewritten
   in sed (sed writes sed) before any milestone counts as done.
