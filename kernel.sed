@@ -1596,7 +1596,7 @@ s/^=\([^|;]*\);sn|\([^|;]*\);/eq|\1|\2;ok|;/
 t top
 s/^decl|[a-z]*|\([^|;]*\)|.*{[adtR] \1|.*/REJECT: \1 is already declared/
 t top
-s/^decl|[a-z]*|[^|;]*|[^|;]*:\([^:|;]*\)[^|;]*:\1[:|].*/REJECT: universe parameter \1 twice/
+s/^decl|[a-z]*|[^|;]*|[^|;]*:\([^:|;]*\)\(:[^:|;]*\)*:\1[:|].*/REJECT: universe parameter \1 twice/
 t top
 # quot: Lean's built-in quotients, with their fixed types, once Eq is Lean's
 # Eq.  Quot.lift f h (Quot.mk r a) reduces to f a, Quot.ind h (Quot.mk r a)

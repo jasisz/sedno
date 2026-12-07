@@ -26,6 +26,11 @@ def sort_in_itself.{u} : (sort u) := (sort u)
 def undeclared_param : (sort 1) := (sort u)
 --expect reject
 def twice.{u u} : (sort (succ u)) := (sort u)
+-- a parameter whose name starts with another's is a different parameter
+--expect accept
+def prefix_param.{u_1 u} : (sort (succ (max u_1 u))) := (sort (max u_1 u))
+--expect reject
+def twice_apart.{u v u} : (sort (succ u)) := (sort u)
 
 -- max is commutative and associative; succ distributes over max
 --expect accept
