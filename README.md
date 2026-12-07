@@ -206,8 +206,23 @@ declared twice, `dup.sed`) is rejected as a whole.
 
 - Nesting through a type of a mutual block, and a binder inside the
   parameters of the outer type (`List (Nat -> T)`): rejected, never accepted.
-- No memo of types or normal forms yet, and the continuation frames still
-  ride in the work line: these are the next two speed steps.
+- No memo of types or normal forms yet.
+- Next speed step, measured but not built: exposing a node.  In
+  `Lean.ParserDescr.ctorElim` (27,234 passes, 1.6 s on GNU sed) a `wh` step
+  whose head is a closure, a node or a named value costs 86-92 us (3,900
+  steps, 0.36 s), against 23-32 us for every other kind of `wh` step: the
+  request `ex|N;` walks the trie of pages, takes N's record out of its page
+  and then deals the closure's values to the children in about 25
+  substitutions (`:xd` .. `:x3` in `kernel.sed`).  The plan is the one that
+  worked for delta: one compiled rule per node, written by `gennodes.sed`,
+  that turns `ex|N\LEVELS=v1=v2.. ;` straight into the node's term with
+  each child keeping as many values as its loose range says (up to 8 values
+  as groups; larger ranges keep the general path).  Then the same for the
+  results that only hand a term back (`=..;wx|`, `=..;nd;`).
+- `build`: the loose ranges (`lbr.sed`) are 9.8 of 16 s and run as 55 runs
+  in a row; splitting them needs two phases (ranges inside a run in
+  parallel, then the references to earlier runs).
+- Init beyond Init.Prelude has not been run with this version.
 
 ## Running
 
