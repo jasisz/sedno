@@ -46,7 +46,7 @@ sed -n -f convert.sed X.ndjson > X.sk # a Lean export (lean4export 3.x) to Sedno
 
 This uses only macOS's BSD `/usr/bin/sed` and `/bin/sh`. GNU extensions are not
 needed. `test.sh` runs each test file at `nice -n 19` under the kompost guard,
-limited to 2 GB and 20 s. The whole suite takes about 80 s.
+limited to 2 GB and 20 s. The whole suite takes about 40 s.
 
 ## Files
 
@@ -90,7 +90,9 @@ levels L:  N (a digit)  u  (succ L)  (max L L)  (imax L L)
 
 ## How it works
 
-The kernel works on one line, `TASKS~@COUNTER~ENVIRONMENT`.
+The kernel reads two lines: the global environment, which it keeps in the
+hold space, and the task line `TASKS~@COUNTER~LOCAL`, on which every rule
+works.
 
 - **Terms** are in Polish notation, for example `(A (A Nat.add #i Nat.zero`.
   Every node has a fixed arity, so closing parentheses add nothing and are
@@ -185,17 +187,23 @@ at every position of the line, even when the rule is anchored. That costs
 about 25× more than a failing rule without one. `gate.sed` puts an address
 before every such rule: the same pattern with each backreference replaced by
 `.*`. The fast matcher then rejects almost every line before the slow one
-runs. The scanner and the arithmetic also move the rest of the line into the
-hold space while they work.
+runs. The global environment stays in the hold space; `gate.sed` wraps each
+rule that looks a constant up so that it appends the environment (`G`) for
+that one rule and cuts it off again. This halved the test suite's time. The
+scanner and the arithmetic also move the rest of the line into the hold
+space while they work.
 
 ## Not supported (honest list)
 
 - Nested inductive types.
 - No lazy δ: definitions unfold eagerly to whnf. This is complete, but slow on
   real proofs.
-- Speed. Every rewrite step rescans the line, and the line holds the whole
-  environment. Small Lean slices check in seconds. Init.Prelude is far out of
-  reach; see the measurements in the reports.
+- Speed. Every rewrite step rescans the task line, which carries the whole
+  stack of pending tasks with their terms (often over 10 KB on real proofs).
+  Small Lean slices check in seconds; a `match` compiled by Lean can take
+  minutes. `convert.sed` keeps every name, level and expression of the export
+  in the hold space and looks each one up with a backreference, so it slows
+  down as the export grows. Init.Prelude is out of reach (see the reports).
 - Names in `convert.sed` are mangled to `[A-Za-z0-9_.]`. A collision would
   give a false rejection ("already declared"), never a false acceptance.
 - String literals with `\u` escapes in the export are not read.
