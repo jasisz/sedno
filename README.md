@@ -203,7 +203,10 @@ space while they work.
   Small Lean slices check in seconds; a `match` compiled by Lean can take
   minutes. `convert.sed` keeps every name, level and expression of the export
   in the hold space and looks each one up with a backreference, so it slows
-  down as the export grows. Init.Prelude is out of reach (see the reports).
+  down as the export grows. Init.Prelude is out of reach. Measured on an
+  M2 at `nice -n 19`: converting it got through 473 of 1824 declarations in
+  an hour; checking its first 260 converted declarations accepted 214 in
+  50 minutes with no rejection, then stalled on one compiled `match`.
 - Names in `convert.sed` are mangled to `[A-Za-z0-9_.]`. A collision would
   give a false rejection ("already declared"), never a false acceptance.
 - String literals with `\u` escapes in the export are not read.
