@@ -497,6 +497,59 @@ perf tests, before the two steps and after: `discarded-argument-match`
 560 k and 834 k, `fueled-chain` 421 k and 503 k, `gf3-matrix-product` 401 k
 and 529 k, `repeated-subproblem` 484 k and 594 k.
 
+### Structure eta on the major premise of a recursor
+
+The Arena's `init-prelude` (1,838 declarations) had six false rejections:
+`UInt8.decEq._proof_1` and the same proof for `UInt16`, `UInt32`, `UInt64`,
+`USize` and `BitVec` (`function expected, its type is (A .. UInt8.rec ..)`).
+The recursor of a structure met a major premise that is no constructor and
+stayed stuck.  Lean's kernel goes on there (`to_cnstr_when_structure`): for
+a structure-like type I (one constructor C, no indices, not recursive), a
+major premise M in whnf that is not a constructor, whose type in whnf is I
+applied to the parameters and is not a proposition, is taken as
+`C params M.1 .. M.n`, and the rule of C fires.
+
+Here: a structure-like type whose sort is not written `0` declares
+`{E I.rec|I|C|NF}` among its recursor's records.  When the recursor finds
+no rule for the major premise, it asks for the premise's type (`kp`, `kq`),
+for that type's sort (`kr`, `kx`) and whether the sort's level is zero
+whatever its parameters are (`az`, `ko`); if not, it builds the constructor
+on the type's levels and parameters with one projection for each field
+(`ky`), asks for the rule of C alone and applies it (`kz`).  Any other
+answer leaves the term stuck, as before.
+
+What "a proposition" means was read off Lean 4.36 itself (declarations
+handed to its kernel with levels as written, past the elaborator): `PW.{u}
+: Sort u` with one field that is a proof is not expanded at `0`, `imax 1 0`,
+`max 0 0` and `imax u 0`, and is expanded at `1`, `u`, `max u 0` and
+`imax 0 u`.  So the level is normalized, and a sort that may be zero is
+expanded.  `tests/defeq.sk` has these eight, a structure in Prop with large
+elimination and a type with an index (both stay stuck).
+
+This found a wrong acceptance.  The recursor of a type with one constructor
+and no fields went through the K-like path whatever the sort was, so
+`PUnit.rec` at `PUnit.{0}` reduced on a variable; Lean rejects that
+(`tests/bad/unit_rec_at_sort_zero.ndjson`; 2.0.1 accepts it).  Such a type
+goes through the rule above now, with the same test of the sort.  No test
+of the Arena has this shape.
+
+Tests: `tests/export2/uint8_deceq_proof.ndjson` (the proof for `UInt8` with
+all it needs, 100 declarations cut out of the Arena's export, `BitVec`'s
+among them), `tests/export2/struct_rec_eta.ndjson`,
+`tests/bad/struct_eta_on_proof.ndjson` (`And.rec` on a variable).
+
+| all of the Arena's `init-prelude`, one GNU process | before | after |
+|---|---|---|
+| accepted | 1,832 of 1,838 | 1,838 |
+| instructions | 1,271.0 G | 1,273.8 G |
+| the six alone (load taken off) | 5.95 G, rejected | 8.36 G, accepted |
+| the other 1,832 | 1,265.0 G | 1,265.4 G |
+| time, peak memory | 110 s, 872 MB | 117 s, 872 MB (load average 5 to 6) |
+
+From the ndjson file with 4 GNU processes: 127 blocks of inductive types and
+1,838 declarations accepted, `check` 33 to 39 s (36 s before, with the six
+rejected).  Tests: 291 + 105 on GNU and BSD sed.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
@@ -508,8 +561,11 @@ and 529 k, `repeated-subproblem` 484 k and 594 k.
   would make that one short entry.
 - The fast layout rejects a node that uses more than 99 of the variables
   in scope (`bin/arena-run` declines such an export).
-- Structure eta on the major premise of a recursor: only for a type with
-  one constructor and no fields.
+- A type of a mutual block is never structure-like here (Lean asks only
+  for one constructor, no indices and no recursion): no projection, no
+  eta for it.  A rejection, never an acceptance.
+- Proof irrelevance asks whether a type's sort is written `0`; a sort
+  written `imax 1 0` is not taken for one (again only a rejection).
 - A bound variable's index, a projection's index and a count of parameters
   are written in unary: one of more than six digits is not read (the
   fuzzer exports of the Arena with indices near 2^64 took over 2 GB; now

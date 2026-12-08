@@ -10,6 +10,9 @@
 #            {S I|C|NP|NF} I is structure-like (one constructor C, no indices,
 #            not recursive; NP and NF: one '(A ' per parameter / field),
 #            {K N|I|C} recursor N of I has K-like reduction (C has no fields).
+#            {E N|I|C|NF} recursor N of the structure-like I (constructor C,
+#            NF as in {S}) whose sort is not written 0: a major premise that
+#            is no constructor is expanded.
 #            PS lists universe parameters as :u:v
 # Output: 'ACCEPT {entry}' or 'REJECT: reason'.
 #
@@ -2587,6 +2590,23 @@ s/^F[^;]*{r \([^|}]*\)|\([^|}]*\)|\([^}]*\)}[^;]*;=\(\((A \)*\)\2\(:[^ |;]*\)* \
 t top
 s/^F[^;]*{R \([^|}]*\)|[^|}]*|\([^}]*\)}[^;]*{K \1|\([^|}]*\)|\([^}]*\)}[^;]*;=\([^;]*\);id|\1\([^;]*\);/ti|\5;k1|\3|\4|\2;!K|kn;id|\1\6;/
 t top
+# Structure eta on the major premise (Lean's to_cnstr_when_structure): R is
+# the recursor of a structure-like I with the constructor C, and the major
+# premise M in whnf is not a constructor.  If M's type in whnf is I
+# applied to the parameters and that type is not a proposition (its sort is
+# not zero whatever the parameters are, az: a proof is never expanded; a
+# sort that may be zero, as Sort u, is expanded), M is taken as
+# C params (J I % M) (J I %i M) .. and the rule of C fires.  Otherwise stuck.
+# kp|I|C|NF|M;  kq the same, M's type asked for in whnf;
+# kr|SPINE|LEVELS PARAMS|I|C|NF|M;  kx the same, the type's sort in whnf;
+# ko the same, the sort's level asked whether it is zero;
+# ky|TERM|NF left|I|%INDEX|M|C;  kz|TERM;  the rule of C is asked for alone
+s/^F[^;]*{E \([^|}]*\)|\([^}]*\)}[^;]*;=\([^;]*\);id|\1\([:|]\)/ti|\3;kp|\2|\3;id|\1\4/
+t top
+s/^F[^;]*{r \([^|}]*\)|\([^|}]*\)|\([^}]*\)}[^;]*;kz|\(\((A \)*\)\2\(:[^ |;]*\)* \([^|;]*\);id|\1\(:[^|;]*\)*|/ie|\4|\7|\3|\8;id|\1\8|/
+t top
+s/^F[^;]*;kz|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
+t top
 s/^F[^;]*;=[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t top
 #@G 6
@@ -2617,6 +2637,26 @@ t top
 s/^=\([^|;]*\);k6|\([^|;]*\)|\([^|;]*\);!K|kn;/eq|\1|\3;!K|kn;=\2;/
 t top
 s/^kn;\(=[^;]*;\)\{0,1\}id|[^;]*|\([^|;]*\);/=\2;/
+t top
+s/^=\([^|;]*\);kp|/wh|\1;kq|/
+t top
+s/^=\(\((A \)*\)\([^ |;:]*\)\(\(:[^ |;]*\)*\) \([^|;]*\);kq|\3|/ti|\1\3\4 \6;kr|\1|\4 \6|\3|/
+t top
+s/^=[^;]*;kq|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
+t top
+s/^=\([^|;]*\);kr|/wh|\1;kx|/
+t top
+s/^=!\([^ |;]*\) ;kx|/az|\1;ko|/
+t top
+s/^=[^;]*;kx|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
+t top
+s/^=Z;ko|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
+t top
+s/^=N;ko|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ky|\1\4\2|\5|\3|%|\6|\4;/
+t top
+s/^ky|\([^|;]*\)|(A \([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|/ky|(A \1(J \3 \4 \5|\2|\3|\4i|\5|/
+t top
+s/^ky|\([^|;]*\)||[^|;]*|[^|;]*|[^|;]*|\([^|;]*\);id|\([^:|;]*\)/en|\3|\2;kz|\1;id|\3/
 t top
 # major is not a constructor: stuck
 # (stuck: above, with the F frame)
@@ -3787,11 +3827,6 @@ s/^ks;\(.*{_c .*{_c .*\)$/\1/
 t top
 s/^ks;\(.*{_u 0}.*{_c \([^|}]*\)|\([^|}]*\)||[^}]*}.*\)$/kt;\1{_K \3.rec|\3|\2}/
 t top
-# (a type outside Prop with one constructor, no fields and no indices: its
-# one value is that constructor, by the eta of structures; the recursor
-# reduces on a major premise that is not a constructor in the same way)
-s/^ks;\(.*{_y [^|}]*|}.*{_c \([^|}]*\)|\([^|}]*\)||[^}]*}.*\)$/kt;\1{_K \3.rec|\3|\2}/
-t top
 s/^ks;/kt;/
 t top
 s/^kt;\(.*{_r .*\)$/\1/
@@ -3818,6 +3853,11 @@ t top
 s/^kC|\([^|;]*\)|\$\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s \([^}]*\)}.*{_Q \2|\([^}]*\)}.*\)$/kC|\1|\4|\5{a \2|\8|\3|}{C \2|\1}{j \1|\2}\&\6{r \1.rec|\2|\9};\7/
 t top
 s/^kC|[^|;]*||\([^&;]*\)&\([^;]*\);/kE|\1\2;/
+t top
+# (a structure whose sort is not written 0: {E}, its recursor reduces on a
+# major premise that is not a constructor, by eta; with a sort that may be
+# 0, as PUnit's, the major premise's type is asked each time)
+/{_u 0}/!s/^kE|\([^;]*\);\(.*{_S \(\([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)\)}.*\)$/kF|\1{S \3}{E \4.rec|\4|\5|\6};\2/
 t top
 s/^kE|\([^;]*\);\(.*{_S \([^}]*\)}.*\)$/kF|\1{S \3};\2/
 t top

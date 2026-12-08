@@ -56,6 +56,51 @@ theorem unit_eta : (pi Unit (pi Unit (app (app (app (const Eq 1) Unit) #1) #0)))
 --expect reject
 theorem nat_not_unit : (pi Nat (pi Nat (app (app (app (const Eq 1) Nat) #1) #0))) := (lam Nat (lam Nat (app (app (const Eq.refl 1) Nat) #1)))
 
+-- structure eta on the major premise of a recursor: Prod.rec on a variable p
+-- takes p as Prod.mk p.1 p.2 (Lean's to_cnstr_when_structure)
+--expect accept
+theorem rec_eta : (pi (app (app (const Prod 0 0) Nat) Nat) (app (app (app (const Eq 1) Nat) (app (app (app (app (app (const Prod.rec 1 0 0) Nat) Nat) (lam (app (app (const Prod 0 0) Nat) Nat) Nat)) (lam Nat (lam Nat #1))) #0)) (proj Prod 0 #0))) := (lam (app (app (const Prod 0 0) Nat) Nat) (app (app (const Eq.refl 1) Nat) (proj Prod 0 #0)))
+--expect reject
+theorem rec_eta_other_field : (pi (app (app (const Prod 0 0) Nat) Nat) (app (app (app (const Eq 1) Nat) (app (app (app (app (app (const Prod.rec 1 0 0) Nat) Nat) (lam (app (app (const Prod 0 0) Nat) Nat) Nat)) (lam Nat (lam Nat #1))) #0)) (proj Prod 1 #0))) := (lam (app (app (const Prod 0 0) Nat) Nat) (app (app (const Eq.refl 1) Nat) (proj Prod 1 #0)))
+-- the recursor of a unit-like type on a variable
+--expect accept
+theorem unit_rec_eta : (pi Unit (app (app (app (const Eq 1) Nat) (app (app (app (const Unit.rec 1) (lam Unit Nat)) Nat.zero) #0)) Nat.zero)) := (lam Unit (app (app (const Eq.refl 1) Nat) Nat.zero))
+-- not for a proof: a structure in Prop with large elimination stays stuck
+--expect accept
+inductive Both 0 : (sort 0) | Both.mk : (pi (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) (pi (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Both))
+--expect reject
+theorem rec_eta_proof : (pi Both (app (app (app (const Eq 1) Nat) (app (app (app (const Both.rec 1) (lam Both Nat)) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Nat.zero))) #0)) Nat.zero)) := (lam Both (app (app (const Eq.refl 1) Nat) Nat.zero))
+-- not for a type with indices
+--expect accept
+inductive Tag 0 : (pi Nat (sort 1)) | Tag.mk : (pi Nat (app Tag Nat.zero))
+--expect reject
+theorem rec_eta_indices : (pi (app Tag Nat.zero) (app (app (app (const Eq 1) Nat) (app (app (app (app (const Tag.rec 1) (lam Nat (lam (app Tag #0) Nat))) (lam Nat Nat.zero)) Nat.zero) #0)) Nat.zero)) := (lam (app Tag Nat.zero) (app (app (const Eq.refl 1) Nat) Nat.zero))
+-- a type in Sort u is a proposition at u = 0 and is not expanded there
+--expect accept
+inductive PW.{u} 0 : (sort u) | PW.mk : (pi (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) (const PW u))
+--expect reject
+theorem rec_eta_sort_zero : (pi (const PW 0) (app (app (app (const Eq 1) Nat) (app (app (app (const PW.rec 1 0) (lam (const PW 0) Nat)) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Nat.zero)) #0)) Nat.zero)) := (lam (const PW 0) (app (app (const Eq.refl 1) Nat) Nat.zero))
+--expect accept
+theorem rec_eta_sort_one : (pi (const PW 1) (app (app (app (const Eq 1) Nat) (app (app (app (const PW.rec 1 1) (lam (const PW 1) Nat)) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Nat.zero)) #0)) Nat.zero)) := (lam (const PW 1) (app (app (const Eq.refl 1) Nat) Nat.zero))
+-- (the sort is asked whether it is zero as a level: imax 1 0 and max 0 0 are;
+-- a parameter may be more, and is expanded, as in Lean)
+--expect reject
+theorem rec_eta_sort_imax : (pi (const PW (imax 1 0)) (app (app (app (const Eq 1) Nat) (app (app (app (const PW.rec 1 (imax 1 0)) (lam (const PW (imax 1 0)) Nat)) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Nat.zero)) #0)) Nat.zero)) := (lam (const PW (imax 1 0)) (app (app (const Eq.refl 1) Nat) Nat.zero))
+--expect reject
+theorem rec_eta_sort_max : (pi (const PW (max 0 0)) (app (app (app (const Eq 1) Nat) (app (app (app (const PW.rec 1 (max 0 0)) (lam (const PW (max 0 0)) Nat)) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Nat.zero)) #0)) Nat.zero)) := (lam (const PW (max 0 0)) (app (app (const Eq.refl 1) Nat) Nat.zero))
+--expect accept
+theorem rec_eta_sort_param.{u} : (pi (const PW u) (app (app (app (const Eq 1) Nat) (app (app (app (const PW.rec 1 u) (lam (const PW u) Nat)) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Nat.zero)) #0)) Nat.zero)) := (lam (const PW u) (app (app (const Eq.refl 1) Nat) Nat.zero))
+--expect reject
+theorem rec_eta_sort_imax_param.{u} : (pi (const PW (imax u 0)) (app (app (app (const Eq 1) Nat) (app (app (app (const PW.rec 1 (imax u 0)) (lam (const PW (imax u 0)) Nat)) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Nat.zero)) #0)) Nat.zero)) := (lam (const PW (imax u 0)) (app (app (const Eq.refl 1) Nat) Nat.zero))
+--expect accept
+theorem rec_eta_sort_max_param.{u} : (pi (const PW (max u 0)) (app (app (app (const Eq 1) Nat) (app (app (app (const PW.rec 1 (max u 0)) (lam (const PW (max u 0)) Nat)) (lam (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) Nat.zero)) #0)) Nat.zero)) := (lam (const PW (max u 0)) (app (app (const Eq.refl 1) Nat) Nat.zero))
+--expect accept
+inductive PU.{u} 0 : (sort u) | PU.unit : (const PU u)
+--expect reject
+theorem unit_rec_sort_zero : (pi (const PU 0) (app (app (app (const Eq 1) Nat) (app (app (app (const PU.rec 1 0) (lam (const PU 0) Nat)) Nat.zero) #0)) Nat.zero)) := (lam (const PU 0) (app (app (const Eq.refl 1) Nat) Nat.zero))
+--expect accept
+theorem unit_rec_sort_one : (pi (const PU 1) (app (app (app (const Eq 1) Nat) (app (app (app (const PU.rec 1 1) (lam (const PU 1) Nat)) Nat.zero) #0)) Nat.zero)) := (lam (const PU 1) (app (app (const Eq.refl 1) Nat) Nat.zero))
+
 -- projections out of a proposition: only proofs
 --expect accept
 inductive PAnd 2 : (pi (sort 0) (pi (sort 0) (sort 0))) | PAnd.intro : (pi (sort 0) (pi (sort 0) (pi #1 (pi #1 (app (app PAnd #3) #2)))))
