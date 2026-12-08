@@ -593,7 +593,7 @@ three recursors are accepted, and with them all of Init.Prelude (`tests/nested.s
 
 Literals are decimal tokens `+123`. `Nat.succ`, `add`, `sub`, `mul`, `div`,
 `mod`, `gcd`, `beq`, `ble`, `land`, `lor`, `xor`, `shiftLeft`, `shiftRight`,
-`pow` and `log2` compute when their arguments reduce to literals. This is
+`pow` computes when their arguments reduce to literals. This is
 schoolbook decimal arithmetic, one digit at a time: a digit becomes that many
 `i`s and a sum is counted off by tens. There is long multiplication and long
 division. Bitwise operations convert to binary by halving, and back by

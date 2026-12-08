@@ -2279,11 +2279,21 @@ t ar
 s/^=\([0-9]*\);N2|\([0-9]*\)|\([0-9]*\);/NY|\2|\3|\1;/
 t ar
 # NL|A|K; NR|A|K;  A*2^K, A/2^K
+# (0 shifted is 0, and A/2^K is 0 when K has more digits than A: then K > A
+# and 2^K > K.  Neither needs 2^K, which may be beyond writing down.)
+s/^N[LR]|0|[0-9]*;/=0;/
+t ar
+s/^NR|\([0-9]*\)|\([0-9]*\);/NQ|\1|\2|\1|\2;/
+t ar
+s/^NQ|\([0-9]*\)|\([0-9]*\)|[0-9]\([0-9]*\)|[0-9]\([0-9]*\);/NQ|\1|\2|\3|\4;/
+t ar
+s/^NQ|[0-9]*|[0-9]*||[0-9][0-9]*;/=0;/
+t ar
 s/^NL|\([0-9]*\)|\([0-9]*\);/Np|2|\2;N3|\1;/
 t ar
 s/^=\([0-9]*\);N3|\([0-9]*\);/Nm|\2|\1;/
 t ar
-s/^NR|\([0-9]*\)|\([0-9]*\);/Np|2|\2;N4|\1;/
+s/^NQ|\([0-9]*\)|\([0-9]*\)|[0-9]*|;/Np|2|\2;N4|\1;/
 t ar
 s/^=\([0-9]*\);N4|\([0-9]*\);/Nd|\2|\1;/
 t ar
@@ -2933,9 +2943,22 @@ t top
 s/^ty|!\([^ |;]*\) ;/=!s<\1> ;/
 t top
 # literals: Nat and String
-s/^ty|+[0-9][0-9]* ;/=Nat ;/
+# A literal counts as a use of what it stands for.  A Nat literal is
+# Nat.zero under Nat.succ's: both must be constructors of Nat, of the types
+# Nat and Nat -> Nat (so Nat is that inductive type, not a definition or an
+# axiom of the name).  A String literal is String.ofList of its characters
+# (S1): it has the type of that term, with every constant in it declared.
+s/^ty|+[0-9][0-9]* ;/en|Nat.zero;lN|;/
 t top
-s/^ty|"[0-9u,.]* ;/=String ;/
+s/^F[^;]*{a Nat\.zero||Nat |}{C Nat\.zero|Nat}[^;]*;lN|;/en|Nat.succ;lM|;/
+t top
+s/^F[^;]*{a Nat\.succ||(P Nat Nat |}{C Nat\.succ|Nat}[^;]*;lM|;/=Nat ;/
+t top
+s/^F[^;]*;l[NM]|;.*/REJECT: a Nat literal, and Nat is not the inductive type with Nat.zero and Nat.succ/
+t top
+s/^ty|"\([0-9u,.]*\) ;/S1|\1|;tS;/
+t top
+s/^=\([^;]*\);tS;/ty|\1;/
 t top
 # free variable: its type is in the local context
 s/^ty|\(@[0-9]*\) ;\(.*{x \1|\([^}]*\)}.*\)$/=\3;\2/
@@ -3757,6 +3780,11 @@ t top
 s/^ks;\(.*{_c .*{_c .*\)$/\1/
 t top
 s/^ks;\(.*{_u 0}.*{_c \([^|}]*\)|\([^|}]*\)||[^}]*}.*\)$/kt;\1{_K \3.rec|\3|\2}/
+t top
+# (a type outside Prop with one constructor, no fields and no indices: its
+# one value is that constructor, by the eta of structures; the recursor
+# reduces on a major premise that is not a constructor in the same way)
+s/^ks;\(.*{_y [^|}]*|}.*{_c \([^|}]*\)|\([^|}]*\)||[^}]*}.*\)$/kt;\1{_K \3.rec|\3|\2}/
 t top
 s/^ks;/kt;/
 t top

@@ -95,3 +95,18 @@ theorem stuck_on_var : (pi Nat (app (app (app (const Eq 1) Nat) (app (app Nat.mu
 theorem rec_on_lit : (app (app (app (const Eq 1) Nat) (app (app (app (app (const Nat.rec 1) (lam Nat Nat)) (lit 7)) (lam Nat (lam Nat #1))) (lit 3))) (lit 2)) := (app (app (const Eq.refl 1) Nat) (lit 2))
 --expect reject
 def lit_not_bool : Bool := (lit 1)
+-- shifts that never write 2^K down
+--expect accept
+theorem shr_huge : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftRight (lit 42)) (lit 18446744073709551616))) (lit 0)) := (app (app (const Eq.refl 1) Nat) (lit 0))
+--expect accept
+theorem shl_zero_huge : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftLeft (lit 0)) (lit 18446744073709551616))) (lit 0)) := (app (app (const Eq.refl 1) Nat) (lit 0))
+--expect accept
+theorem shr_more_digits : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftRight (lit 99)) (lit 10))) (lit 0)) := (app (app (const Eq.refl 1) Nat) (lit 0))
+--expect accept
+theorem shr_same_digits : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftRight (lit 8)) (lit 3))) (lit 1)) := (app (app (const Eq.refl 1) Nat) (lit 1))
+--expect reject
+theorem shr_not_zero : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftRight (lit 1024)) (lit 10))) (lit 0)) := (app (app (const Eq.refl 1) Nat) (lit 0))
+--expect accept
+theorem shr_one : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftRight (lit 1024)) (lit 10))) (lit 1)) := (app (app (const Eq.refl 1) Nat) (lit 1))
+--expect reject
+theorem shr_huge_wrong : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftRight (lit 42)) (lit 18446744073709551616))) (lit 1)) := (app (app (const Eq.refl 1) Nat) (lit 1))

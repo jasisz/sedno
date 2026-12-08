@@ -588,7 +588,7 @@ b Or
 /~=[^;]*;[tw]/{
 /~=[^;]*;t/{
 /~=[^;]*;t/!b Or
-/~=[^;]*;t[123456789Mabcd]/{
+/~=[^;]*;t[123456789MSabc]/{
 /~=[^;]*;t[1234567]/{
 /~=[^;]*;t[123]/{
 /~=[^;]*;t1/{
@@ -629,51 +629,55 @@ b Or
 /~=[^;]*;tM/b Kr744d
 b Or
 }
-/~=[^;]*;t[ab]/{
-/~=[^;]*;ta/{
+/~=[^;]*;t[Sa]/{
+/~=[^;]*;tS/{
+/~=[^;]*;tS/b Kr7453
+b Or
+}
 /~=[^;]*;ta/b Kr7461
 b Or
 }
+/~=[^;]*;tb/{
 /~=[^;]*;tb/b Kr7462
 b Or
 }
-/~=[^;]*;tc/{
 /~=[^;]*;tc/b Kr7463
 b Or
 }
+/~=[^;]*;t[defgjkl]/{
+/~=[^;]*;t[def]/{
+/~=[^;]*;td/{
 /~=[^;]*;td/b Kr7464
 b Or
 }
-/~=[^;]*;t[efgjklm]/{
-/~=[^;]*;t[efg]/{
 /~=[^;]*;te/{
 /~=[^;]*;te/b Kr7465
 b Or
 }
-/~=[^;]*;tf/{
 /~=[^;]*;tf/b Kr7466
 b Or
 }
+/~=[^;]*;t[gj]/{
+/~=[^;]*;tg/{
 /~=[^;]*;tg/b Kr7467
 b Or
 }
-/~=[^;]*;t[jk]/{
-/~=[^;]*;tj/{
 /~=[^;]*;tj/b Kr746a
 b Or
 }
+/~=[^;]*;tk/{
 /~=[^;]*;tk/b Kr746b
 b Or
 }
-/~=[^;]*;tl/{
 /~=[^;]*;tl/b Kr746c
 b Or
 }
+/~=[^;]*;t[mnop]/{
+/~=[^;]*;t[mn]/{
+/~=[^;]*;tm/{
 /~=[^;]*;tm/b Kr746d
 b Or
 }
-/~=[^;]*;t[nop]/{
-/~=[^;]*;tn/{
 /~=[^;]*;tn/b Kr746e
 b Or
 }
@@ -878,6 +882,14 @@ b Of
 b Of
 }
 /~F[^;]*;l/!b Of
+/~F[^;]*;l[MN]/{
+/~F[^;]*;lM/{
+/~F[^;]*;lM/b Kf6c4d
+b Of
+}
+/~F[^;]*;lN/b Kf6c4e
+b Of
+}
 /~F[^;]*;la/{
 /~F[^;]*;la/b Kf6c61
 b Of
@@ -4542,9 +4554,9 @@ b xi
 s/~t\([iy]\)|\(-[^ ]*\) ;/~ex|\2 ;tx|\1;/
 s/~ty|!\([^ |;]*\) ;/~=!s<\1> ;/
 t top
-s/~ty|+[0-9][0-9]* ;/~=Nat ;/
-t top
-s/~ty|"[0-9u,.]* ;/~=String ;/
+s/~ty|+[0-9][0-9]* ;/~en|Nat.zero;lN|;/
+t Kp656e
+s/~ty|"\([0-9u,.]*\) ;/~S1|\1|;tS;/
 t top
 /~ty|@/{
 H
@@ -5198,6 +5210,10 @@ s/[^]*//
 b top
 }
 b end
+:Kr7453
+s/~=\([^;]*\);tS;/~ty|\1;/
+t top
+b end
 :Kr7461
 s/~=\([^|;]*\)|\([^|;]*\);ta;/~ty|\1;tb|\2;/
 t top
@@ -5515,6 +5531,18 @@ b end
 :Kf6970
 s/~F[^;]*{a \([^|}]*\)|\([^|}]*\)|[^;]*;ip||\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);ix|\([^|;]*\);id|\1\([:|][^;]*\);/~ui|\2|\6|\5;if|\3|\4|\7;id|\1\8;/
 t Kp7569
+b end
+:Kf6c4d
+s/~F[^;]*{a Nat\.succ||(P Nat Nat |}{C Nat\.succ|Nat}[^;]*;lM|;/~=Nat ;/
+t top
+s/~F[^;]*;l[NM]|;.*/~REJECT: a Nat literal, and Nat is not the inductive type with Nat.zero and Nat.succ/
+t top
+b end
+:Kf6c4e
+s/~F[^;]*{a Nat\.zero||Nat |}{C Nat\.zero|Nat}[^;]*;lN|;/~en|Nat.succ;lM|;/
+t Kp656e
+s/~F[^;]*;l[NM]|;.*/~REJECT: a Nat literal, and Nat is not the inductive type with Nat.zero and Nat.succ/
+t top
 b end
 :Kf6c61
 s/~F[^;]*{h \([0-9]*\)}{d \([^|}]*\)|[^;]*;la|\(\((A \)*\2[: ][^;]*\);/~lb|\1|\3;/
@@ -5940,11 +5968,21 @@ t ar
 s/^=\([0-9]*\);N2|\([0-9]*\)|\([0-9]*\);/NY|\2|\3|\1;/
 t ar
 # NL|A|K; NR|A|K;  A*2^K, A/2^K
+# (0 shifted is 0, and A/2^K is 0 when K has more digits than A: then K > A
+# and 2^K > K.  Neither needs 2^K, which may be beyond writing down.)
+s/^N[LR]|0|[0-9]*;/=0;/
+t ar
+s/^NR|\([0-9]*\)|\([0-9]*\);/NQ|\1|\2|\1|\2;/
+t ar
+s/^NQ|\([0-9]*\)|\([0-9]*\)|[0-9]\([0-9]*\)|[0-9]\([0-9]*\);/NQ|\1|\2|\3|\4;/
+t ar
+s/^NQ|[0-9]*|[0-9]*||[0-9][0-9]*;/=0;/
+t ar
 s/^NL|\([0-9]*\)|\([0-9]*\);/Np|2|\2;N3|\1;/
 t ar
 s/^=\([0-9]*\);N3|\([0-9]*\);/Nm|\2|\1;/
 t ar
-s/^NR|\([0-9]*\)|\([0-9]*\);/Np|2|\2;N4|\1;/
+s/^NQ|\([0-9]*\)|\([0-9]*\)|[0-9]*|;/Np|2|\2;N4|\1;/
 t ar
 s/^=\([0-9]*\);N4|\([0-9]*\);/Nd|\2|\1;/
 t ar
