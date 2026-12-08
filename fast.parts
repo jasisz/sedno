@@ -12,17 +12,9 @@ s/@\([0-9]*\)~[^]*/@\1i~sc|in|n||-\1 ||/
 b cinc
 }
 #@ s\/\^ex|\\(-\[0-9\]\*\\) ;\\(\.\*{v
-/~ex|-/{
-H
-g
-b lkd
-}
+/~ex|-/b dres
 #@ s\/\^ty|\\(@\[0-9\]\*\\) ;\\(\.\*{x
-/~ty|@/{
-H
-g
-b lkd
-}
+/~ty|@/b dres
 #@ \/\^ex|\/{
 /~ex|/{
 /~ex|[[$]:[0-9]/!{
@@ -1526,6 +1518,9 @@ b topf
 }
 #@ \/\^sc|\/{
 /~sc|/{
+/~sc|in|n||[^( |;][^ |;]* ||[^|;]*;/{
+/~sc|in|n||[^|;]*||[^;]*([LPZ] /!b inpl
+}
 H
 s/^[^~]*~//
 s/;.*/;/
@@ -1595,7 +1590,6 @@ t top
 s/.*//
 b top
 }
-/\n/b dres
 x
 s/.*//
 y//\n/
@@ -1711,6 +1705,20 @@ x
 s/^[^]*//
 x
 b top
+# instantiate a term without binders where it stands (the scanner's rules
+# for it, on the frame in the line: nothing is set aside and nothing comes
+# back): every # is the variable; then every other index drops by one, each
+# marked \031 while the others are found
+:inpl
+s/\(~sc|in|n||\([^ |;]*\) |[^;]*[ =|]\)#\([ =]\)/\1\2\3/
+t inpl
+s/~sc|in|n||[^|;]*||/~=/
+t inpm
+:inpm
+s/\(~=[^;#]*\)#i/\1/
+t inpm
+y//#/
+b rstx
 # (a list is entered with the flag of 't' down: a rule's 't' goes to the
 # list of the frame the rule leaves, and must not jump for an earlier rule)
 :rwx
@@ -1724,6 +1732,7 @@ s/^\([^]*\)\([^~]*~\)[^;]*;/\2\1/
 x
 s/\n{U .*//
 x
+:rstx
 /~=[^;]*;wx|/b rwx
 /~=/!b top
 t topr
@@ -3137,8 +3146,6 @@ s/~t\([iy]\)|[[$]:pl|\([^;]*\); ;/~pu|\2;tx|\1;/
 t Kp7075
 s/.*/REJECT: a leaf that cannot be opened/
 b end
-:lkd
-D
 :lkr
 x
 s/\n{U .*//
@@ -3152,6 +3159,43 @@ s/.*/REJECT: unknown variable or named value/
 b end
 #@% ex - v leaves
 #@% ty @ x leaves
+# one entry left whose number ends in the two digits of the key: when both
+# have four digits and the first two are the same, it is the key's (no
+# backreference: the first digit, then the second); any other goes back to
+# the comparison of the whole numbers
+:one
+s/^[^]*//
+/^0[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.0[0-9][0-9][0-9] ;/b one2
+/^1[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.1[0-9][0-9][0-9] ;/b one2
+/^2[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.2[0-9][0-9][0-9] ;/b one2
+/^3[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.3[0-9][0-9][0-9] ;/b one2
+/^4[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.4[0-9][0-9][0-9] ;/b one2
+/^5[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.5[0-9][0-9][0-9] ;/b one2
+/^6[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.6[0-9][0-9][0-9] ;/b one2
+/^7[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.7[0-9][0-9][0-9] ;/b one2
+/^8[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.8[0-9][0-9][0-9] ;/b one2
+/^9[0-9][0-9][0-9]|[^~]*\n[^~]*~..|.9[0-9][0-9][0-9] ;/b one2
+b oneno
+:one2
+/^[0-9]0[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]0[0-9][0-9] ;/b oneok
+/^[0-9]1[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]1[0-9][0-9] ;/b oneok
+/^[0-9]2[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]2[0-9][0-9] ;/b oneok
+/^[0-9]3[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]3[0-9][0-9] ;/b oneok
+/^[0-9]4[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]4[0-9][0-9] ;/b oneok
+/^[0-9]5[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]5[0-9][0-9] ;/b oneok
+/^[0-9]6[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]6[0-9][0-9] ;/b oneok
+/^[0-9]7[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]7[0-9][0-9] ;/b oneok
+/^[0-9]8[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]8[0-9][0-9] ;/b oneok
+/^[0-9]9[0-9][0-9]|[^~]*\n[^~]*~..|.[0-9]9[0-9][0-9] ;/b oneok
+:oneok
+t one3
+:one3
+s/^[0-9]*|\([^}]*\)}[^~]*\n\([^~]*~\)..|.[0-9]* ;/\2=\1;/
+t lkr
+:oneno
+s/^//
+/\n[^~]*~ex|/b vv1
+b xv1
 #@@ end
 /^REJECT/b fin
 /~REJECT/b fin

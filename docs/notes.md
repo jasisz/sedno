@@ -1004,6 +1004,52 @@ the 25 spoiled ones are ordered; `tests/bad/used_before_declared.ndjson` and
 the Arena's `tutorial/014_selfProof` are not, and are rejected by the test
 in the kernel with the words they were rejected with before.
 
+### A variable is found by its digits; a term without binders is filled in where it stands
+
+Three things in the returns from the hold space, measured with
+`dev/rules.sh` and by instructions (GNU sed).  What a substitution costs
+there: with a group in the replacement about 1,000 instructions for each
+byte the match spans; with a backreference in the pattern about 2,600 for
+each position, and the whole buffer is prepared first, so on the hold space
+one comparison was 385,000 instructions (25 us), 14,000 times in every
+eighth declaration.
+
+- The look-up of a variable or a named value (`ex|-N`, `ty|@N`).  The tree
+  by the last two digits of the number now reads the line before the hold
+  space is fetched, and the leaf fetches it and drops the stack by one
+  anchored substitution (no second pass from the top).  When one entry is
+  left and its number and the key's have four digits, the first digit and
+  then the second are told by ten addresses each: with the two that chose
+  the leaf, the numbers are the same, and the value is moved by a rule
+  without a backreference.  More entries than one, or numbers of another
+  length, go to the comparison of the whole numbers as before, and so does
+  anything the short way does not match.  Four digits is where the counter
+  of names starts; nothing depends on it but the time.
+- `sc|in` of a term without binders and an argument of one token
+  (14,000 of the 25,000 trips to the scanner): the rules that did it in the
+  scanner do it on the frame in the line, and nothing is set aside or
+  brought back.
+- Ten rules whose only group handed on the rest of the frame
+  (`s/~F[^;]*;w[hD]|\([^;]*\);/~=\1;/`) match the tag alone
+  (`s/~F[^;]*;w[hD]|/~=/`): the number of frames they add or take is the
+  same, read off them by `dispnext.sed` as before.
+
+| the Arena's `init-prelude` | before | after |
+|---|---|---|
+| every eighth declaration, instructions | 127.0 G | 115.1 G (124.1 with the term in place, 119.2 with the look-up too) |
+| all 1,838, one GNU process | 976.5 G, 81 s | 884.3 G, 74 s |
+| `check`, 4 GNU processes | 27.1 s | 25.5 s |
+
+The same 1,965 verdict lines; the tests and the Arena's small tests as
+before on both seds; `kernel.fast.sed` and `kernel.run.sed` are the same
+files from GNU and from BSD sed.
+
+Measured beside it and not built: an address anchored at the line's start
+(`/^[^~]*~wh|/` for `/~wh|/`) does not fail sooner, the sample got 3 %
+slower; the stack window (5 frames at least, 16 at most, 8 after a split)
+with the lower bound kept is flat within 2 % from (5, 10, 6) to (5, 12, 8),
+and (5, 7, 5) and (8, 24, 12) lose 5 and 7 %.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
