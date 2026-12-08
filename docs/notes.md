@@ -960,6 +960,50 @@ the tests at `:top` 4.6 %, instantiation 3.6 %, abstraction one token a step
 (about 70 us for each of 14,000 look-ups with its return: near 10 % in all),
 and no list of rules above 3 %.
 
+### Declared before used, asked once
+
+The environment of `check` is the whole export, so every answer carried its
+place and the kernel compared it with the place of the declaration checked:
+nine addresses with a backreference for each answer, 5.3 % of the time.
+Now the question is asked once for the export, at the end of `pre`
+(`before.sed`, `beforerefs.sed`, `beforeok.sed`; `sort` and `join` put the
+lines side by side, sed compares).  `build` notes for each declaration the
+number of the last node written before it.  Then:
+
+- every node a declaration names has a number not above that one, and the
+  numbers do not fall from one declaration to the next;
+- a node names only nodes with lower numbers (`order.sed`, as before);
+- every name a node can make the kernel ask for was declared before the
+  node was written: the constant of a leaf, the type of a projection, for
+  `same` the name itself; for a Nat literal, `Nat.zero`, `Nat.succ` and the
+  fourteen functions computed on literals also `Nat`, `Nat.zero`,
+  `Nat.succ` (and `Bool.true`, `Bool.false` for `Nat.beq`, `Nat.ble`); for a
+  String literal what it is written out with.  A name of an inductive type's
+  block may be used from the declaration before the block on, for the block
+  itself, which `pre` checks with its own test.
+
+A declaration then reaches only nodes written before it, the names in them
+were declared before those nodes, and what an entry of the environment
+mentions was declared no later than the entry.  When all of it holds, `pre`
+leaves the word `ordered` and `check` takes the test out of the kernel; a
+name that is not declared, a node of a shape that is not known, a number of
+more than nine digits or anything else leaves the test in, and the export is
+checked as before.  The names and their places are read off the rules of the
+environment themselves.  A review (Codex) went through every rule that asks
+the environment and every name the kernel writes by itself, and found no
+export that is called ordered and would have been rejected.
+
+| the Arena's `init-prelude` | before | after |
+|---|---|---|
+| instructions, every eighth declaration | 132.5 G | 127.0 G |
+| all 1,838, one GNU process | 1,015.8 G, 81 s | 976.5 G, 81 s |
+| the pass itself | | 0.2 s beside the rounds of `pre`, 0.1 s after them |
+
+The same 1,965 verdict lines.  All 12 good exports of the tests and 15 of
+the 25 spoiled ones are ordered; `tests/bad/used_before_declared.ndjson` and
+the Arena's `tutorial/014_selfProof` are not, and are rejected by the test
+in the kernel with the words they were rejected with before.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
