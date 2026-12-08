@@ -14,13 +14,23 @@
 L0 0
 # names.  A string component is mangled: letters, digits and _ stay;
 # ' ! ? and other ASCII signs become _q _b _k / _xNN; other bytes _uNNN.
+# The mangling is one to one: a _ that would read as the start of such a
+# sign (before q b k Q B x u d, or before a digit at the start of a
+# component) is written _x95, and a digit at the start of a string
+# component _dN (a numeric component is written as the number itself).
 /^{"in":/{
 s/^{"in":\([0-9]*\),"str":{"pre":0,"str":"\(.*\)"}}$/N\1 @M\2@/
 s/^{"in":\([0-9]*\),"str":{"pre":\([0-9]*\),"str":"\(.*\)"}}$/N\1 {N\2}.@M\3@/
 s/^{"in":\([0-9]*\),"num":{"i":\([0-9]*\),"pre":0}}$/N\1 _\2/
 s/^{"in":\([0-9]*\),"num":{"i":\([0-9]*\),"pre":\([0-9]*\)}}$/N\1 {N\3}.\2/
+s/@M\([0-9]\)/_d\1@M/
+s/@M_\([0-9]\)/_x95@M\1/
 :mangle
-s/@M\([A-Za-z0-9_][A-Za-z0-9_]*\)/\1@M/
+s/@M\([A-Za-z0-9][A-Za-z0-9]*\)/\1@M/
+t mangle
+s/@M_\([qbkQBxud]\)/_x95@M\1/
+t mangle
+s/@M_/_@M/
 t mangle
 s/@M@$//
 t mdone
