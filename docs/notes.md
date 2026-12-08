@@ -782,9 +782,12 @@ refer to, and so on.  These are found from the references of all nodes
 (`lbredges.sed`, one line a reference) by joining the nodes found last with
 them, a round for each step down: 10 to 15 rounds and 1,319, 2,472 and
 3,610 nodes for the second, third and fourth quarter of Init.Prelude, of
-14,000 to 42,000 before them.  A share that is not done after as many
-rounds as there are runs before it takes all the nodes before it, so a
-chain of references as long as the export costs no more than it did.  Of an
+14,000 to 42,000 before them.  A round costs about a fifth of a run; a
+share that is not done after four rounds for each run before it takes all
+the nodes before it, so a chain of references as long as the export costs
+twice what it did and no more.  (The first bound was one round for each
+run: the share that begins at node 20,000 needs 23 rounds with 20 runs
+before it, and fell back.)  Of an
 earlier run a share is given the lines it needs and, for every other line,
 the node's number alone (`E17`): the table of `lbr.sed` is reached by
 place.  A run with nothing needed is left out, and what an earlier run
@@ -804,7 +807,19 @@ the nodes are read 1.8 to 2.6 times, and the sets bottom-up by `sort` and
 `nodes.lbr` and every other file of `build` are the same, byte for byte, on
 GNU and on BSD sed.  A run of an earlier quarter costs a share 40 ms with
 86 of its 1000 nodes needed; that, and the shares being equal, is why the
-last share ends at twice the time of the first.
+last share ended at twice the time of the first.  The shares are now 5, 4,
+3 and 2 of every 14 runs (with a run before a share at a third of a run of
+its own, equal shares end at 1.8 to 3.9 s and these at 2.6 to 3.0 s by the
+count; measured, the gain is 0.2 s, because the search of the second share
+is deeper where it begins now), and `gendelta.sed` writes into
+`genenv.sed` through a pipe: `build` 9.0 -> 8.4 s.
+
+Not built, measured: the pages of the nodes written in parts side by side
+(`trie.sed` on the numbers of one length and first digit each).  The two
+page files already take four processes for 1.7 s (`gennodes.sed` and
+`genwalk.sed` each beside its `trie.sed`), and in parts they took 2.8 s.
+`build` as a whole uses 27 s of processor time in 8.4 s: it is no longer
+one process waiting for another, and what is left is work.
 
 ### The auxiliary types written back on a short line
 

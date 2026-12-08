@@ -64,8 +64,10 @@ build)
   # each does again what it needs from before its quarter: the nodes its own
   # refer to, the nodes those refer to, and so on (a few thousand in
   # Init.Prelude).  They are found by joining the newly found with the
-  # references, a round for each step down.  A share that is not done after
-  # as many rounds as there are runs before it takes all the nodes before it.
+  # references, a round for each step down (23 at most in Init.Prelude).  A
+  # round costs about a fifth of a run: a share that is not done after four
+  # rounds for each run before it takes all the nodes before it, so a chain
+  # of references as long as the export costs twice a run and no more.
   # Of the runs before its own a share is given the lines it needs and, for
   # each other line, only the node's number (the table of lbr.sed is reached
   # by place); what such a run prints is used for the share's pages only.
@@ -82,7 +84,7 @@ build)
       lo=$($SED -n -e '1!d' -e 's/^decl|axiom|E\([0-9]*\)||.*/0000000\1/' -e 's/^0*\([0-9]\{8\}\)$/\1/p' "$w/$first")
       (cd "$w" && $SED 's/^run\./edges./' "$o/before" | xargs cat) > "$o/edges"
       { echo "$lo"; (cd "$w" && $SED 's/^run\./refs./' "share.$1" | xargs cat); } | sort -u | $SED "/^$lo\$/,\$d" > "$o/need"
-      cp "$o/need" "$o/new"; n=$(wc -l < "$o/before"); r=0
+      cp "$o/need" "$o/new"; n=$(( 4 * $(wc -l < "$o/before") )); r=0
       while [ -s "$o/new" ] && [ $r -lt $n ]; do
         join "$o/new" "$o/edges" | cut -d' ' -f2 | sort -u | comm -23 - "$o/need" > "$o/next"
         sort -m -u "$o/need" "$o/next" > "$o/need.new"; mv "$o/need.new" "$o/need"; mv "$o/next" "$o/new"; r=$((r+1))
@@ -100,8 +102,14 @@ build)
     fi
     for c in $(cat "$w/share.$1"); do lbrrun "$w/$c" "$o/out"; done
   }
-  if [ -s "$w/runs" ]; then split -a 1 -l $(( ($(wc -l < "$w/runs") + 3) / 4 )) "$w/runs" "$w/share."; fi
-  for s in "$w"/share.?; do ( lbrshare "${s##*.}" ) & done
+  # (a share does again what it needs of the runs before it, so a later share
+  # is given fewer runs of its own: 5, 4, 3 and 2 of every 14)
+  n=$(wc -l < "$w/runs"); n1=$(( (5 * n + 13) / 14 )); n2=$(( (9 * n + 13) / 14 )); n3=$(( (12 * n + 13) / 14 ))
+  $SED "$((n1 + 1)),\$d" "$w/runs" > "$w/share.a"
+  $SED -e "1,${n1}d" -e "$((n2 + 1)),\$d" "$w/runs" > "$w/share.b"
+  $SED -e "1,${n2}d" -e "$((n3 + 1)),\$d" "$w/runs" > "$w/share.c"
+  $SED "1,${n3}d" "$w/runs" > "$w/share.d"
+  for s in a b c d; do if [ -s "$w/share.$s" ]; then ( lbrshare "$s" ) & fi; done
   wait
   cat "$w"/s.?/out | $SED -n '/^decl|/p' > "$d/nodes.lbr"
   rm -rf "$w"
@@ -116,8 +124,7 @@ build)
   # delta: each definition's value down its lambdas and the head of its body
   # (gendelta.sed, on the pages of nodes); genenv.sed writes the rules
   $SED "/^#@NODES@\$/r $d/nodes.walk" "$here/gendelta.sed" > "$d/gendelta.sed"
-  $SED -f "$d/gendelta.sed" "$d/entries0" > "$d/entries0d"
-  $SED -f "$here/genenv.sed" "$d/entries0d" > "$d/env0"
+  $SED -f "$d/gendelta.sed" "$d/entries0" | tee "$d/entries0d" | $SED -f "$here/genenv.sed" > "$d/env0"
   ;;
 pre)
   d=$2; jobs=${3:-4}
