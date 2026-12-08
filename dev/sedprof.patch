@@ -1,0 +1,62 @@
+--- sed-4.10/sed/execute.c
++++ sed-4.10/sed/execute.c
+@@ -1276,6 +1276,24 @@
+ 
+ /* Execute the program 'vec' on the current input line.
+    Return exit status if caller should quit, -1 otherwise. */
++#include <mach/mach_time.h>
++static int prof_on = -1;
++static size_t prof_n, prof_prev;
++static uint64_t *prof_t, *prof_c, prof_last;
++static void
++prof_dump (void)
++{
++  if (prof_on > 0)
++    {
++      FILE *f = fopen (getenv ("SEDPROF"), "w");
++      size_t i;
++      if (!f) return;
++      for (i = 0; i < prof_n; i++)
++        if (prof_c[i])
++          fprintf (f, "%zu %llu %llu\n", i, (unsigned long long) prof_c[i], (unsigned long long) prof_t[i]);
++      fclose (f);
++    }
++}
+ static int
+ execute_program (struct vector *vec, struct input *input)
+ {
+@@ -1284,8 +1302,27 @@
+ 
+   cur_cmd = vec->v;
+   end_cmd = vec->v + vec->v_length;
++  if (prof_on < 0)
++    {
++      prof_on = getenv ("SEDPROF") != NULL;
++      if (prof_on)
++        {
++          prof_n = vec->v_length;
++          prof_t = calloc (prof_n + 1, sizeof *prof_t);
++          prof_c = calloc (prof_n + 1, sizeof *prof_c);
++          prof_last = mach_absolute_time ();
++        }
++    }
+   while (cur_cmd < end_cmd)
+     {
++      if (prof_on)
++        {
++          uint64_t now = mach_absolute_time ();
++          prof_t[prof_prev] += now - prof_last;
++          prof_last = now;
++          prof_prev = cur_cmd - vec->v;
++          prof_c[prof_prev]++;
++        }
+       if (debug)
+         {
+           fputs ("COMMAND: ", stdout);
+@@ -1712,5 +1749,6 @@
+   if (input.bad_count)
+     status = EXIT_BAD_INPUT;
+ 
++  prof_dump ();
+   return status;
+ }

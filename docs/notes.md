@@ -667,6 +667,42 @@ With both, Init.Prelude through `bin/arena-run` on 4 GNU processes
 (1,965 declarations accepted): 78 s -> 57 s at load 5 (build 12.9, pre
 10.1, check 33.8).
 
+### Where a check's time goes, by command
+
+`dev/rules.sh` runs a check in a GNU sed that counts and times every
+command (`dev/sedprof.patch`, a development tool) and splits the
+substitutions by how their groups come out.  All 1,838 declarations of the
+Arena's `init-prelude` in one process, 96 to 100 s, 5.0 M steps:
+
+| where | share of the time |
+|---|---|
+| the two tests of the stack window at `:top` | 10.6 % |
+| the tests for `X`, `=`, `F` and the tree of addresses behind them | 12.2 % |
+| the lists of rules (the rules, their addresses, the rules that fail) | 56.5 % |
+| the pages of nodes and the routines behind them (a node opened in place, the look-ups in the hold space) | 20.4 % |
+
+| command | runs | time | of it, runs that matched |
+|---|---|---|---|
+| an address alone (27 a step) | 101.9 M | 39.9 % | |
+| `s`, a backreference in the pattern | 3.7 M | 14.7 % | 12.9 % |
+| `s`, every group once and in order | 14.8 M | 14.8 % | 9.7 % (2.8 % more in routines) |
+| `s`, the groups in another order or twice | 17.1 M | 15.5 % | 8.6 % (3.6 % more in routines) |
+| `s`, no group | 11.9 M | 12.6 % | |
+| `s`, in order with groups dropped | 3.4 M | 1.2 % | |
+| jumps, labels, the rest | 130.8 M | 1.2 % | |
+
+A rule whose groups come out in order only edits the text between them, and
+could do so without groups.  Such rules are 551 of the 2,200 with a `t`
+behind them, but they are 9.7 % of the time when they match (12.5 % with
+the routines), not most of the 42 % that substitutions take: a rule of this
+kind costs 3 us where it matches (the lines are short), and no rule is more
+than 1.1 % of the time.  The tests that choose the rule are the larger
+part, and of the steps that come back to `:top`, 22 % leave a frame whose
+tag stands in the rule and do not change the number of frames, 21 % leave a
+result without changing it, 17 % take frames away, 6 % add some; the other
+28 % come from routines.  The return from a look-up in the hold space
+(`rst`: 245,138 times, 24 us) is 6 % by itself.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
