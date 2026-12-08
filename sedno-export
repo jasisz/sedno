@@ -223,44 +223,65 @@ pre)
   $SED '/^#@ENV@$/q' "$d/kernel0" > "$d/kernel.a"
   $SED '1,/^#@ENV@$/d' "$d/kernel0" > "$d/kernel.b"
   mkenv; cp "$d/envtrie" "$d/envtrie0"
-  # rounds: what is left goes through the kernel in JOBS shares, one sed a
-  # share; a type that needs one not accepted yet is rejected for now and
-  # comes back in the next round, until a round accepts nothing.  (A type
-  # that is accepted with fewer types declared is accepted with more; the
-  # place of each name is checked as everywhere, names declared twice by
-  # dup.sed below.)
+  # The types go through the kernel in shares, one sed a share, each sed
+  # with the types that were accepted when it began.  A type that needs one
+  # not accepted yet is rejected for now.  When a share ends, what it
+  # accepted joins the environment, and every type that was rejected with
+  # fewer types than there are now (and is not being tried) is tried again
+  # at once, in as many shares as processes are free: a long check holds up
+  # only the types that wait for it.  It is over when nothing runs and
+  # every type left was rejected with all the accepted types declared.  (A
+  # type that is accepted with fewer types declared is accepted with more;
+  # the place of each name is checked as everywhere, names declared twice
+  # by dup.sed below.)
+  # pre.new: the types to try (their place, the line); pre.wait: the types
+  # rejected with all that is accepted so far (the verdict in front);
+  # pjob.N: a share that runs, pjob.N.gen: how often something had been
+  # accepted when it began.  A share that has ended writes its number to a
+  # pipe (5), which is where pre waits.
   rm -f "$d/ordered"
   a=$(printf '\001')
-  $SED 's/.*{O \([0-9]*\)}.*/\1/' "$d/pre.tasks" | paste -d "$a" - "$d/pre.tasks" > "$d/pre.todo"
-  : > "$d/pre.done"; : > "$d/pre.rounds"; : > "$d/pre.round"
-  # (pre ended from outside ends the seds of its round)
-  pids=
-  trap 'kill $pids 2>/dev/null; exit 143' INT TERM HUP
-  while [ -s "$d/pre.todo" ]; do
-    rm -f "$d"/pshare.*
-    split -a 2 -l $(( ($(wc -l < "$d/pre.todo") + jobs - 1) / jobs )) "$d/pre.todo" "$d/pshare."
-    pids=
-    for s in "$d"/pshare.??; do
-      $SED "s/^[^$a]*$a//" "$s" | $SED -f "$d/kernel.a" -f "$d/envtrie0" -f "$d/env1" -f "$d/kernel.b" > "$s.v" &
-      pids="$pids $!"
-    done
-    wait $pids
-    for s in "$d"/pshare.??; do paste -d "$a" "$s.v" "$s"; done > "$d/pre.round"
+  $SED 's/.*{O \([0-9]*\)}.*/\1/' "$d/pre.tasks" | paste -d "$a" - "$d/pre.tasks" > "$d/pre.new"
+  : > "$d/pre.done"; : > "$d/pre.rounds"; : > "$d/pre.wait"
+  rm -f "$d/pre.fin" "$d"/pjob.*; mkfifo "$d/pre.fin"; exec 5<> "$d/pre.fin"
+  # (pre ended from outside ends the seds of its shares)
+  trap 'kill $(cat "$d"/pjob.*.pid 2>/dev/null) 2>/dev/null; exit 143' INT TERM HUP
+  n=0; running=0; gen=0
+  while :; do
+    if [ -s "$d/pre.new" ] && [ $running -lt "$jobs" ]; then
+      rm -f "$d"/pshare.*
+      split -a 2 -l $(( ($(wc -l < "$d/pre.new") + jobs - running - 1) / (jobs - running) )) "$d/pre.new" "$d/pshare."
+      : > "$d/pre.new"
+      for s in "$d"/pshare.??; do
+        n=$((n+1)); j="$d/pjob.$n"; mv "$s" "$j"; cp "$d/env1" "$j.env"; echo $gen > "$j.gen"
+        ( $SED "s/^[^$a]*$a//" "$j" | $SED -f "$d/kernel.a" -f "$d/envtrie0" -f "$j.env" -f "$d/kernel.b" > "$j.v" &
+          echo $! > "$j.pid"; wait; echo $n >&5 ) &
+        running=$((running+1))
+      done
+    fi
+    [ $running -gt 0 ] || break
+    read -r k <&5; running=$((running-1)); j="$d/pjob.$k"
+    paste -d "$a" "$j.v" "$j" > "$d/pre.round"
     $SED -n "s/^ACCEPT \([^$a]*\)$a\([0-9]*\)$a.*/{o \2}\1/p" "$d/pre.round" > "$d/entry"
-    if [ ! -s "$d/entry" ]; then break; fi
-    echo "round: $(wc -l < "$d/entry") accepted of $(wc -l < "$d/pre.todo")" >> "$d/pre.rounds"
-    cat "$d/entry" >> "$d/entries1"
-    $SED -f "$here/genenv.sed" "$d/entry" >> "$d/env1"
-    $SED -n "s/^\(ACCEPT [^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.round" | cut -c1-310 >> "$d/pre.done"
-    $SED -n "/^ACCEPT /!s/^[^$a]*$a//p" "$d/pre.round" > "$d/pre.todo"
-    : > "$d/pre.round"
+    $SED -n "/^ACCEPT /!p" "$d/pre.round" > "$d/pre.rej"
+    if [ -s "$d/entry" ]; then
+      echo "share $k: $(wc -l < "$d/entry") accepted of $(wc -l < "$j")" >> "$d/pre.rounds"
+      gen=$((gen+1))
+      cat "$d/entry" >> "$d/entries1"
+      $SED -f "$here/genenv.sed" "$d/entry" >> "$d/env1"
+      $SED -n "s/^\(ACCEPT [^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.round" | cut -c1-310 >> "$d/pre.done"
+      cat "$d/pre.wait" "$d/pre.rej" | $SED "s/^[^$a]*$a//" >> "$d/pre.new"; : > "$d/pre.wait"
+    elif [ "$(cat "$j.gen")" -lt $gen ]; then $SED "s/^[^$a]*$a//" "$d/pre.rej" >> "$d/pre.new"
+    else cat "$d/pre.rej" >> "$d/pre.wait"; fi
+    rm -f "$j" "$j.v" "$j.env" "$j.gen" "$j.pid"
   done
-  $SED -n "s/^\([^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.round" | cut -c1-310 >> "$d/pre.done"
+  exec 5>&-
+  $SED -n "s/^\([^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.wait" | cut -c1-310 >> "$d/pre.done"
   sort -n "$d/pre.done" | $SED 's/^[0-9]* //' > "$d/pre.out"
-  # the rules in the order of the declarations, whatever the rounds were
+  # the rules in the order of the declarations, whatever the shares were
   sort "$d/entries1" > "$d/entry"; cp "$d/entry" "$d/entries1"
   $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1"
-  rm -f "$d"/pshare.*
+  rm -f "$d"/pshare.* "$d/pre.fin" "$d/pre.new" "$d/pre.wait" "$d/pre.rej" "$d/pre.round"
   mkenv; $SED -e "/^#@ENV@\$/r $d/envtrie" "$d/kernel0" > "$d/kernel"
   # the declared names (the keys of the environment rules), each once
   cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\(.*\);\/F.*/\1/p' | sort | $SED -n -f "$here/dup.sed" >> "$d/bad.out"

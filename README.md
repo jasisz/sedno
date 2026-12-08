@@ -14,7 +14,7 @@ PASS  zero_add        accept   (the same statement, by induction)
 
 ## What it checks
 
-All of `Init.Prelude`: 1,822 of 1,822 declarations and 127 of 127 inductive blocks accepted, from the lean4export file to the verdict in about 42 s on 4 GNU sed processes. The first 1,752 declarations of `Init` after it: 1,748 accepted, none rejected, 4 out of time. The Arena's `init-prelude` export (1,838 declarations): all accepted.
+All of `Init.Prelude`: 1,822 of 1,822 declarations and 127 of 127 inductive blocks accepted, from the lean4export file to the verdict in about 37 s on 4 GNU sed processes. The first 1,752 declarations of `Init` after it: 1,748 accepted, none rejected, 4 out of time. The Arena's `init-prelude` export (1,838 declarations): all accepted.
 
 It is a whole kernel: universe polymorphism, inductive types with their recursors derived and checked, mutual and nested inductives, definitional η, proof irrelevance, projections and structure η, unit-like and K-like reduction, Nat and String literals, quotients. Broken exports (wrong proofs, wrong recursors, names used before they are declared) are rejected; `tests/bad` has them.
 
@@ -22,7 +22,7 @@ It is a whole kernel: universe polymorphism, inductive types with their recursor
 
 ```
 ./sedno-export build Init.ndjson out     # the export becomes sed rules
-./sedno-export pre out 4                 # inductive types, in rounds
+./sedno-export pre out 4                 # inductive types, as their needs are met
 ./sedno-export check out 4               # everything else, 4 processes
 ```
 

@@ -1191,6 +1191,36 @@ the long way never asks for, and name it in the rejection.
 
 The same 1,965 verdict lines.
 
+### The inductive types do not wait for a round to end
+
+`pre` ran the types in rounds: all that were left in four shares, and the
+next round when the last share had ended.  On Init.Prelude that was twelve
+rounds, most of them 0.3 s (a sed reads the kernel and rejects for now what
+still waits), but two types take long, `Lean.ParserDescr` 1.9 s and
+`Lean.Syntax` 1.4 s, in two rounds one after the other, though neither
+waits for the other: `Lean.Syntax` waited for the round of
+`Lean.SourceInfo` to end, and that round was as long as `Lean.ParserDescr`.
+
+Now a share that ends does not wait for the others.  What it accepted
+joins the environment, and every type that was rejected with fewer types
+than there are now, and is not being tried, is tried again at once, in as
+many shares as processes are free.  It is over when nothing runs and every
+type left was rejected with all accepted types declared, which is where
+the rounds ended too; the verdicts of `pre` come out in the order of the
+declarations as before.
+
+| the Arena's `init-prelude`, 4 GNU processes | rounds | now |
+|---|---|---|
+| `pre` | 9.1 s (processor 17.4 s) | 7.3 s (processor 19.6 s) |
+| seds started | 12 rounds, 40 | 45 shares |
+
+The same verdicts, entries and environment files, byte for byte.  A review
+(Codex) found the end the same as with rounds, under the sentence the
+rounds stood on (a type accepted with fewer types declared is accepted
+with more), and one thing left open: a share started in the instant before
+`pre` is ended from outside has not yet written the number of its sed, and
+that sed runs on to its own end.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
