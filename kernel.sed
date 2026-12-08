@@ -1022,8 +1022,15 @@ b top
 }
 s/^=\([^;]*\);sC|\([^;]*|\)\([^|;]*\);/sc|\2\1\3;/
 t top
-s/^\(=[^;]*;\)nd;/\1/
+# (a whnf of definitional equality hands its result on in the same step)
+s/^=\([^|;]*\);nd;l1|\([^|;]*\);/wh|\2;nd;l2|\1;/
 t top
+s/^=\([^|;]*\);nd;l2|\([^|;]*\);/lw|\2|\1;/
+t top
+/^=[^;]*;nd;/{
+s/;nd;/;/
+b top
+}
 :g0
 # gc|@x ;  the binder opened with @x is closed: what stands after gc (and a
 # result before it) was made before @x or has it bound, so @x and every
@@ -1279,10 +1286,16 @@ t top
 # ui|:u:v|:L1:L2|TERM;  returns =TERM with u:=L1, v:=L2 (all at once).
 # The levels put in are written with ^ instead of ', so a later parameter
 # never matches inside them; at the end every ^ turns back into '.
+/^ui|[^|]*|[^|']*'/{
+:u1
 s/^\(ui|[^|]*|[^|']*\)'/\1^/
-t top
+t u1
+}
+/^ui|[^|]*[^|]|[^|]*|[^;]*[$[]:[0-9]*[= ]/{
+:u2
 s/^\(ui|\([^|]*[^|]\)|\([^|]*\)|[^;]*[$[]:[0-9]*\)\([= ]\)/\1\\\2\\\3\4/
-t top
+t u2
+}
 # (each name is taken whole: after it comes ':' or '|', so u never stands
 # for the start of u_1)
 s/^ui|:\([^:|]*\)\(\(:[^:|]*\)*\)|:\([^:|]*\)\(\(:[^:|]*\)*\)|\([^;]*\)'\1'/ui|:\1\2|:\4\5|\7\4/
