@@ -1365,9 +1365,29 @@ BSD sed.  `build` of `init-prelude`, five runs each in turn, load 6 to 7:
 
 Tried and dropped: `raw.sed` in four shares (`split` by lines costs 0.45 s
 for the 65,000 lines of the export on macOS, as much as `raw.sed` itself;
-the 0.4 s that the same `split` costs for the runs of `lbr` are still
-there), and a test of the references of each run in place of `order.sed`
+for the 0.4 s that the same `split` costs for the runs of `lbr` see
+below), and a test of the references of each run in place of `order.sed`
 (1.7 s of processor time against 1.4 s).
+
+### `lbr`: the children of a run without a back-reference
+
+`lbr.sed` knows a child of the run it is reading by the thousands of its
+number, the same as the node's own, and compared the two by a
+back-reference: 150,000 instructions for a line of 50 characters, 1,209
+times in a run of 1,000 nodes (186 M of 2,037 M).  A run is the nodes of
+one thousand, so `sedno-export` reads the thousands off the run's first
+line (`own.sed`, written by `build`) and puts a rule that spells them out
+at a mark in `lbr.sed` (`#@RUN@`); the rule with the back-reference stays
+behind it for a line that these thousands do not fit, and is all there is
+when the first line is not read.  A run of 1,000 nodes: 2,038 M → 1,802 M
+instructions; the last run of `init-prelude`, 1,263 M → 1,059 M.
+
+And the nodes are cut into the runs while `parse.sed` writes them (`tee`
+and `split` behind it) and not after: `split` by lines takes 0.4 s for the
+56,000 nodes of `init-prelude` on macOS.
+
+The files that `build` leaves are the same byte for byte, `init-prelude`
+and the 37 exports of the tests, GNU and BSD.
 
 ### Dead ends
 

@@ -48,6 +48,11 @@ s/^P\([0-9][0-9][0-9]\)/P0\1/
 :lt
 t lt0
 :lt0
+# (a child of this run is known by the thousands of its number: the same as
+# the node's own.  sedno-export writes them out for the run, at the mark,
+# so that most lines need no back-reference; the rule below is for a line
+# that the run's thousands do not fit.)
+#@RUN@
 s/^\(P\([0-9]*\)[0-9][0-9][0-9].*\$:\2[0-9][0-9][0-9]\)? /\1 /
 t l1
 b l9

@@ -149,7 +149,9 @@ build)
   paste -d' ' "$d/places" "$d/tasks" > "$d/ord.in" && $SED -n -f "$here/before.sed" "$d/ord.in" > "$d/ord.t.part" && mv "$d/ord.t.part" "$d/ord.t"
   rm -f "$d/ord.in"
   ) &
-  $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed"
+  # (the nodes are cut into the runs of lbr, see below, as they are written)
+  w="$d/lbr"; rm -rf "$w"; mkdir "$w"
+  $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" | tee "$d/nodes.parsed" | split -a 4 -l 1000 - "$w/run."
   # a node that refers forward (order.sed) is looked for beside the rest
   $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.order" &
   # (and the names that each node can make the kernel ask for: the first
@@ -159,13 +161,33 @@ build)
   { $SED -n -f "$here/beforerefs.sed" "$d/nodes.parsed" > "$d/ord.r.part" && mv "$d/ord.r.part" "$d/ord.r"; } &
   # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
   # the last three digits of its number): each run sees the pages of those before
-  w="$d/lbr"; rm -rf "$w"; mkdir "$w"; split -a 4 -l 1000 "$d/nodes.parsed" "$w/run."
   # (a run gets the pages of the nodes it refers to and no others: their
   # numbers (lbredges.sed), sorted, are joined with the records of the runs
   # before, which stand in the order of the numbers as they were written)
   # (lbr.sed is read as three files: up to the place of the pages, the pages
   # of the run, the rest)
-  $SED '/^#@LBR@$/q' "$here/lbr.sed" > "$w/lbr.a"
+  $SED '/^#@RUN@$/q' "$here/lbr.sed" > "$w/lbr.0"
+  # (the rule for the children of a run with the thousands K, from the run's
+  # first line: nothing for a line that is not read so)
+  tr 'YZ' '\027\031' > "$w/own.sed" <<'EOF'
+1!d
+s/^decl|axiom|E/E/
+s/^E\([0-9]*\).*/\1/
+t r
+:r
+s/^[0-9]\{1,3\}$/0/
+t g
+s/^\([0-9][0-9]*\)[0-9][0-9][0-9]$/\1/
+t g
+d
+:g
+s/.*/\/^P&[0-9][0-9][0-9]Y\/{\
+s\/\\$:&\\([0-9][0-9][0-9]\\)? \/$:&\\1Z \/\
+t l1\
+b l9\
+}/p
+EOF
+  $SED -e '1,/^#@RUN@$/d' -e '/^#@LBR@$/q' "$here/lbr.sed" > "$w/lbr.a"
   $SED '1,/^#@LBR@$/d' "$here/lbr.sed" > "$w/lbr.b"
   # (the references of each run depend on no other run: four at a time)
   (cd "$w" && ls run.* > runs && xargs -P 4 -n 1 sh -c '"$0" -n -f "$1" "$2" > "edges.${2#run.}"; cut -d" " -f2 "edges.${2#run.}" | sort -u > "refs.${2#run.}"' "$SED" "$here/lbredges.sed" < runs)
@@ -184,7 +206,8 @@ build)
   a=$(printf '\001')
   lbrrun() {
     { echo 'Q ex|'; join "$w/refs.${1##*.}" "$o/recs" | $SED 's/^[0-9]* //'; } | $SED -n -f "$here/trie.sed" > "$o/pages"
-    $SED -n -f "$w/lbr.a" -f "$o/pages" -f "$w/lbr.b" "$1" | tee -a "$2" | $SED -n -e '/^[0-9]/!d' -e 's/^\([0-9]*\) /0000000\1 &/' -e 's/^0*\([0-9]\{8\}\) /\1 /' -e p >> "$o/recs"
+    $SED -n -f "$w/own.sed" "$1" > "$o/own"
+    $SED -n -f "$w/lbr.0" -f "$o/own" -f "$w/lbr.a" -f "$o/pages" -f "$w/lbr.b" "$1" | tee -a "$2" | $SED -n -e '/^[0-9]/!d' -e 's/^\([0-9]*\) /0000000\1 &/' -e 's/^0*\([0-9]\{8\}\) /\1 /' -e p >> "$o/recs"
   }
   lbrshare() {
     o="$w/s.$1"; mkdir "$o"; : > "$o/recs"; : > "$o/out"; : > "$o/out.before"
