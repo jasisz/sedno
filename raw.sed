@@ -382,7 +382,9 @@ s/^{"il":\([0-9]*\),"imax":\[\([0-9]*\),\([0-9]*\)\]}$/L\1 (imax {L\2} {L\3})/
 s/^{"il":\([0-9]*\),"param":\([0-9]*\)}$/L\1 {N\2}/
 /^L/b look
 # terms (binder names and binder info are dropped)
-s/^{"bvar":\([0-9]*\),"ie":\([0-9]*\)}$/E\2 #<\1/
+# (an index or a count is written in unary: one of more than six digits is
+# not read, and the export is rejected as a whole)
+s/^{"bvar":\([0-9]\{1,6\}\),"ie":\([0-9]*\)}$/E\2 #<\1/
 /^E[0-9]* #</{
 :bvar
 s/#\(i*\)<\([0-9]\)/#\1\1\1\1\1\1\1\1\1\1\2</
@@ -413,7 +415,7 @@ s/^{"app":{"arg":\([0-9]*\),"fn":\([0-9]*\)},"ie":\([0-9]*\)}$/E\3 (app {E\2} {E
 s/^{"forallE":{"binderInfo":"[a-zA-Z]*","body":\([0-9]*\),"name":[0-9]*,"type":\([0-9]*\)},"ie":\([0-9]*\)}$/E\3 (pi {E\2} {E\1})/
 s/^{"ie":\([0-9]*\),"lam":{"binderInfo":"[a-zA-Z]*","body":\([0-9]*\),"name":[0-9]*,"type":\([0-9]*\)}}$/E\1 (lam {E\3} {E\2})/
 s/^{"ie":\([0-9]*\),"letE":{"body":\([0-9]*\),"name":[0-9]*,"nondep":[a-z]*,"type":\([0-9]*\),"value":\([0-9]*\)}}$/E\1 (let {E\3} {E\4} {E\2})/
-s/^{"ie":\([0-9]*\),"proj":{"idx":\([0-9]*\),"struct":\([0-9]*\),"typeName":\([0-9]*\)}}$/E\1 (proj {N\4} %<\2 {E\3})/
+s/^{"ie":\([0-9]*\),"proj":{"idx":\([0-9]\{1,6\}\),"struct":\([0-9]*\),"typeName":\([0-9]*\)}}$/E\1 (proj {N\4} %<\2 {E\3})/
 /^E[0-9]* (proj /{
 :pidx
 s/%\(i*\)<\([0-9]\)/%\1\1\1\1\1\1\1\1\1\1\2</
@@ -474,7 +476,7 @@ s/@V@//g
 s/\(same {N[0-9]*}\) \({N[^:]*}\) :/\1.{\2} :/g
 s/@R//
 s/{"cidx":[0-9]*,"induct":\([0-9]*\),"levelParams":\[[0-9,]*\],"name":\([0-9]*\),"numFields":[0-9]*,"numParams":[0-9]*,"type":\([0-9]*\)},*/ $\1|{N\2}|{E\3}/g
-s/{"ctors":\[[0-9,]*\],"isRec":[a-z]*,"isReflexive":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]*\),"type":\([0-9]*\)},*/ \&\2|\1|<\4|\3|{N\2}|{E\5}/g
+s/{"ctors":\[[0-9,]*\],"isRec":[a-z]*,"isReflexive":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]\{1,6\}\),"type":\([0-9]*\)},*/ \&\2|\1|<\4|\3|{N\2}|{E\5}/g
 s/^{"inductive":{"ctors":\[\(.*\)\],"types":\[\(.*\)\]}}\(.*\)$/@C\1@T\2@O\3/
 # header from the first type: levels, parameter count (unary)
 s/@T *&\([0-9]*\)|\([0-9,]*\)|<\([0-9]*\)|[0-9]*|\([^ @]*\)|\([^ @]*\)\(.*\)@O\([^]*\)/@T\6@O inductive \4@U\2@ #<\3 : \5@I\1\7/

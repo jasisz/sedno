@@ -458,6 +458,11 @@ on both.
   in scope (`bin/arena-run` declines such an export).
 - Structure eta on the major premise of a recursor: only for a type with
   one constructor and no fields.
+- A bound variable's index, a projection's index and a count of parameters
+  are written in unary: one of more than six digits is not read (the
+  fuzzer exports of the Arena with indices near 2^64 took over 2 GB; now
+  they are declined or rejected in a second,
+  `tests/bad/index_of_twenty_digits.ndjson`).
 - A record of the export that no rule reads rejects the whole export
   (`bin/arena-run` declines it): an inductive record outside its block
   is one.
