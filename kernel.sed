@@ -2526,9 +2526,11 @@ s/^=\([^|;]*\)|[^|;]*;yb|P;/ti|\1;yc|\1;/
 t top
 s/^=\([^|;]*\);yc|/wh|\1;yd|/
 t top
-s/^=!0 ;yd|\([^|;]*\);/=\1;/
+s/^=!\([^ |;]*\) ;yd|\([^|;]*\);/az|\1;yD|\2;/
 t top
-s/^=[^;]*;yd|.*/REJECT: projection of a proposition to a non-proposition/
+s/^=Z;yD|\([^|;]*\);/=\1;/
+t top
+s/^=[^;]*;y[dD]|.*/REJECT: projection of a proposition to a non-proposition/
 t top
 s/^=(P \([^|;]*\);ya|\([^;]*\);/sc|sp|n||||\1;ye|\2;/
 t top
@@ -2705,6 +2707,25 @@ t top
 s/^\(nz|[^;]*\)i<[NZ],\([NZ]\)>/\1\2/
 t top
 s/^nz|\([NZ]\);/=\1;/
+t top
+# az|LEVEL;  =Z; if the level is zero whatever its parameters are, =N; if
+# not (a parameter may be more than zero; an imax is zero when its second
+# argument is, a max when both are)
+s/^\(az|[^;]*\)'[^';]*'/\1N/
+t top
+s/^\(az|[^;]*\)0/\1Z/
+t top
+s/^\(az|[^;]*\)s<[NZ]>/\1N/
+t top
+s/^\(az|[^;]*\)m<Z,Z>/\1Z/
+t top
+s/^\(az|[^;]*\)m<[NZ],[NZ]>/\1N/
+t top
+s/^\(az|[^;]*\)i<[NZ],\([NZ]\)>/\1\2/
+t top
+s/^az|\([NZ]\);/=\1;/
+t top
+s/^az|.*/REJECT: a universe level that cannot be read/
 t top
 :g12
 
@@ -3033,11 +3054,13 @@ s/^fl|[^|;]*|;//
 t top
 s/^=\([^|;]*\);fu|/wh|\1;fv|/
 t top
-s/^=!0 ;fv|\([^|;]*\);\(.*\)$/\2{_z \1}/
+s/^=!\([^ |;]*\) ;fv|\([^|;]*\);/az|\1;fw|\2|\1;/
 t top
-s/^=![^ |;]* ;fv|[^|;]*;\(.*{_u 0}.*\)$/\1/
+s/^=Z;fw|\([^|;]*\)|[^|;]*;\(.*\)$/\2{_z \1}/
 t top
-s/^=!\([^ |;]*\) ;fv|[^|;]*;\(.*{_u \([^}]*\)}.*\)$/le|\1|\3;\2/
+s/^=N;fw|[^|;]*|[^|;]*;\(.*{_u 0}.*\)$/\1/
+t top
+s/^=N;fw|[^|;]*|\([^|;]*\);\(.*{_u \([^}]*\)}.*\)$/le|\1|\3;\2/
 t top
 # po|f|YS|F;  strict positivity of field f.  After whnf: a Pi must not have
 # the types in its domain and is opened (ys); if the head is one of the types

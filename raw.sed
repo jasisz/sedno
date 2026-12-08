@@ -22,7 +22,7 @@ s/^{"in":\([0-9]*\),"num":{"i":\([0-9]*\),"pre":\([0-9]*\)}}$/N\1 {N\3}.\2/
 :mangle
 s/@M\([A-Za-z0-9_][A-Za-z0-9_]*\)/\1@M/
 t mangle
-s/@M@//
+s/@M@$//
 t mdone
 s/@M\\"/_Q@M/
 t mangle

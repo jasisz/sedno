@@ -81,7 +81,11 @@ b Op
 }
 /^a/{
 /^a/!b Op
+/^ap/{
 /^ap/b Kp6170
+b Op
+}
+/^az/b Kp617a
 b Op
 }
 /^d/!b Op
@@ -704,6 +708,10 @@ b Or
 /^=[^;]*;fv/b Kr6676
 b Or
 }
+/^=[^;]*;fw/{
+/^=[^;]*;fw/b Kr6677
+b Or
+}
 /^=[^;]*;fx/{
 /^=[^;]*;fx/b Kr6678
 b Or
@@ -1233,7 +1241,7 @@ b Or
 }
 /^=[^;]*;y/{
 /^=[^;]*;y/!b Or
-/^=[^;]*;y[01245679]/{
+/^=[^;]*;y[01245679D]/{
 /^=[^;]*;y[0124]/{
 /^=[^;]*;y[01]/{
 /^=[^;]*;y0/{
@@ -1262,7 +1270,11 @@ b Or
 /^=[^;]*;y7/b Kr7937
 b Or
 }
+/^=[^;]*;y9/{
 /^=[^;]*;y9/b Kr7939
+b Or
+}
+/^=[^;]*;yD/b Kr7944
 b Or
 }
 /^=[^;]*;y[abcd]/{
@@ -1468,6 +1480,24 @@ s/^ap|\([^|]*\)|[^ |;]* \([^|;]*\)|/ap|\1(A |\2|/
 t Kp6170
 s/^ap|\([^|;]*\)||\([^|;]*\)|\([^|;]*\);/=\1\2\3;/
 t topr
+b end
+:Kp617a
+s/^\(az|[^;]*\)'[^';]*'/\1N/
+t top
+s/^\(az|[^;]*\)0/\1Z/
+t top
+s/^\(az|[^;]*\)s<[NZ]>/\1N/
+t top
+s/^\(az|[^;]*\)m<Z,Z>/\1Z/
+t top
+s/^\(az|[^;]*\)m<[NZ],[NZ]>/\1N/
+t top
+s/^\(az|[^;]*\)i<[NZ],\([NZ]\)>/\1\2/
+t top
+s/^az|\([NZ]\);/=\1;/
+t topr
+s/^az|.*/REJECT: a universe level that cannot be read/
+t top
 b end
 :Kp644e
 s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);\(.*\)$/vm|\3|;vA|\1|\2|\3|#\4;\5{_5 0}/
@@ -3716,11 +3746,15 @@ s/^=\([^|;]*\);fu|/wh|\1;fv|/
 t Kp7768
 b end
 :Kr6676
-s/^=!0 ;fv|\([^|;]*\);\(.*\)$/\2{_z \1}/
+s/^=!\([^ |;]*\) ;fv|\([^|;]*\);/az|\1;fw|\2|\1;/
+t Kp617a
+b end
+:Kr6677
+s/^=Z;fw|\([^|;]*\)|[^|;]*;\(.*\)$/\2{_z \1}/
 t top
-s/^=![^ |;]* ;fv|[^|;]*;\(.*{_u 0}.*\)$/\1/
+s/^=N;fw|[^|;]*|[^|;]*;\(.*{_u 0}.*\)$/\1/
 t top
-s/^=!\([^ |;]*\) ;fv|[^|;]*;\(.*{_u \([^}]*\)}.*\)$/le|\1|\3;\2/
+s/^=N;fw|[^|;]*|\([^|;]*\);\(.*{_u \([^}]*\)}.*\)$/le|\1|\3;\2/
 t Kp6c65
 b end
 :Kr6678
@@ -4345,6 +4379,14 @@ t Kp7938
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
 b end
+:Kr7944
+s/^=Z;yD|\([^|;]*\);/=\1;/
+t topr
+s/^=[^;]*;y[dD]|.*/REJECT: projection of a proposition to a non-proposition/
+t top
+s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+b end
 :Kr7961
 s/^=(P \([^|;]*\);ya|[^|;]*|\(%i*\)|[^|;]*|\([PN]\)|\2;/sc|sp|n||||\1;yb|\3;/
 t Kp7363
@@ -4368,9 +4410,9 @@ s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
 b end
 :Kr7964
-s/^=!0 ;yd|\([^|;]*\);/=\1;/
-t topr
-s/^=[^;]*;yd|.*/REJECT: projection of a proposition to a non-proposition/
+s/^=!\([^ |;]*\) ;yd|\([^|;]*\);/az|\1;yD|\2;/
+t Kp617a
+s/^=[^;]*;y[dD]|.*/REJECT: projection of a proposition to a non-proposition/
 t top
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top

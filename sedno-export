@@ -91,7 +91,7 @@ pre)
   # dup.sed below.)
   a=$(printf '\001')
   $SED 's/.*{O \([0-9]*\)}.*/\1/' "$d/pre.tasks" | paste -d "$a" - "$d/pre.tasks" > "$d/pre.todo"
-  : > "$d/pre.done"; : > "$d/pre.rounds"
+  : > "$d/pre.done"; : > "$d/pre.rounds"; : > "$d/pre.round"
   while [ -s "$d/pre.todo" ]; do
     rm -f "$d"/pshare.*
     split -a 2 -l $(( ($(wc -l < "$d/pre.todo") + jobs - 1) / jobs )) "$d/pre.todo" "$d/pshare."

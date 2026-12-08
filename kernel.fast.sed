@@ -76,7 +76,11 @@ b Op
 b Op
 }
 /~a/!b Op
+/~ap/{
 /~ap/b Kp6170
+b Op
+}
+/~az/b Kp617a
 b Op
 }
 /~[def]/{
@@ -742,7 +746,7 @@ b Or
 }
 /~=[^;]*;y/{
 /~=[^;]*;y/!b Or
-/~=[^;]*;y[01245679]/{
+/~=[^;]*;y[01245679D]/{
 /~=[^;]*;y[0124]/{
 /~=[^;]*;y[01]/{
 /~=[^;]*;y0/{
@@ -771,7 +775,11 @@ b Or
 /~=[^;]*;y7/b Kr7937
 b Or
 }
+/~=[^;]*;y9/{
 /~=[^;]*;y9/b Kr7939
+b Or
+}
+/~=[^;]*;yD/b Kr7944
 b Or
 }
 /~=[^;]*;y[abcd]/{
@@ -942,6 +950,24 @@ b end
 s/~ap|\([^|]*\)|[^ |;]* \([^|;]*\)|/~ap|\1(A |\2|/
 t top
 s/~ap|\([^|;]*\)||\([^|;]*\)|\([^|;]*\);/~=\1\2\3;/
+t top
+b end
+:Kp617a
+s/~\(az|[^;]*\)'[^';]*'/~\1N/
+t top
+s/~\(az|[^;]*\)0/~\1Z/
+t top
+s/~\(az|[^;]*\)s<[NZ]>/~\1N/
+t top
+s/~\(az|[^;]*\)m<Z,Z>/~\1Z/
+t top
+s/~\(az|[^;]*\)m<[NZ],[NZ]>/~\1N/
+t top
+s/~\(az|[^;]*\)i<[NZ],\([NZ]\)>/~\1\2/
+t top
+s/~az|\([NZ]\);/~=\1;/
+t top
+s/~az|.*/~REJECT: a universe level that cannot be read/
 t top
 b end
 :Kp6463
@@ -2278,7 +2304,7 @@ t top
 b end
 :Kr7431
 s/\(@[0-9]*\)~=\([^|;]*\)|\([^|;]*\);t1;/\1i~\2sc|in|n||\1 ||\3;t2|\2|\1 ;/
-t bind
+t bindg
 b end
 :Kr7432
 s/~=\([^|;]*\);t2|\([^|;]*\)|\([^|;]*\);/~ti|\1;tp|\2|\3;/
@@ -2488,6 +2514,14 @@ t top
 s/~=[^;]*;y[a-z]|.*/~REJECT: projection of a field the structure does not have/
 t top
 b end
+:Kr7944
+s/~=Z;yD|\([^|;]*\);/~=\1;/
+t top
+s/~=[^;]*;y[dD]|.*/~REJECT: projection of a proposition to a non-proposition/
+t top
+s/~=[^;]*;y[a-z]|.*/~REJECT: projection of a field the structure does not have/
+t top
+b end
 :Kr7961
 s/~=(P \([^|;]*\);ya|[^|;]*|\(%i*\)|[^|;]*|\([PN]\)|\2;/~sc|sp|n||||\1;yb|\3;/
 t Kp7363
@@ -2511,9 +2545,9 @@ s/~=[^;]*;y[a-z]|.*/~REJECT: projection of a field the structure does not have/
 t top
 b end
 :Kr7964
-s/~=!0 ;yd|\([^|;]*\);/~=\1;/
+s/~=!\([^ |;]*\) ;yd|\([^|;]*\);/~az|\1;yD|\2;/
 t top
-s/~=[^;]*;yd|.*/~REJECT: projection of a proposition to a non-proposition/
+s/~=[^;]*;y[dD]|.*/~REJECT: projection of a proposition to a non-proposition/
 t top
 s/~=[^;]*;y[a-z]|.*/~REJECT: projection of a field the structure does not have/
 t top

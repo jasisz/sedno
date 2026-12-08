@@ -33,3 +33,23 @@ def Exists.witness : (pi (app (app (const Exists 1) Nat) (lam Nat (app (app (app
 --expect accept
 def Eq.cast.{u} : (pi (sort u) (pi (sort u) (pi (app (app (app (const Eq (succ u)) (sort u)) #1) #0) (pi #2 #2)))) := (lam (sort u) (lam (sort u) (lam (app (app (app (const Eq (succ u)) (sort u)) #1) #0) (app (app (app (app (app (app (const Eq.rec u (succ u)) (sort u)) #2) (lam (sort u) (lam (app (app (app (const Eq (succ u)) (sort u)) #3) #0) (pi #4 #2)))) (lam #2 #0)) #1) #0))))
 
+
+-- Iff: one constructor whose fields are functions between propositions; their
+-- sort is imax 0 0, which is zero: it eliminates into every sort
+--expect accept
+inductive Iff 2 : (pi (sort 0) (pi (sort 0) (sort 0))) | Iff.intro : (pi (sort 0) (pi (sort 0) (pi (pi #1 #1) (pi (pi #1 #3) (app (app Iff #3) #2)))))
+--expect accept
+def Iff.to_type : (pi (app (app Iff False) False) (sort 1)) := (lam (app (app Iff False) False) (app (app (app (app (app (const Iff.rec 2) False) False) (lam (app (app Iff False) False) (sort 1))) (lam (pi False False) (lam (pi False False) Nat))) #0))
+-- PBox: the field's sort is the parameter u, which may be more than zero:
+-- only into Prop, also where u is put to zero
+--expect accept
+inductive PBox.{u} 1 : (pi (sort u) (sort 0)) | PBox.mk : (pi (sort u) (pi #0 (app (const PBox u) #1)))
+--expect reject
+def PBox.to_type : (pi (app (const PBox 0) False) (sort 1)) := (lam (app (const PBox 0) False) (app (app (app (app (const PBox.rec 2 0) False) (lam (app (const PBox 0) False) (sort 1))) (lam False Nat)) #0))
+--expect accept
+theorem PBox.to_prop : (pi (app (const PBox 0) False) False) := (lam (app (const PBox 0) False) (app (app (app (app (const PBox.rec 0) False) (lam (app (const PBox 0) False) False)) (lam False #0)) #0))
+-- PFun: the field's sort is imax 0 u: zero only where u is
+--expect accept
+inductive PFun.{u} 1 : (pi (sort u) (sort 0)) | PFun.mk : (pi (sort u) (pi (pi False #1) (app (const PFun u) #1)))
+--expect reject
+def PFun.to_type : (pi (app (const PFun 0) False) (sort 1)) := (lam (app (const PFun 0) False) (app (app (app (app (const PFun.rec 2 0) False) (lam (app (const PFun 0) False) (sort 1))) (lam (pi False False) Nat)) #0))
