@@ -772,6 +772,33 @@ together are 6.9 s in the profiling sed, and no command of it is more than
 12 % (the nine cuts that reach an entry of the table by its last three
 digits are 2.1 s together).
 
+### Dead ends
+
+**Checking ahead while the inductive types are in their rounds.**  The later
+rounds of `pre` are a few types, often one, and three of four processes
+stand idle for about ten seconds on Init.Prelude.  Tried: after the first
+round those processes check the other declarations with the types accepted
+so far, only an ACCEPT of theirs is kept, and `check` runs the rest with
+all types.  Gain: check 30.9 s to 26.0 s, pre 9.9 s to 11.7 s, 53.4 s to
+50.4 s in all (about 470 of 1,838 declarations accepted ahead), at a peak
+of up to 3.1 GB in `pre` instead of 1.9 GB.  It rests on a claim that does
+not hold: that what is accepted with fewer types declared is accepted with
+all of them.  The test (every declaration checked with the types of every
+round, over 230 exports) found one that is not: in the Arena's
+`bad/bugs/rec-of-subst-prop`, `Issue.opaqueEndpoint` compares
+`Nat.add (modeG modeQ) 0` with `Nat.add (modeG x) 0`.  With `OfNat`
+declared the first is computed to the literal `0` (`Acc.rec` runs on the
+closed proof) and the second is stuck: rejected, as Lean rejects it.
+With `OfNat` not yet there the `0` is no literal, nothing is computed, the
+two are compared argument by argument, and the proofs `modeQ` and `x` of
+one proposition are equal: accepted.  No rule there reads the absence of a
+record as a licence; the two answers are two orders of the same rules, and
+with `Acc.rec` and proof irrelevance the order decides.  So the claim fails
+for a reason that no repair of a rule removes, and the gain was 3 s.  The
+ordinary path is not touched by this: there every declaration is checked
+with all accepted types, a type that was not accepted rejects the export,
+and a constant with no record is `unknown constant` where its type is asked.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
