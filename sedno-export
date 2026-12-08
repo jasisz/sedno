@@ -130,7 +130,11 @@ check)
   # the pages are found by that mark, and the page stands behind it)
   m=$(printf '\023')
   $SED -e "s#^/^ex|#/$m#" -e 's/^b xd$/b yd/' -e "s#^s//\\\\\$#s//$m\\\\#" "$d/nodes" > "$d/nodesf"
-  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" > "$d/kernelf"
+  # (the memo of types, dev/genm.sh, works after 1000 names; MEMO=all takes
+  # that condition away, for the tests: small declarations go through it too)
+  memo='/^#@NODES@$/b'
+  if [ "${MEMO:-}" = all ]; then memo='s/^\/{Q}@\[0-9\]\*\[1-9\]\[0-9\]\[0-9\]\[0-9\]\[^0-9\]\/{$/\/{Q}@\/{/'; fi
+  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "$memo" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" > "$d/kernelf"
   # (the names of variables are numbers of four digits there: half of such a
   # line is names.  A declaration that needs more than 9999 is run again by
   # the worker with seven digits, as in the other layout)

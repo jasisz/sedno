@@ -1814,6 +1814,12 @@ s/^\(w[hD]\)|\(\((A \)*\)\([$[-][^ ]*\) \([^;]*\);/ex|\4 ;wx|\1|\2|\5;/
 t top
 s/^=\([^;]*\);wx|\(w[hD]\)|\([^|;]*\)|\([^;]*\);/\2|\3\1\4;/
 t top
+# tM|TOKEN ;  stands behind the request for the type of one node token.
+# In the fast layout the type is
+# kept there for the next such request (fast.parts, dev/genm.sh); here it
+# only goes away
+s/^\(=[^;]*;\)tM|[^;]*;/\1/
+t top
 s/^wh|(A Nat.succ \([^;]*\);/wh|\1;L1|(A Nat.succ \1;/
 t top
 s/^=+\([0-9]*\) ;L1|[^;]*;/Na|\1|1;L8;/
