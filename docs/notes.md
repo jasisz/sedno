@@ -799,6 +799,26 @@ ordinary path is not touched by this: there every declaration is checked
 with all accepted types, a type that was not accepted rejects the export,
 and a constant with no record is `unknown constant` where its type is asked.
 
+**A memo of answers shared between declarations, as rules written by the
+run.**  Measured before building, on the log of every question of
+Init.Prelude (3.80 M steps).  A question may be shared only if its text
+says all of it: no name of a variable, and an answer that holds for every
+declaration.  Of the questions without a context mark, the equalities
+(12 % of the steps) are mostly of closures that hold names of the asking
+declaration (`eq|[:N=@0006 |[:N=@0007`), so they are not such questions.
+What is left is the type of a closed node, `ty|$:N`: 14.3 % of the steps if
+every declaration saw the answers of all before it.  It could stand in the
+node's line of its page, so a miss would cost nothing.  But an answer may
+only be used by a declaration that stands later than the one that found it
+(a hit skips the test that a constant is not used before it is declared),
+so the shares must be runs of the declaration order and a share sees the
+shares that ended before it began.  Simulated with four processes: 32 such
+shares save 9.6 % of the steps and end 2.6 % sooner than an even split
+without a memo, because shares in order are uneven (64 shares: 4.8 %, 128:
+6.1 %, each share loading the kernel once more, 0.15 s).  That is under a
+second of the check before the cost of writing and merging the answers.
+Not built.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
