@@ -2721,7 +2721,30 @@ t top
 # head the arguments are compared first (ls), and only if that fails both
 # are unfolded.  Neither has one: ew.
 # lw|S|T;  la/lb/lc find the heights;  ld|HS|HT|S|T;
-s/^=\([^|;]*\);l1|\([^|;]*\);/wh|\2;nd;l2|\1;/
+s/^=\([^|;]*\);l1|\([^|;]*\);/wh|\2;nd;l3|\1;/
+t top
+# Proof irrelevance before any unfolding (Lean asks it at the same place):
+# the first time a side has a definition at its head (lp; marks it), S's
+# type A is asked for; if A is a proposition, S and T are equal exactly
+# when T's type is A, and nothing is unfolded.  lm|HS|HT|S|T;  ln, lo the
+# same behind A, A's sort asked for in whnf
+s/^=\([^|;]*\);l3|\([^|;]*\);/lw|\2|\1;lp;/
+t top
+s/^lp;//
+t top
+s/^ld|||\([^;]*\);lp;/ew|\1;/
+t top
+s/^ld|\([^|;]*|[^|;]*\)|\([^|;]*\)|\([^|;]*\);lp;/ti|\2;lm|\1|\2|\3;/
+t top
+s/^=![^;]*;lm|/ld|/
+t top
+s/^=\([^|;]*\);lm|/ti|\1;ln|\1|/
+t top
+s/^=\([^|;]*\);ln|/wh|\1;lo|/
+t top
+s/^=!0 ;lo|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*|\([^|;]*\);/ti|\2;el|\1;/
+t top
+s/^=[^;]*;lo|[^|;]*|/ld|/
 t top
 s/^=\([^|;]*\);l2|\([^|;]*\);/lw|\2|\1;/
 t top
@@ -2793,7 +2816,16 @@ s/^ld|\([0-9]*\)7[0-9]*|\1[89][0-9]*|\([^|;]*\)|\([^|;]*\);/du|\3;nd;l2|\2;/
 t top
 s/^ld|\([0-9]*\)8[0-9]*|\1[9][0-9]*|\([^|;]*\)|\([^|;]*\);/du|\3;nd;l2|\2;/
 t top
-s/^ld|[0-9]*|[0-9]*|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^|;]*\)|\(\((A \)*\3[: ][^|;]*\);/ls|\1|\4;!K|lf|\1|\4;/
+s/^ld|[0-9]*|[0-9]*|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^|;]*\)|\(\((A \)*\3[: ][^|;]*\);/ls|\1|\4;!K|lF|\1|\4;/
+t top
+# (lF: the arguments are not equal: both are unfolded as below, and if
+# S and T are not equal then either, lG says so.  The fast layout remembers
+# such a pair when it mentions no variable and no named value, and answers
+# at once when it meets it again; Lean's kernel remembers failures at the
+# same place.  fast.parts)
+s/^lF|\([^|;]*\)|\([^|;]*\);/du|\1;nd;l5|\2;!K|lG|\1|\2;/
+t top
+s/^lG|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
 t top
 s/^ld|[0-9]*|[0-9]*|\([^;]*\);/lf|\1;/
 t top
@@ -2882,7 +2914,45 @@ s/^ew|(A \([^|;]*\)|(A \([^|;]*\);/sc|sp|n||||\1;ea|\2;!K|xs|(A \1|(A \2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);ea|\([^|;]*\);/sc|sp|n||||\3;eh|\1|\2;/
 t top
-s/^=\([^|;]*\)|\([^|;]*\);eh|\([^|;]*\)|\([^|;]*\);/eq|\3|\1;eq|\4|\2;/
+s/^=\([^|;]*\)|\([^|;]*\);eh|\([^|;]*\)|\([^|;]*\);/eQ|\4|\2;eS|\3|\1;/
+t top
+# eS|F|G;  two stuck applications, down the two spines from the last
+# argument, with no attempt of their own (Lean compares the heads and the
+# arguments once; eta and the rest are tried for the whole applications
+# only).  Each pair of arguments is first looked at (eQ): both reduced
+# without unfolding (eU, eV); a pair whose heads are two different constants
+# or literals is compared at once, since it is likely to refute the whole
+# cheaply (Bool.false and Bool.true, List.nil and List.cons); any other pair
+# waits behind the rest of the spine (eW) and is compared after it, the
+# first argument first.  Only the order differs: every pair is compared in
+# full unless an earlier one fails.
+s/^eS|\([^|;]*\)|\1;//
+t top
+s/^eS|(A \([^|;]*\)|(A \([^|;]*\);/sc|sp|n||||\1;eA|\2;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);eA|\([^|;]*\);/sc|sp|n||||\3;eB|\1|\2;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);eB|\([^|;]*\)|\([^|;]*\);/eQ|\4|\2;eS|\3|\1;/
+t top
+s/^eS|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;/
+t top
+s/^eQ|\([^|;]*\)|\1;//
+t top
+s/^eQ|\([^|;]*\)|\([^|;]*\);/wh|\1;nd;eU|\2;/
+t top
+s/^=\([^|;]*\);eU|\([^|;]*\);/wh|\2;nd;eV|\1;/
+t top
+s/^=\([^|;]*\);eV|\1;//
+t top
+s/^=\(\((A \)*\([^ (!#@|;:$[&"%?-][^ |;:]*\)[: ][^|;]*\);eV|\(\((A \)*\3[: ][^|;]*\);/eW|\4|\1;/
+t top
+s/^=\(\((A \)*[^ (!#@|;:$[&"%?-][^ |;:]*[: ][^|;]*\);eV|\(\((A \)*[^ (!#@|;:$[&"%?-][^ |;:]*[: ][^|;]*\);/lw|\3|\1;lp;/
+t top
+s/^=\([^|;]*\);eV|\([^|;]*\);/eW|\2|\1;/
+t top
+s/^eW|\([^;]*\);\(eS|[^;]*;\)/\2lw|\1;lp;/
+t top
+s/^eW|\([^;]*\);/lw|\1;lp;/
 t top
 s/^ew|\([^|;]*\)|\([^|;]*\);/xs|\1|\2;/
 t top
@@ -2919,6 +2989,10 @@ t top
 # xp|S|T;  structure eta: if S is C params fields for a structure-like I,
 # T must have S's type and each field i must equal (J I %i T)
 s/^xp|\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\([^|;]*\)|/en|\3;&/
+t top
+# (not when T is an application of the same constructor: its projections
+# are its arguments, and those were compared pair by pair just before)
+s/^F[^;]*{S [^|}]*|\([^|}]*\)|[^;]*;xp|\(\((A \)*\1[: ][^|;]*|\((A \)*\1[: ][^|;]*\);/xa|\2;/
 t top
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|\([^}]*\)}[^;]*;xp|\(\((A \)*\)\2\([: ][^|;]*\)|\([^|;]*\);/xt|\3\4|\5\2\7|\8|\1|\3;/
 t top

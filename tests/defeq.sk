@@ -101,6 +101,40 @@ theorem unit_rec_sort_zero : (pi (const PU 0) (app (app (app (const Eq 1) Nat) (
 --expect accept
 theorem unit_rec_sort_one : (pi (const PU 1) (app (app (app (const Eq 1) Nat) (app (app (app (const PU.rec 1 1) (lam (const PU 1) Nat)) Nat.zero) #0)) Nat.zero)) := (lam (const PU 1) (app (app (const Eq.refl 1) Nat) Nat.zero))
 
+-- two applications of one constructor: the pairs of arguments are looked at
+-- first, and a pair of different constructors is compared before the rest;
+-- every pair is still compared in full
+--expect reject
+theorem mk_last_differs : (app (app (app (const Eq 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) n1) Nat.zero)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) n1) (app Nat.succ Nat.zero))) := (app (app (const Eq.refl 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) n1) Nat.zero))
+--expect reject
+theorem mk_first_differs : (app (app (app (const Eq 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) Nat.zero) n1)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) (app Nat.succ Nat.zero)) n1)) := (app (app (const Eq.refl 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) Nat.zero) n1))
+--expect accept
+theorem mk_first_reduces : (app (app (app (const Eq 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) (app (app Nat.add n1) Nat.zero)) Nat.zero)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) n1) Nat.zero)) := (app (app (const Eq.refl 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) n1) Nat.zero))
+--expect reject
+theorem mk_first_other : (app (app (app (const Eq 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) n1) Nat.zero)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) n2) Nat.zero)) := (app (app (const Eq.refl 1) (app (app (const Prod 0 0) Nat) Nat)) (app (app (app (app (const Prod.mk 0 0) Nat) Nat) n1) Nat.zero))
+-- (two proofs by different constructors are still one proof)
+--expect accept
+inductive POr 0 : (sort 0) | POr.inl : (pi (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) POr) | POr.inr : (pi (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) POr)
+--expect accept
+axiom hq : (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero)
+--expect accept
+axiom fp : (pi POr Nat)
+--expect accept
+theorem args_proofs : (app (app (app (const Eq 1) Nat) (app fp (app POr.inl hq))) (app fp (app POr.inr hq))) := (app (app (const Eq.refl 1) Nat) (app fp (app POr.inl hq)))
+-- proof irrelevance before unfolding: two proofs named by definitions
+--expect accept
+def pa : (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) := (app (app (const Eq.refl 1) Nat) Nat.zero)
+--expect accept
+def pb : (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero) := hq
+--expect accept
+theorem proofs_by_name : (app (app (app (const Eq 0) (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero)) pa) pb) := (app (app (const Eq.refl 0) (app (app (app (const Eq 1) Nat) Nat.zero) Nat.zero)) pa)
+--expect accept
+def da : Nat := Nat.zero
+--expect accept
+def db : Nat := (app Nat.succ Nat.zero)
+--expect reject
+theorem data_by_name : (app (app (app (const Eq 1) Nat) da) db) := (app (app (const Eq.refl 1) Nat) da)
+
 -- projections out of a proposition: only proofs
 --expect accept
 inductive PAnd 2 : (pi (sort 0) (pi (sort 0) (sort 0))) | PAnd.intro : (pi (sort 0) (pi (sort 0) (pi #1 (pi #1 (app (app PAnd #3) #2)))))

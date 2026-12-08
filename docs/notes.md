@@ -550,6 +550,66 @@ From the ndjson file with 4 GNU processes: 127 blocks of inductive types and
 1,838 declarations accepted, `check` 33 to 39 s (36 s before, with the six
 rejected).  Tests: 291 + 105 on GNU and BSD sed.
 
+### Equality: one pass over the arguments, proofs first, failures kept
+
+`bugs/str-lit-utf8-bad` of the Arena (a false statement: the literal "é"
+against `String.ofList` of the characters 195 and 169, its bytes) ran
+without end, and so did `perf/refute-cheap-last` and
+`perf/irrelevance-before-evaluation`.  The literal is read rightly; what
+ran was the refutation.  Five things; the first, third, fourth and fifth
+are what Lean's kernel does, the second is an order of our own:
+
+- Two stuck applications were compared as function against function and
+  argument against argument, and the function parts went through `eq`
+  again, each with its own attempt at eta and the rest (`!K|xs`): an
+  application of n arguments tried all of that n times.  Now the spines are
+  walked once (`eS`); eta, unit-like types and proof irrelevance are tried
+  for the whole applications only.
+- On the way each pair of arguments is looked at (`eQ`): both reduced
+  without unfolding; a pair whose heads are two different constants or
+  literals (`Bool.false` and `Bool.true`, `List.nil` and `List.cons`) is
+  compared at once, any other waits until the spine is done.  Only the
+  order changes: every pair is still compared in full unless an earlier one
+  fails.
+- Structure eta is not tried between two applications of the same
+  constructor: the projections of the one are its arguments, which were
+  just compared with the other's.
+- Proof irrelevance before unfolding: the first time a side has a
+  definition at its head, its type is asked for; if that is a proposition,
+  the two are equal exactly when the other has the same type, and nothing
+  is unfolded (`lp`, `lm`, `ln`, `lo`).
+- When the arguments of one definition on both sides are not equal and the
+  two unfolded are not equal either, the pair is remembered in the line's
+  head (`{n S|T}`, fast layout) if it mentions no variable and no named
+  value, and the same pair fails at once the next time (`lF`, `lG`).  A
+  pair with a named value is not kept: the same value gets a new name each
+  time it is put into a closure, so the text would not come again.
+
+Unfolding the head before comparing the arguments (never the arguments
+first) was measured and is not built: `perf/discarded-argument` and
+`-match` pass in 2 s with it, and Init.Prelude does not end (275 of 1,838
+declarations in 900 s).
+
+| all of the Arena's `init-prelude`, one GNU process | instructions | time |
+|---|---|---|
+| before | 1,273.8 G | 116 s |
+| proof irrelevance before unfolding alone | 1,326.5 G | 116 s |
+| all of the above | 1,211.8 G | 104 s |
+
+| test of the Arena (4 GNU processes, limit 40 s) | before | after |
+|---|---|---|
+| `perf/irrelevance-before-evaluation` | no verdict | accepted, 1 s |
+| `perf/refute-cheap-last` (bad) | no verdict | rejected, 1 s |
+| `bugs/str-lit-utf8-bad` | no verdict in 300 s | no verdict in 900 s |
+| `perf/discarded-argument`, `-match`, `repeated-subproblem` | no verdict | no verdict |
+
+`str-lit-utf8-bad` is still open.  After the lists are found different both
+`String.ofList` are unfolded and the bytes of both sides computed, and on
+the way `Char.val c`, `UInt32.toNat ..` and the like are compared again and
+again with `c` under a new name each time: the memory of failures does not
+see them.  It needs names that are given once for one value, or a memory
+of equalities that looks through names.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
@@ -584,7 +644,8 @@ rejected).  Tests: 291 + 105 on GNU and BSD sed.
   `raw.sed` the mangling is one to one now (`_` before `q b k Q B x u d` is
   written `_x95`, a digit that starts a string component `_dN`;
   `tests/export2/names_one_to_one.ndjson`).
-- A memo of `wh` for closed tokens (measured, see above) and one of `eq`.
+- A memo of `wh` for closed tokens (measured, see above) and one of `eq`
+  (failures of closed pairs under one definition are kept, nothing else).
 - Init beyond Init.Prelude: see below; the size is the wall.
 
 ### Init beyond Init.Prelude
