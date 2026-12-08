@@ -3988,26 +3988,72 @@ s/^kE|\([^;]*\);\(.*{_S \([^}]*\)}.*\)$/kF|\1{S \3};\2/
 t top
 s/^kE|/kF|/
 t top
-s/^kF|\([^;]*\);\(.*{_K \([^}]*\)}.*\)$/vf|\1{K \3};\2/
+s/^kF|\([^;]*\);\(.*{_K \([^}]*\)}.*\)$/v8|\1{K \3};\2/
 t top
-s/^kF|/vf|/
+s/^kF|/v8|/
+t top
+# (a block with auxiliary types: what the checks left in the local context
+# is dropped first, all but the records that the rules below read ({_1} to
+# {_9}, {_v}); the entries are written back on a line half as long)
+/^v8|/{
+/{_5 [1-9]/{
+s/{_[^1-9v}][^}]*}//g
+s/{x [^}]*}//g
+}
+}
+s/^v8|/vf|/
 t top
 # vf|ENTRIES;  what the block declares.  For each auxiliary type ({_6}, then
 # {_7} while it is done): its recursor takes its name of the export (v0);
 # the type and its constructors are not declared; every use of the type or
 # of a constructor, applied to the parameters, is put back (vg: the
 # arguments are split off, vk puts them into As for the parameters).
-s/^vf|\([^;]*\);\(.*\){_6 \([^}]*\)}\(.*\)$/v0|\1;\2\4{_7 \3}/
+s/^vf|\([^;]*\);\(.*\){_6 \(\([^|}]*\)|\([^|}]*\)|[^}]*\)}\(.*\)$/v0 \4 \5|\1;\2\6{_7 \3}/
 t top
-s/^\(v0|[^;]*[ |]\)\([^ |};:]*\)\.rec\([:| ][^;]*;.*{_7 \2|\([^|}]*\)|\)/\1\4\3/
+# (v0 AUX REC|ENTRIES;  the name of the auxiliary type and of its recursor
+# stand in front.  What may be a use of AUX is found by the shape of its
+# name, which costs by the length of the entries but needs no remembered
+# text; its name goes to the front and is compared there with AUX, on a few
+# bytes (va, vc, vr), and the entries are changed where the mark \001 is left
+# (vb, vh, vs).  A name of that shape that is not AUX (another auxiliary
+# type, or a constructor whose own name ends so) gets the mark \003 where
+# the rule that found it looks and no other does: behind the name before
+# .rec, behind the first field of an entry, behind the C of a constructor's
+# entry.  The marks go when this type is done.)
+s/^v0 \([^|]*\)|\([^;]*[ |]\)\([^ |};:(]*\._n[0-9][0-9]*\)\.rec\([:| ]\)/va \1|\3|\2\4/
 t top
-s/^\(v0|[^;]*\){[aIij] \([^|}]*\)\(|[^}]*\)\{0,1\}}\([^;]*;.*{_7 \2|\)/\1\4/
+s/^va \(\([^ ]*\) [^|]*\)|\2|/vb \1|/
 t top
-s/^\(v0|[^;]*\){a \(\([^|}]*\)\.[^|}]*\)|[^}]*}{C \2|\3}\([^;]*;.*{_7 \3|\)/\1\4/
+s/^va \([^|]*\)|\([^|]*\)|\([^]*\)/v0 \1|\3\2.rec/
 t top
-s/^v0|\([^;]*{R \([^|}]*\)|[^|}]*|\)[^}]*\(}[^;]*;.*\){_7 \(\([^|}]*\)|\2|\([^|}]*\)|[^}]*\)}/vf|\1\6\3{_9 \4}/
+s/^vb \([^ ]* \([^|]*\)\)|\([^]*\)/v0 \1|\3\2/
 t top
-s/^v0|.*/REJECT: the recursor of an auxiliary type is missing/
+s/^v0 \([^|]*\)|\([^;]*\){\([aIij]\) \([^|}]*\._n[0-9][0-9]*\)\([|}]\)/vc \1|\4|\2{\3 \4\5/
+t top
+s/^vc \(\([^ ]*\) [^|]*\)|\2|/vh \1|/
+t top
+s/^vc \([^|]*\)|\([^|]*\)|\([^]*\){\([aIij]\) [^|}]*/v0 \1|\3{\4 \2/
+t top
+s/^vh \([^|]*|[^]*\){[^}]*}/v0 \1/
+t top
+s/^v0 \([^|]*\)|\([^;]*\){a \([^|}]*\)|\([^}]*\)}{C \([^|}]*\)|\([^|}]*\._n[0-9][0-9]*\)}/vr \1|\3|\5|\6|\2{a \3|\4}{C \5|\6}/
+t top
+s/^\(vr [^|]*|[^|]*\(|[^|]*\)\{0,2\}\)/\1/
+t top
+s/^vr \(\([^ ]*\) [^|]*\)|\(\2\.[^|]*\)|\3|\2|/vs \1|/
+t top
+s/^vr \([^|]*\)|[^|]*|[^|]*|[^|]*|\([^]*\)\({a [^}]*}{C\)/v0 \1|\2\3/
+t top
+s/^vs \([^|]*|[^]*\){[^}]*}{[^}]*}/v0 \1/
+t top
+s/^v0 [^|]*|\([^;]*{R \([^|}]*\)|[^|}]*|\)[^}]*\(}[^;]*;.*\){_7 \(\([^|}]*\)|\2|\([^|}]*\)|[^}]*\)}/vv|\1\6\3{_9 \4}/
+t top
+s/^v0 .*/REJECT: the recursor of an auxiliary type is missing/
+t top
+/^vv|/{
+s///g
+}
+s/^vv|/vf|/
 t top
 /{_9 /s/^vf|/vg|/
 t top

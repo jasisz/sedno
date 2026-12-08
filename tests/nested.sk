@@ -55,3 +55,10 @@ inductive ViaIndex 0 : (sort 0) | ViaIndex.mk : (pi (app (const Ix 0) ViaIndex) 
 -- a recursor of the block may not be taken twice
 --expect reject
 inductive Tree 0 : (sort 1) | Tree.node : (pi (app (const List 0) Tree) Tree)
+-- a constructor whose own name ends as an auxiliary type's does (._n3): its
+-- copy in the block is taken for a use of an auxiliary type and the block is
+-- rejected (never accepted wrongly; no export of Lean has such a name)
+--expect accept
+inductive NJ 1 : (pi (sort 1) (sort 1)) | NJ.C._n3 : (pi (sort 1) (pi #0 (app NJ #1)))
+--expect reject
+inductive NX 0 : (sort 1) | NX.mk : (pi (app NJ NX) NX)

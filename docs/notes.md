@@ -806,6 +806,50 @@ GNU and on BSD sed.  A run of an earlier quarter costs a share 40 ms with
 86 of its 1000 nodes needed; that, and the shares being equal, is why the
 last share ends at twice the time of the first.
 
+### The auxiliary types written back on a short line
+
+`Lean.Syntax` alone in its round of `pre` took 2.8 s and 2.2 GB for a
+moment.  A profile by command (`dev/sedprof.patch`): 80 % of it was seven
+rules of the write-back of a nested block, and of these the rules of `v0`
+were the most: `AUX.rec` and the entries of an auxiliary type were found by
+a back-reference from the entries to the record `{_7 AUX|..}` at the far
+end of a line of 21 KB, 16 to 32 ms each time, 45 times.
+
+- Before the write-back the local context is cut down to the records that
+  the rules of the write-back read (`{_1}` to `{_9}`, `{_v}`): 11.8 KB of
+  the 21 KB were records of the checks before, read by nothing after.
+- `v0` has the name of the auxiliary type in front (`v0 AUX REC|ENTRIES;`).
+  What may be a use of it is found by the shape of an auxiliary name
+  (`._n` and digits), with no remembered text; the name found goes to the
+  front and is compared with AUX there, and the entries are changed where
+  a mark was left.  A name of that shape that is not AUX gets a mark so
+  that it is not found again, in a place where only the rule that set it
+  looks; the marks go when the type is done.
+
+A review (Codex) of the first version found a case where a mark hid an
+entry from another rule: a constructor whose own name ends in `._n3`.  Such
+a block is rejected a step later as it was before (the uses of auxiliary
+types are found by the same shape; `tests/nested.sk`), and the marks no
+longer stand in each other's way.  The second review compared 1,728 states
+of old and new rules on both seds and found no difference.
+
+| `Lean.Syntax`, one GNU process | before | cut context | and `v0` in front |
+|---|---|---|---|
+| time | 2.77 s | 1.80 s | 1.17 s |
+| instructions | 38.2 G | 23.7 G | 17.0 G |
+| peak memory | 2,193 MB | 1,248 MB | 679 MB |
+
+`pre` of the Arena's `init-prelude`, 4 GNU processes: 10.0 s -> 8.7 s; the
+entries of the 127 types are the same byte for byte.  Left in that round:
+the rules that put each use of an auxiliary type back (`v6`, `vk`: 86 uses,
+6 ms each, every one a pass over the entries with groups).  The round of
+`Lean.ParserDescr` (1.8 s) is the walk that binds the variables of its
+recursor's rules (28 walks; the step that looks a variable up in the list,
+a back-reference within the head of the line, is 467 us, 586 times).  And
+every round costs 0.2 s whatever
+it checks (0.16 s to load the kernel with the pages of all nodes): the
+twelve rounds are 2.5 s of the 8.7.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
