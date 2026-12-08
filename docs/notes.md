@@ -360,21 +360,50 @@ The test suites (266 cases; 15 exports, each run three times) pass on both seds.
 A malformed export (a node that refers to a later node, `order.sed`; a name
 declared twice, `dup.sed`) is rejected as a whole.
 
+### Closures hold only the variables a node uses
+
+A closure `[:N=v1=v2..` used to carry the value of every variable in scope,
+and opening a node copied the whole list to each child.  Now `lbr.sed` marks
+for each node which of the enclosing variables it uses (a mask, innermost
+first), and a child takes only its own: the first K values by one rule for
+the count (`dev/genx.sh`, `dev/genxf.sh`: one rule for each count 00..99),
+then the others each by its place in the node's list.  The body of a binder
+that does not use its variable gets no value for it.  A closed node carries
+nothing.  A node with a hundred or more values goes through a general loop
+in the run layout; the fast layout rejects it.
+
+All of Init.Prelude in one GNU process (M2, the same machine and export):
+
+| | instructions | time | peak memory |
+|---|---|---|---|
+| every variable in scope | 4,202 G | | |
+| used variables only | 1,299 G | 133 s | 703 MB |
+
+`Trans.noConfusion` 35.2 G, `Pow.noConfusion` 4.72 G.  The verdicts are the
+same (1,822 accepted).  The masks of `lbr.sed` were compared with an
+independent reference on the whole export; the general loop was run by
+lowering its threshold from 100 to 2 in a copy (the same `pre` verdicts).
+
+End to end with 4 GNU processes, load average 11 to 13: `build` 16 s, `pre`
+14 s, `check` 44 s, 74 s together.  The Arena's limit for init-prelude is
+40 s.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
   parameters of the outer type (`List (Nat -> T)`): rejected, never accepted
   (neither occurs in the first 130,000 lines of Init).
 - A memo of types only (it turns itself on, see above); none of normal forms or of equalities.
-- The next speed step is structural: an environment shared by the tokens of
-  a closure.  Now `[:17=v1=v2..` carries its values, and opening a node
-  copies them to each child (a substitution with groups over the whole
-  list).  With the values of a closure stored once under a name (in the
-  hold space, as named values are) a token would be `[:17=E0042` and
-  opening a node would add one short entry.  This changes the scanner
-  (`sc|in`, `sc|ab`), gc and the delta rules, so it is a rewrite of the
-  token layer, not a patch.
-- The fast layout rejects a closure with more than 99 values.
+- A closure still carries its values in the token, and opening a node
+  copies a child's share to it; an environment stored once under a name
+  would make that one short entry.
+- The fast layout rejects a node that uses more than 99 of the variables
+  in scope (`bin/arena-run` declines such an export).
+- Structure eta on the major premise of a recursor: only for a type with
+  one constructor and no fields.
+- A record of the export that no rule reads rejects the whole export
+  (`bin/arena-run` declines it): an inductive record outside its block
+  is one.
 - The lost-name bug of `t1` in the fast layout (fixed) has no small test of
   its own: it needs a slice of an export that shows it.  (The second run
   with names of seven digits has one now: `test-export.sh` runs every
@@ -441,6 +470,49 @@ nodes, 50 times this prefix):
 The first 260,000 lines (234,757 nodes, 197 blocks of inductive types):
 `build` 83 s (35 s for half of it: the loose ranges), `pre` 50 s, all 197
 blocks accepted; `check` was not run on it.
+
+`check` of the 260,000 lines, before closures held used variables only
+(6 processes, 120 s a declaration, load average up to 45): 3,336 accepted,
+5 rejected falsely, 17 without a verdict, of 3,358; 2,442 s; peak 983 MB.
+The five: `Nat.Internal.Linear.Poly.denote_reverse`,
+`Nat.Internal.Linear.ExprCnstr.denote_toNormPoly`,
+`List.toList_data_toByteArray`, `String.toByteArray_push`,
+`String.utf8ByteSize_empty`.  The last is a String literal as the major
+premise of a recursor: it was expanded and not reduced further
+(`String.ofList` is a definition).  The others are open.
+
+### The small tests of the Lean Kernel Arena
+
+`bin/arena-run FILE [JOBS]` is the Arena's entry: it builds, pre-checks and
+checks one export in a temporary directory and exits 0 (accepted), 1
+(rejected) or 2 (declined).  It declines what Sedno does not read or hold
+(a record no rule reads, more than 99 values in a closure, `not supported`,
+a missing verdict); a rejection next to a decline is a decline.
+
+All tests of the Arena outside `tests/perf` and the libraries (193 exports;
+GNU sed, 4 at a time, one process each, 120 s a test, load average 6 to 25):
+
+| | good (103) | bad (90) |
+|---|---|---|
+| right verdict | 103 | 88 |
+| declined | 0 | 1 |
+| no verdict in 120 s | 0 | 1 |
+| wrong verdict | 0 | 0 |
+
+Declined: `other/orphan-ctor` (a record of an inductive type that is not
+read).  No verdict: `bugs/str-lit-utf8-bad`.  On the way to this table the
+tests found two wrong accepts, both fixed: `Nat.log2` of a literal was
+computed by name whatever `Nat.log2` was declared as, and a literal had the
+type `Nat` or `String` whatever those were (`def Nat : Prop := False`).  An
+export with records no rule reads was accepted without them; it is
+rejected as a whole now.
+
+`tests/perf` (44 exports, each alone with 4 processes and the test's own
+limit of 40 to 360 s, load average 5 to 20): 11 of 34 good ones accepted, 1
+of 10 bad ones rejected, 32 without a verdict in the limit, no wrong
+verdict.  `beta-ladder` and `let-ladder` (2,000 binders, a body that uses
+all of them) do not get through `build` in 300 s: the masks of `lbr.sed`
+are quadratic there, and the fast layout holds 99 values.
 
 ## Running
 
@@ -592,8 +664,8 @@ three recursors are accepted, and with them all of Init.Prelude (`tests/nested.s
 ### Nat arithmetic in sed
 
 Literals are decimal tokens `+123`. `Nat.succ`, `add`, `sub`, `mul`, `div`,
-`mod`, `gcd`, `beq`, `ble`, `land`, `lor`, `xor`, `shiftLeft`, `shiftRight`,
-`pow` computes when their arguments reduce to literals. This is
+`mod`, `gcd`, `beq`, `ble`, `land`, `lor`, `xor`, `shiftLeft`, `shiftRight` and
+`pow` compute when their arguments reduce to literals. This is
 schoolbook decimal arithmetic, one digit at a time: a digit becomes that many
 `i`s and a sum is counted off by tens. There is long multiplication and long
 division. Bitwise operations convert to binary by halving, and back by
