@@ -1328,6 +1328,47 @@ and found no difference.  What is left of the requests comes from terms
 that are text already (the value of a `wh` asked again, types spelled out
 by the environment) and from `lw`, which asks for two heights.
 
+### `build`: the pages and the rules in pieces side by side
+
+Three passes of `build` (and one of `pre`) ran as one process while the
+other processors waited: the pages of nodes (two `trie.sed`, one for the
+kernel and one for the walk of `gendelta`, 1.9 s for `init-prelude`), the
+rules of the environment (`gendelta.sed` and `genenv.sed`, 0.5 s) and the
+pages of the environment (`mkenv`, in `build`'s place for `check` and at
+the end of `pre`).
+
+- `trie.sed` nests the pages by the number of digits of a key and then by
+  its digits.  So the nodes are dealt out into one file for the numbers of
+  up to three digits and one for each first digit of each longer length;
+  the pages of each file are written by themselves, four files at a time,
+  and put one behind the other, with the two lines that open the block of
+  a length and the two that close it written once.  The same for the keys
+  of the environment, by their first digit.  A line that does not read as
+  a node, and the nodes go through one `trie.sed` as before.
+- A line of `entries0` is an entry by itself: four shares of the lines go
+  through `gendelta.sed` and `genenv.sed` each, and the outputs are put
+  one behind the other.
+- The declarations (their task lines, entries, weights and places) are
+  begun before the nodes are parsed and not after; the two tables of names
+  and of levels are written side by side.
+- The weights are put together without a back-reference (a declaration's
+  own line is marked to sort first among those with its number).
+- `lbr.sed` takes four places of two masks in a step, both where a node's
+  set is the union of its children's and where a child's set is written as
+  a choice among the node's values (15 % fewer instructions for a run of
+  1,000 nodes of `init-prelude`).
+
+Every file that `build` and `pre` leave is the same, byte for byte, for
+`init-prelude` and for the 37 exports of the tests, with GNU sed and with
+BSD sed.  `build` of `init-prelude`, five runs each in turn, load 6 to 7:
+8.5 to 9.2 s (median 8.7) before, 7.8 to 8.5 s (median 8.0) after.
+
+Tried and dropped: `raw.sed` in four shares (`split` by lines costs 0.45 s
+for the 65,000 lines of the export on macOS, as much as `raw.sed` itself;
+the 0.4 s that the same `split` costs for the runs of `lbr` are still
+there), and a test of the references of each run in place of `order.sed`
+(1.7 s of processor time against 1.4 s).
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later

@@ -20,9 +20,29 @@ cmd=$1
 # the environment rules of env0 and env1 as a trie by the last characters of
 # the name (envkey.sed, trie.sed, envaddr.sed); rules whose name has no key
 # follow the trie
+# (trie.sed nests the rules by the digits of the key: the rules of each first
+# digit are written by themselves, side by side, and put one behind the
+# other inside the two lines that open the trie and the two that close it,
+# which is the trie that one trie.sed writes for all of them)
 mkenv() {
   cat "$d/env0" "$d/env1" | $SED -f "$here/envkey.sed" > "$d/env.keyed"
-  { echo 'P en|'; $SED '/^X /d' "$d/env.keyed" | sort -s -k1,1; } | $SED -n -f "$here/trie.sed" | $SED -f "$here/envaddr.sed" > "$d/envtrie"
+  et="$d/et"; rm -rf "$et"; mkdir "$et"
+  $SED '/^X /d' "$d/env.keyed" | sort -s -k1,1 | $SED -n -e "/^0/w $et/k0" -e "/^1/w $et/k1" -e "/^2/w $et/k2" -e "/^3/w $et/k3" -e "/^4/w $et/k4" \
+    -e "/^5/w $et/k5" -e "/^6/w $et/k6" -e "/^7/w $et/k7" -e "/^8/w $et/k8" -e "/^9/w $et/k9"
+  ep=
+  for k in "$et"/k?; do
+    [ -s "$k" ] || continue
+    { echo 'P en|'; cat "$k"; } | $SED -n -f "$here/trie.sed" > "$k.t" & ep="$ep $!"
+  done
+  [ -z "$ep" ] || wait $ep
+  { first=1
+    for k in "$et"/k?; do
+      [ -s "$k" ] || continue
+      if [ -n "$first" ]; then $SED 2q "$k.t"; first=; fi
+      $SED 1,2d "$k.t" | $SED -e '$!N' -e '$!{' -e P -e D -e '}' -e '$d'
+    done
+    if [ -z "$first" ]; then echo '}'; echo '}'; fi; } | $SED -f "$here/envaddr.sed" > "$d/envtrie"
+  rm -rf "$et"
   $SED -n -e '/^X /!d' -e 's/^X //' -e "y/$(printf '\001')/\n/" -e p "$d/env.keyed" >> "$d/envtrie"
 }
 # a worker of check: its sed reads the lines from a pipe (in.N) and writes
@@ -78,18 +98,13 @@ build)
   trap 'kill $(jobs -p) 2>/dev/null; exit 143' INT TERM HUP
   $SED -n -f "$here/raw.sed" "$f" > "$d/raw"
   for t in N L; do
-    { echo "P $t"; $SED -n "/^$t[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trie$t"
+    { echo "P $t"; $SED -n "/^$t[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trie$t" &
   done
+  wait
   $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
-  $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed"
-  # a node that refers forward (order.sed) is looked for beside the rest
-  $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.order" &
-  # (and the names that each node can make the kernel ask for: the first
-  # step of "declared before used", see the end of pre)
-  # (a list gets its name only when the sed that wrote it has ended well: a
-  # list that is not whole must not be read as one, see beforeok.sed)
+  # (the two lists of "declared before used" get their names when they are
+  # whole, see below: none is left from a build before)
   rm -f "$d/ord.r" "$d/ord.t"
-  { $SED -n -f "$here/beforerefs.sed" "$d/nodes.parsed" > "$d/ord.r.part" && mv "$d/ord.r.part" "$d/ord.r"; } &
   # the declarations, their task lines and entries, beside the nodes too
   (
   $SED -e '/^[NL][0-9]/d' -e '/^axiom E/d' "$d/raw" | $SED -f "$d/resolve.sed" > "$d/decls"
@@ -116,9 +131,11 @@ build)
   $SED -n -e '/^[NL][0-9]/d' -e '/^H /d' -e '/^--/d' -e '/^axiom E/{' -e 's/./i/g' -e H -e d -e '}' -e x -e 's/\n//g' -e p -e 's/.*//' -e x "$d/raw" > "$d/weights.own"
   { paste -d' ' "$d/places" "$d/weights.own" | $SED = | $SED -e 'N' -e 's/\n/ /' -e '/^[0-9]* - /d' -e 's/^\([0-9]*\) \([0-9]*\) \(.*\)$/\2 2 \1 \3/'
     $SED = "$d/tasks" | $SED -e 'N' -e 's/\n/ /' | $SED -f "$here/weigh.sed"; } | sort -k1,1nr -k2,2nr -k3,3nr |
-    $SED -n -e '/^[0-9]* 2 /{' -e 's/^[0-9]* 2 [0-9]* //' -e h -e d -e '}' -e 's/^[0-9]* 1 \([0-9]*\)$/\1 /' -e G -e 's/\n//' -e p > "$d/weights.of"
-  { $SED = "$d/weights.own" | $SED -e 'N' -e 's/\n/ /'; cat "$d/weights.of"; } | sort -k1,1n |
-    $SED -e ':a' -e '$!N' -e 's/^\([0-9]*\) \(.*\)\n\1 /\1 \2/' -e 't a' -e 'P' -e 'D' | $SED 's/^[0-9]* //' > "$d/weights"
+    $SED -n -e '/^[0-9]* 2 /{' -e 's/^[0-9]* 2 [0-9]* //' -e h -e d -e '}' -e 's/^[0-9]* 1 \([0-9]*\)$/\1 1 /' -e G -e 's/\n//' -e p > "$d/weights.of"
+  # (a declaration's own line, marked 0, comes first of the lines with its
+  # number; the others, marked 1, are put behind it until the next 0)
+  { $SED = "$d/weights.own" | $SED -e 'N' -e 's/\n/ 0 /'; cat "$d/weights.of"; } | sort -k1,1n -k2,2n |
+    $SED -n -e '/^[0-9]* 0 /{' -e x -e 's/\n//g' -e '1!p' -e x -e 's/^[0-9]* 0 //' -e h -e 'b e' -e '}' -e 's/^[0-9]* 1 //' -e H -e ':e' -e '$!d' -e x -e 's/\n//g' -e p > "$d/weights"
   # (the task lines in that order, most first, for check)
   a=$(printf '\001')
   paste -d "$a" "$d/weights" "$d/tasks" | sort -r | $SED "s/^[^$a]*$a//" > "$d/tasks.sorted"
@@ -132,6 +149,14 @@ build)
   paste -d' ' "$d/places" "$d/tasks" > "$d/ord.in" && $SED -n -f "$here/before.sed" "$d/ord.in" > "$d/ord.t.part" && mv "$d/ord.t.part" "$d/ord.t"
   rm -f "$d/ord.in"
   ) &
+  $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed"
+  # a node that refers forward (order.sed) is looked for beside the rest
+  $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.order" &
+  # (and the names that each node can make the kernel ask for: the first
+  # step of "declared before used", see the end of pre)
+  # (a list gets its name only when the sed that wrote it has ended well: a
+  # list that is not whole must not be read as one, see beforeok.sed)
+  { $SED -n -f "$here/beforerefs.sed" "$d/nodes.parsed" > "$d/ord.r.part" && mv "$d/ord.r.part" "$d/ord.r"; } &
   # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
   # the last three digits of its number): each run sees the pages of those before
   w="$d/lbr"; rm -rf "$w"; mkdir "$w"; split -a 4 -l 1000 "$d/nodes.parsed" "$w/run."
@@ -200,16 +225,66 @@ build)
   rm -rf "$w"
   # the pages of nodes: for the kernel (gennodes) and, in the general form, for
   # the walk of gendelta (genwalk); the two are written side by side
-  { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
-  { echo 'Q ex|'; $SED -f "$here/gennodes.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
-  wait
+  # (trie.sed nests the pages by the number of digits of a node's number and
+  # then by its digits, so the nodes are dealt out by these: one file for
+  # the numbers of up to three digits, and one for each first digit of each
+  # longer length.  Each file's pages are written by themselves, four files
+  # at a time; put one behind the other, with the two lines that open the
+  # block of a length and the two that close it once for the length, they
+  # are the pages as one trie.sed writes them for all nodes.  A line that is
+  # no node, or a number that is not read so, and the nodes go through as
+  # one file.)
+  w="$d/pg"; rm -rf "$w"; mkdir "$w"
+  { echo '/^decl|axiom|E[0-9]*||.* |;$/!b bad'
+    echo '/^decl|axiom|E[0-9]\{1,3\}||/{'; echo "w $w/c.0"; echo d; echo '}'
+    for n in 4 5 6 7 8; do
+      echo "/^decl|axiom|E[1-9][0-9]\\{$((n-1))\\}||/{"
+      for f in 1 2 3 4 5 6 7 8 9; do echo "/^decl|axiom|E$f/{"; echo "w $w/c.$n.$f"; echo d; echo '}'; done
+      echo '}'
+    done
+    echo ':bad'; echo "w $w/bad"; } > "$w/deal.sed"
+  $SED -n -f "$w/deal.sed" "$d/nodes.lbr"
+  if [ -s "$w/bad" ] || [ ! -s "$w/c.0" ]; then
+    { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
+    { echo 'Q ex|'; $SED -f "$here/gennodes.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
+    wait
+  else
+    (cd "$w" && for c in c.*; do if [ -s "$c" ]; then echo "$c"; fi; done > list &&
+      xargs -P 4 -n 1 sh -c 'for g in gennodes genwalk; do { echo "Q ex|"; "$0" -f "$1/$g.sed" "$2"; } | "$0" -n -f "$1/trie.sed" > "$2.$g"; done' "$SED" "$here" < list)
+    for g in gennodes genwalk; do
+      { cat "$w/c.0.$g"
+        for n in 4 5 6 7 8; do
+          first=1
+          for c in "$w"/c.$n.?; do
+            [ -s "$c" ] || continue
+            if [ -n "$first" ]; then $SED 2q "$c.$g"; first=; fi
+            $SED 1,2d "$c.$g" | $SED -e '$!N' -e '$!{' -e P -e D -e '}' -e '$d'
+          done
+          if [ -z "$first" ]; then echo '}'; echo '}'; fi
+        done; } > "$w/$g" &
+    done
+    wait
+    mv "$w/gennodes" "$d/nodes"; mv "$w/genwalk" "$d/nodes.walk"
+  fi
+  rm -rf "$w"
   # (a record that was not read, a name or a level that is missing: the
   # export is rejected as a whole)
   { cat "$d/bad.order" "$d/bad.entries"; $SED 's/^-- */REJECT: /' "$d/unsupported"; } > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
   # delta: each definition's value down its lambdas and the head of its body
   # (gendelta.sed, on the pages of nodes); genenv.sed writes the rules
   $SED "/^#@NODES@\$/r $d/nodes.walk" "$here/gendelta.sed" > "$d/gendelta.sed"
-  $SED -f "$d/gendelta.sed" "$d/entries0" | tee "$d/entries0d" | $SED -f "$here/genenv.sed" > "$d/env0"
+  # (a line of entries0 is an entry by itself: four shares of the lines, each
+  # through its own two seds, and their outputs one behind the other)
+  w="$d/dl"; rm -rf "$w"; mkdir "$w"
+  split -a 1 -l $(( ($(wc -l < "$d/entries0") + 3) / 4 + 1 )) "$d/entries0" "$w/e."
+  for c in "$w"/e.?; do
+    [ -f "$c" ] || continue
+    { $SED -f "$d/gendelta.sed" "$c" | tee "$c.d" | $SED -f "$here/genenv.sed" > "$c.v"; } &
+  done
+  wait
+  : > "$d/entries0d"; : > "$d/env0"
+  for c in "$w"/e.?; do [ -f "$c" ] || continue; cat "$c.d" >> "$d/entries0d"; cat "$c.v" >> "$d/env0"; done
+  rm -rf "$w"
   ;;
 pre)
   d=$2; jobs=${3:-4}
