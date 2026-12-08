@@ -255,6 +255,24 @@ the next thing to build.  `wh` under `nd` cannot use one as it is: there
 earlier.  Init.Prelude gives the same verdicts with the memo from the first
 name on (`MEMO=all`), and `test-export.sh` runs every export both ways.
 
+The 1000 names are a fixed threshold, and the owner's rule is that a
+threshold must regulate itself and hold at a quarter and at four times its
+value.  This one is known only at a tenth and at ten times (the table), and
+fails at both ends.  Two signals measured in its place, neither built:
+
+- credit earned by hits (an entry written takes one unit, an entry found
+  gives 4, 16 or 64 back; start 2, 8 or 32): the memo never starts.
+  `scale_sat` runs out of credit before its first hits come (42 s and out
+  of names, as with no memo; 54 s with start 32), and every declaration
+  pays for the look-ups (`ctorElim` +13 %, `Pow.noConfusion` +8 %,
+  `Trans.noConfusion` +7 %).
+- a request for a node asked for within the last L requests: at L = 8 it is
+  3.7 % of the `ty` requests of `Trans.noConfusion` and 13.9 % of
+  `scale_sat`'s; at L = 32, 10.5 % and 42.3 %; at L = 2, 0 % and 5.4 %.
+  The two differ by a factor of four, which is not enough room for a
+  threshold that must hold at four times its value; L = 2 separates them
+  (none against some) and is the candidate to try next.
+
 - `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed` by
   `./dispatch`: sed scripts, the shell file is glue with `sort`.  Step 1
   (`disp1.sed`) cuts the rules after `:top` into items; step 2 reads the key
@@ -356,10 +374,16 @@ nodes, 50 times this prefix):
   7.6 s, 117 runs here; 6,000 runs for Init, each loading up to 6 million
   nodes' pages).  It needs the ranges handed forward without the pages
   (sorted lists and `join`, or a run in rounds).
-- memory: a page regex is about 9 KB in GNU sed, 57 MB for Init.Prelude's
-  nodes; pages of 10 nodes for 6 million nodes would be 6 GB in each
-  process.  The kernel must load only the nodes a share of declarations can
-  reach, or the export must be cut into parts with their own pages.
+- memory.  Loading the kernel takes 237 MB for Init.Prelude's 54,799
+  nodes and 246 MB for 116,614 nodes in GNU sed (0.15 and 0.18 s): about
+  140 bytes a node at load, so near 1 GB for 6 million; a page that is
+  used grows (a worker on the 130,000 lines was seen at 270 to 530 MB).
+  Four processes within the Arena's memory are not shown yet: it needs a
+  run on a larger part.
+
+The first 260,000 lines (234,757 nodes, 197 blocks of inductive types):
+`build` 83 s (35 s for half of it: the loose ranges), `pre` 50 s, all 197
+blocks accepted; `check` was not run on it.
 
 ## Running
 
