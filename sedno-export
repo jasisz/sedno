@@ -64,7 +64,9 @@ build)
   { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
   { echo 'Q ex|'; $SED -f "$here/gennodes.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
   wait
-  cat "$d/bad.order" "$d/bad.entries" > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
+  # (a record that was not read, a name or a level that is missing: the
+  # export is rejected as a whole)
+  { cat "$d/bad.order" "$d/bad.entries"; $SED 's/^-- */REJECT: /' "$d/unsupported"; } > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
   # delta: each definition's value down its lambdas and the head of its body
   # (gendelta.sed, on the pages of nodes); genenv.sed writes the rules
   $SED "/^#@NODES@\$/r $d/nodes.walk" "$here/gendelta.sed" > "$d/gendelta.sed"
@@ -150,8 +152,14 @@ check)
   # workers busy, each taking the next share: a heavy share holds up one
   # process, not the end of the run
   n=$((jobs*8)); k=0
+  # (sed -n with: the lines before the share's first deleted, then p and n
+  # as often as there are other shares: every n-th line from there)
+  ns=; k=1; while [ $k -lt $n ]; do ns="$ns${ns:+;}n"; k=$((k+1)); done
+  k=0
   while [ $k -lt $n ]; do
-    awk -v j=$n -v k=$k 'NR%j==k' "$d/par.tasks" > "$d/share.$k"
+    if [ $k -eq 0 ]; then s=$((n-1)); else s=$((k-1)); fi
+    if [ $s -eq 0 ]; then $SED -n -e p -e "$ns" "$d/par.tasks" > "$d/share.$k"
+    else $SED -n -e "1,${s}d" -e p -e "$ns" "$d/par.tasks" > "$d/share.$k"; fi
     echo $k; k=$((k+1))
   done | SED=$SED xargs -P "$jobs" -n 1 "$here/sedno-export" worker "$d"
   ;;

@@ -66,7 +66,7 @@ What changed:
   the export (`{o N}`) and a use before the declaration is rejected.
 - **Names are forgotten when their binder closes** (`gc`), and names are
   fixed-width decimal numbers: the work line stays short.
-- **Skip guards** (`dev/guards.py` writes them into `kernel.sed`, plain sed):
+- **Skip guards** (written into `kernel.sed`, plain sed):
   a line jumps over runs of rules that act on other kinds of frame.
 
 ```
@@ -77,7 +77,7 @@ What changed:
 ```
 
 Everything that decides is a sed rule. The shell starts sed, joins files
-and hands lines out (`split`, `awk 'NR%j==k'`); it decides nothing. The
+and hands lines out (`split`, sed); it decides nothing. The
 scripts are POSIX sed and give the same output on BSD `/usr/bin/sed` and
 GNU sed; `SED=` chooses the engine. The only option outside POSIX is `-u`
 (both have it), so that a verdict reaches its file when it is reached.
@@ -148,9 +148,9 @@ its variable (the levels as groups too).  In the fast layout closures among
 the arguments are named first, in the same pass.  `ctorElim`: 7.7 -> 6.1
 passes per operation, 2.15 -> 1.63 s (GNU), 5.8 -> 4.8 s (BSD), measured side
 by side on a loaded machine; `check` of Init.Prelude on 4 GNU processes 58-61
--> 54 s; the verdicts are the same, line for line.  `dev/checkdelta.py` (a
-development tool) recomputes every such rule from the nodes on its own and
-compares: it caught a rule generator that took `u` for a prefix of `u_1`.
+-> 54 s; the verdicts are the same, line for line.  A Python checker (a
+development tool, since removed) recomputed every such rule from the nodes on its own and
+compared: it caught a rule generator that took `u` for a prefix of `u_1`.
 
 With nested inductive types Init.Prelude is accepted whole: 127 of 127
 blocks of inductive types in `pre`, 1,822 of 1,822 in `check`, nothing
@@ -342,8 +342,8 @@ closures, 7.5 values).  That is the room the shared environment has.
   `dispfastb.sed` moves every other rule from the front of the line to
   behind its first `~`.  Both outputs are byte for byte what the Python
   generator made (now removed), on GNU and on BSD sed, in about a second.
-  No Python is left on the path from an export to a verdict;
-  `dev/checkdelta.py` only checks the delta rules during development.
+  No Python and no awk is on the path from an export to a verdict, and the
+  repository holds none of either outside `dev/` (awk there, for traces).
 - The environment (`genenv.sed`, `envkey.sed`, `trie.sed`, `envaddr.sed`):
   `en|N;` walks a few character classes of the name and answers with N's own
   records; `en|R|C;` answers with the one iota rule of recursor R for

@@ -1,0 +1,53 @@
+#!/bin/sh
+# Sedno on the Lean Kernel Arena: one export, one verdict.  Shell glue only:
+# it runs sedno-export (build, pre, check) in a fresh directory and reads
+# the verdicts that sed wrote.
+#
+#   bin/arena-run FILE.ndjson [JOBS]
+#
+# exit 0  accepted: every declaration of the export
+# exit 1  rejected: a declaration (or the export as a whole) is wrong
+# exit 2  declined: Sedno cannot tell.  Something is beyond a stated limit or
+#         not supported (a record it does not read, a closure of over 99
+#         values, nested inductive types it does not do, no verdict within
+#         LIMIT seconds).  A decline is never turned into a rejection, and a
+#         rejection next to a decline is not trusted either (it may follow
+#         from the declaration that was declined).
+# SED chooses the engine: by default sed when that is GNU sed, else gsed when
+# there is one, else sed.  LIMIT (seconds without a verdict for one
+# declaration) is long by default: the Arena has its own clock.
+export LC_ALL=C
+here=$(cd "$(dirname "$0")/.." && pwd)
+f=$1; jobs=${2:-${JOBS:-4}}
+[ -r "$f" ] || { echo "declined: cannot read $f"; exit 2; }
+if [ -z "$SED" ]; then
+  if sed --version 2>/dev/null | grep -q GNU; then SED=sed
+  elif command -v gsed >/dev/null 2>&1; then SED=gsed
+  else SED=sed; fi
+fi
+export SED LIMIT=${LIMIT:-100000}
+d=$(mktemp -d "${TMPDIR:-/tmp}/sedno.XXXXXX") || { echo "declined: no temporary directory"; exit 2; }
+trap 'rm -rf "$d"' EXIT
+trap 'exit 2' INT TERM
+"$here/sedno-export" build "$f" "$d/w" > "$d/log" 2>&1
+[ -f "$d/w/tasks" ] && [ -f "$d/w/env0" ] || { echo "declined: the export could not be converted"; exit 2; }
+if [ ! -s "$d/w/bad.out" ]; then
+  "$here/sedno-export" pre "$d/w" "$jobs" >> "$d/log" 2>&1
+  "$here/sedno-export" check "$d/w" "$jobs" >> "$d/log" 2>&1
+fi
+if [ -s "$d/w/bad.out" ]; then cp "$d/w/bad.out" "$d/all"; t=1
+else
+  cat "$d/w/pre.out" "$d"/w/out.[0-9]* > "$d/all" 2>/dev/null
+  t=$(( $(wc -l < "$d/w/pre.tasks") + $(wc -l < "$d/w/par.tasks") ))
+fi
+n=$(wc -l < "$d/all" | tr -d ' ')
+a=$(grep -c '^ACCEPT' "$d/all")
+# what Sedno cannot tell
+grep -v -e '^ACCEPT' -e '^REJECT' "$d/all" > "$d/decl"
+grep -e '^REJECT: .*not supported' -e '^REJECT: too many variables' -e '^REJECT: a record that is not read' \
+     -e '^REJECT: heights and declarations do not line up' -e '^REJECT: .*stuck' \
+     -e '^REJECT: missing name or level' "$d/all" >> "$d/decl"
+if [ -s "$d/decl" ]; then echo "declined: $(head -1 "$d/decl" | cut -c1-120)"; exit 2; fi
+if [ ! -s "$d/w/bad.out" ] && [ "$n" -ne "$t" ]; then echo "declined: $n verdicts for $t declarations"; exit 2; fi
+if [ "$a" -eq "$n" ]; then echo "accepted: $a declarations"; exit 0; fi
+echo "rejected: $(grep '^REJECT' "$d/all" | head -1 | cut -c1-160)"; exit 1

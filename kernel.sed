@@ -2287,17 +2287,6 @@ s/^NR|\([0-9]*\)|\([0-9]*\);/Np|2|\2;N4|\1;/
 t ar
 s/^=\([0-9]*\);N4|\([0-9]*\);/Nd|\2|\1;/
 t ar
-# NO|A;  log2 (0 for 0): halve until 1, counting
-s/^NO|\([0-9]*\);/NO|\1|0;/
-t ar
-s/^NO|[01]|\([0-9]*\);/=\1;/
-t ar
-s/^NO|\([0-9]*\)|\([0-9]*\);/Nh|\1;N5|\2;/
-t ar
-s/^=\([0-9]*\);N5|\([0-9]*\);/Na|\2|1||;N6|\1;/
-t ar
-s/^=\([0-9]*\);N6|\([0-9]*\);/NO|\2|\1;/
-t ar
 # Ng|A|B;  gcd, by Euclid
 s/^Ng|\([0-9]*\)|0;/=\1;/
 t ar
@@ -2331,7 +2320,7 @@ b top
 # wh|TERM;  returns =TERM';  reduced until its head is stuck.
 # A head redex sits after the leading '(A ' tokens (the spine).
 
-# Nat literals.  Nat.succ of a literal, and Nat.add .. Nat.log2 of literals
+# Nat literals.  Nat.succ of a literal, and Nat.add .. Nat.pow of literals
 # (or Nat.zero), compute in decimal (the arithmetic section); if an argument
 # does not reduce to a literal, the definition unfolds as usual (wD: whnf
 # without this rule).  L8 turns the answer into a literal or a Bool.
@@ -2380,14 +2369,6 @@ t top
 s/^wh|(A (A Nat.shiftRight \([^;]*\);/L4|NR|\1|(A (A Nat.shiftRight \1;/
 t top
 s/^wh|(A (A Nat.pow \([^;]*\);/L4|Np|\1|(A (A Nat.pow \1;/
-t top
-s/^wh|(A Nat.log2 \([^;]*\);/wh|\1;L9|(A Nat.log2 \1;/
-t top
-s/^=+\([0-9]*\) ;L9|[^;]*;/NO|\1;L8;/
-t top
-s/^=Nat\.zero ;L9|[^;]*;/=+0 ;/
-t top
-s/^=[^;]*;L9|\([^;]*\);/wD|\1;/
 t top
 # L4|OP|ARGS|ORIG;  split the two arguments, reduce each (L6, L7)
 s/^L4|\(N[^|]*\)|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\2;L5|\1|\3;/

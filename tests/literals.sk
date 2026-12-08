@@ -84,7 +84,9 @@ theorem shl : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftLeft (lit 3)) 
 theorem shr : (app (app (app (const Eq 1) Nat) (app (app Nat.shiftRight (lit 100)) (lit 3))) (lit 12)) := (app (app (const Eq.refl 1) Nat) (lit 12))
 --expect accept
 theorem pow : (app (app (app (const Eq 1) Nat) (app (app Nat.pow (lit 2)) (lit 64))) (lit 18446744073709551616)) := (app (app (const Eq.refl 1) Nat) (lit 18446744073709551616))
---expect accept
+-- Nat.log2 is not computed by its name (only Nat.succ and the fourteen
+-- binary operations are): here it is an axiom, so this is no proof
+--expect reject
 theorem log2 : (app (app (app (const Eq 1) Nat) (app Nat.log2 (lit 1023))) (lit 9)) := (app (app (const Eq.refl 1) Nat) (lit 9))
 --expect reject
 theorem stuck_on_var : (pi Nat (app (app (app (const Eq 1) Nat) (app (app Nat.mul #0) (lit 0))) (lit 0))) := (lam Nat (app (app (const Eq.refl 1) Nat) (lit 0)))

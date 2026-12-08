@@ -1,0 +1,50 @@
+{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"5045d0056413266e57c625dcd7c365b10e377c52","version":"4.34.1"}}}
+{"str":{"str":"u","pre":0},"in":1}
+{"str":{"str":"x","pre":0},"in":2}
+{"il":1,"param":1}
+{"ie":0,"sort":1}
+{"bvar":0,"ie":1}
+{"bvar":1,"ie":2}
+{"bvar":2,"ie":3}
+{"bvar":3,"ie":4}
+{"str":{"str":"first","pre":0},"in":3}
+{"str":{"str":"sel","pre":0},"in":4}
+{"str":{"str":"app2","pre":0},"in":5}
+{"str":{"str":"mix","pre":0},"in":6}
+{"forallE":{"binderInfo":"default","body":0,"name":2,"type":0},"ie":5}
+{"forallE":{"binderInfo":"default","body":5,"name":2,"type":0},"ie":6}
+{"forallE":{"binderInfo":"default","body":6,"name":2,"type":0},"ie":7}
+{"lam":{"type":0,"name":2,"body":3,"binderInfo":"default"},	"ie":8}
+{"lam":{"type":0,"name":2,"body":8,"binderInfo":"default"},	"ie":9}
+{"lam":{"type":0,"name":2,"body":9,"binderInfo":"default"},	"ie":10}
+{ "def" : { "value" : 10 , "type" : 7 , "safety" : "safe" , "name" : 3 , "levelParams" : [1] , "hints" : { "regular" : 1 } , "all" : [3] } }
+{"forallE":{"binderInfo":"default","body":4,"name":2,"type":1},"ie":11}
+{"forallE":{"binderInfo":"default","body":11,"name":2,"type":0},"ie":12}
+{"forallE":{"binderInfo":"default","body":12,"name":2,"type":1},"ie":13}
+{"forallE":{"binderInfo":"default","body":13,"name":2,"type":0},"ie":14}
+{"lam":{"type":1,"name":2,"body":3,"binderInfo":"default"},	"ie":15}
+{"lam":{"type":0,"name":2,"body":15,"binderInfo":"default"},	"ie":16}
+{"lam":{"type":1,"name":2,"body":16,"binderInfo":"default"},	"ie":17}
+{"lam":{"type":0,"name":2,"body":17,"binderInfo":"default"},	"ie":18}
+{ "def" : { "value" : 18 , "type" : 14 , "safety" : "safe" , "name" : 4 , "levelParams" : [1] , "hints" : { "regular" : 1 } , "all" : [4] } }
+{"forallE":{"binderInfo":"default","body":7,"name":2,"type":6},"ie":19}
+{"ie": 20, "app": {"fn": 4, "arg": 3}}
+{"ie": 21, "app": {"fn": 20, "arg": 1}}
+{"lam":{"type":0,"name":2,"body":21,"binderInfo":"default"},	"ie":22}
+{"lam":{"type":0,"name":2,"body":22,"binderInfo":"default"},	"ie":23}
+{"lam":{"type":0,"name":2,"body":23,"binderInfo":"default"},	"ie":24}
+{"lam":{"type":6,"name":2,"body":24,"binderInfo":"default"},	"ie":25}
+{ "def" : { "value" : 25 , "type" : 19 , "safety" : "safe" , "name" : 5 , "levelParams" : [1] , "hints" : { "regular" : 1 } , "all" : [5] } }
+{"lam":{"type":0,"name":2,"body":0,"binderInfo":"default"},	"ie":26}
+{"ie": 27, "app": {"fn": 26, "arg": 1}}
+{"forallE":{"binderInfo":"default","body":0,"name":2,"type":27},"ie":28}
+{"forallE":{"binderInfo":"default","body":28,"name":2,"type":0},"ie":29}
+{"forallE":{"binderInfo":"default","body":29,"name":2,"type":0},"ie":30}
+{"forallE":{"binderInfo":"default","body":30,"name":2,"type":6},"ie":31}
+{"ie": 32, "app": {"fn": 4, "arg": 1}}
+{"ie": 33, "app": {"fn": 32, "arg": 3}}
+{"lam":{"type":27,"name":2,"body":33,"binderInfo":"default"},	"ie":34}
+{"lam":{"type":0,"name":2,"body":34,"binderInfo":"default"},	"ie":35}
+{"lam":{"type":0,"name":2,"body":35,"binderInfo":"default"},	"ie":36}
+{"lam":{"type":6,"name":2,"body":36,"binderInfo":"default"},	"ie":37}
+{ "def" : { "value" : 37 , "type" : 31 , "safety" : "safe" , "name" : 6 , "levelParams" : [1] , "hints" : { "regular" : 1 } , "all" : [6] } }
