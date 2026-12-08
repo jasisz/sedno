@@ -261,28 +261,37 @@ pre)
     fi
     [ $running -gt 0 ] || break
     read -r k <&5; running=$((running-1)); j="$d/pjob.$k"
-    paste -d "$a" "$j.v" "$j" > "$d/pre.round"
-    $SED -n "s/^ACCEPT \([^$a]*\)$a\([0-9]*\)$a.*/{o \2}\1/p" "$d/pre.round" > "$d/entry"
-    $SED -n "/^ACCEPT /!p" "$d/pre.round" > "$d/pre.rej"
+    # (one sed reads the share's verdicts beside its lines: what was not
+    # accepted goes to pre.rej, the entries of what was to entry, its
+    # verdicts with their places to pre.done)
+    paste -d "$a" "$j.v" "$j" | $SED -n -e '/^ACCEPT /!{' -e "w $d/pre.rej" -e d -e '}' -e "/^ACCEPT [^$a]*$a[0-9]*$a/!d" -e h -e "s/^ACCEPT \([^$a]*\)$a\([0-9]*\)$a.*/{o \2}\1/" -e "w $d/entry" -e g -e "s/^\(ACCEPT [^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" >> "$d/pre.done"
     if [ -s "$d/entry" ]; then
-      echo "share $k: $(wc -l < "$d/entry") accepted of $(wc -l < "$j")" >> "$d/pre.rounds"
+      echo "share $k" >> "$d/pre.rounds"
       gen=$((gen+1))
       cat "$d/entry" >> "$d/entries1"
       $SED -f "$here/genenv.sed" "$d/entry" >> "$d/env1"
-      $SED -n "s/^\(ACCEPT [^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.round" | cut -c1-310 >> "$d/pre.done"
-      cat "$d/pre.wait" "$d/pre.rej" | $SED "s/^[^$a]*$a//" >> "$d/pre.new"; : > "$d/pre.wait"
-    elif [ "$(cat "$j.gen")" -lt $gen ]; then $SED "s/^[^$a]*$a//" "$d/pre.rej" >> "$d/pre.new"
+      $SED "s/^[^$a]*$a//" "$d/pre.wait" "$d/pre.rej" >> "$d/pre.new"; : > "$d/pre.wait"
+    elif IFS= read -r g < "$j.gen" && [ "$g" -lt $gen ]; then $SED "s/^[^$a]*$a//" "$d/pre.rej" >> "$d/pre.new"
     else cat "$d/pre.rej" >> "$d/pre.wait"; fi
     rm -f "$j" "$j.v" "$j.env" "$j.gen" "$j.pid"
   done
   exec 5>&-
-  $SED -n "s/^\([^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.wait" | cut -c1-310 >> "$d/pre.done"
-  sort -n "$d/pre.done" | $SED 's/^[0-9]* //' > "$d/pre.out"
+  $SED -n "s/^\([^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.wait" >> "$d/pre.done"
+  sort -n "$d/pre.done" | cut -c1-310 | $SED 's/^[0-9]* //' > "$d/pre.out"
   # the rules in the order of the declarations, whatever the shares were
   sort "$d/entries1" > "$d/entry"; cp "$d/entry" "$d/entries1"
-  $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1"
-  rm -f "$d"/pshare.* "$d/pre.fin" "$d/pre.new" "$d/pre.wait" "$d/pre.rej" "$d/pre.round"
-  mkenv; $SED -e "/^#@ENV@\$/r $d/envtrie" "$d/kernel0" > "$d/kernel"
+  # (and so do the rules: each is two lines and carries the place of its
+  # declaration, sort puts them by that place and leaves the rules of one
+  # declaration as they stood; if a rule does not read so, genenv.sed
+  # writes them all again)
+  $SED -e N -e "s/\n/$a/" -e h -e 's/^s\/^en|.*;\/F{o \([0-9]*\)}.*$/\1/' -e G -e 's/\n/ /' "$d/env1" > "$d/env1.k"
+  if [ -z "$($SED -n -e '/^[0-9][0-9]* s\//!{' -e p -e q -e '}' "$d/env1.k")" ]; then
+    sort -s -k1,1 "$d/env1.k" | $SED -e 's/^[0-9]* //' -e "y/$a/\n/" > "$d/env1"
+  else $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1"; fi
+  rm -f "$d"/pshare.* "$d/pre.fin" "$d/pre.new" "$d/pre.wait" "$d/pre.rej" "$d/env1.k"
+  # (the trie of the whole environment is written beside the two tests below)
+  mkenv & tr=$!
+  trap 'kill $tr 2>/dev/null; exit 143' INT TERM HUP
   # the declared names (the keys of the environment rules), each once
   cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\(.*\);\/F.*/\1/p' | sort | $SED -n -f "$here/dup.sed" >> "$d/bad.out"
   # declared before used, once for the whole export.  A declaration names
@@ -304,6 +313,7 @@ pre)
     echo END; } | $SED -n -f "$here/beforeok.sed" > "$d/ordered"
   fi
   rm -f "$d/ord.o" "$d/ord.names"
+  wait $tr
   ;;
 check)
   d=$2; jobs=${3:-6}

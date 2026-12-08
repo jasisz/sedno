@@ -1247,6 +1247,33 @@ frames instead of five gives 103.45 G against 104.67 G (both without the
 flag on the tests), 1.2 %, the same verdicts on that sample; no audit of
 the rules that read five frames was made.
 
+### `pre`: fewer processes between two shares, and a shorter end
+
+Twelve shares stand one behind the other on Init.Prelude (a type waits for
+the types it names), so what the shell does between the end of one share
+and the start of the next is paid twelve times, and the end of `pre` was
+one process after another.
+
+- Between two shares: one sed reads the verdicts beside the lines and
+  writes the three lists (not accepted, entries, verdicts with their
+  places) where there were four processes and two counts; about seven
+  processes fewer a share.
+- The rules of the accepted types were written a second time at the end,
+  by `genenv.sed` from the sorted entries, to have them in the order of the
+  declarations (0.29 s).  Each rule is two lines and carries the place of
+  its declaration: `sort` puts them in that order (if a rule does not read
+  so, `genenv.sed` writes them as before).
+- The trie of the whole environment is written beside the test of names
+  declared twice and the test of "declared before used", not before them.
+- `pre` wrote a whole kernel with the environment (`kernel`) that nothing
+  read; it is gone.
+
+| the Arena's `init-prelude`, 4 GNU processes (three runs each, in turn, load 5 to 6) | before | after |
+|---|---|---|
+| `pre` | 7.35, 7.39, 7.10 s | 6.28, 6.22, 6.22 s |
+
+The same `pre.out`, entries, rules and trie, byte for byte.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
