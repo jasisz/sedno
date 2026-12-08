@@ -273,6 +273,60 @@ fails at both ends.  Two signals measured in its place, neither built:
   threshold that must hold at four times its value; L = 2 separates them
   (none against some) and is the candidate to try next.
 
+The memo turns itself on (built; the 1000 names are gone).  While it is
+off, the last request for the type of a node waits in the line's head as
+`{m TOKEN }`; the same request twice in a row writes `{M}` there, and from
+then on the declaration uses the memo.  Measured on nine declarations (`ty`
+requests for node tokens in the first run, kernel without a memo):
+
+| declaration | requests | repeated | twice in a row (L = 1) | within 2 | within 8 |
+|---|---|---|---|---|---|
+| `Pow.noConfusion` | 374 | 23 % | none | 0.5 % | 8.0 % |
+| `Lean.ParserDescr.ctorElim` | 640 | 25 % | none | 0.6 % | 1.6 % |
+| `Trans.noConfusion` | 1,791 | 19 % | none | none | 3.5 % |
+| `Lean.ParserDescr.brecOn.eq` | 411 | 34 % | none | 1.0 % | 5.6 % |
+| `Lean.Omega.Constraint.scale_sat` | 35,017 | 91 % | 5.2 %, first at request 38 | 5.7 % | 13.9 % |
+| `Std.Iter.toArray_eq_match_step` | 11,586 | 70 % | 0.9 %, at 59 | 0.9 % | 14.5 % |
+| `Array.foldlM_toList.aux._unary` | 17,873 | 67 % | 4.0 %, at 82 | 6.3 % | 16.4 % |
+| `..instLawfulHasSizeNat._proof_2` | 25,662 | 97 % | 4.7 %, at 30 | 4.7 % | 16.7 % |
+| `..instFinitenessRelation._proof_1` | 16,865 | 63 % | 1.9 %, at 496 | 8.1 % | 13.2 % |
+
+The window of two requests, the candidate above, does not hold beyond the
+pair it was measured on: three of the four declarations that gain nothing
+ask again within two.  Twice in a row separates all nine.  It is the
+smallest window there is, so there is nothing below it to check, and it
+does not hold at four times: with a window of 2 or 4 the light
+declarations turn the memo on too and pay what `MEMO=all` costs.  (By the
+node's number alone, without its values, the four light ones repeat once
+each: the whole token is compared.)  What it costs and gives, in
+instructions (GNU sed, one declaration, kernel load included):
+
+| | no memo | turns itself on | memo from the start |
+|---|---|---|---|
+| `Pow.noConfusion` | 6.02 G | 6.30 G (+4.7 %) | 6.87 G (+14 %) |
+| `ctorElim` | 14.43 G | 14.72 G (+2.0 %) | 16.49 G (+14 %) |
+| `brecOn.eq` | 85.5 G | 86.9 G (+1.7 %) | 88.8 G (+3.8 %) |
+| `Trans.noConfusion` | 91.6 G, 7.1 s | 95.3 G (+4.0 %), 7.2 s | 137.3 G (+50 %), 9.4 s |
+| `scale_sat` | out of names after 41 s | 219.7 G, 22.1 s | 219.7 G, 19.2 s |
+| `toArray_eq_match_step` | | 2,128 G, 171 s (1000 names: 2,404 G, 162 s) | |
+
+The 2 to 5 % of a light declaration is the remembered request: the token
+(187 bytes at the median in `Trans.noConfusion`) stands in the line's head
+between two requests.  The three other heavy ones still run out of 9,999
+names in their first run (33, 81 and 101 s) as they did before.  The
+look-up itself changed too: an address on the hold space first tells
+whether any entry ends in the node's two digits (nothing is copied when
+none does); then the candidates are marked without groups, all else is cut
+away, and the token is compared by a backreference on that short text, not
+over the whole hold space (`Pow.noConfusion`: 7 hits where the old look-up
+found 1).  `MEMO=all` and `MEMO=none` are for tests and measurements.
+
+Where a line's bytes are (every pass through the dispatcher, no memo):
+`Trans.noConfusion` 2,773 bytes a line, 80 % of them the value lists of
+closures (16.8 closures a line, 22 values each); `ctorElim` 736 bytes, 54 %
+(12.5 closures, 5 values); `Pow.noConfusion` 921 bytes, 64 % (13.3
+closures, 7.5 values).  That is the room the shared environment has.
+
 - `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed` by
   `./dispatch`: sed scripts, the shell file is glue with `sort`.  Step 1
   (`disp1.sed`) cuts the rules after `:top` into items; step 2 reads the key
@@ -302,7 +356,7 @@ of GNU sed shows over half of the time in `dfaexec`: every rule that fails
 still scans the line to its end, so the cost of a step is (rules tried) x
 (line length).  Script load: 0.12 s and 135 MB (GNU), 0.15 s and 34 MB
 (BSD); with one regex per node instead of pages it was 1.1 GB and 455 MB.
-The test suites (266 cases; 12 exports, each run twice) pass on both seds.
+The test suites (266 cases; 15 exports, each run three times) pass on both seds.
 A malformed export (a node that refers to a later node, `order.sed`; a name
 declared twice, `dup.sed`) is rejected as a whole.
 
@@ -311,7 +365,7 @@ declared twice, `dup.sed`) is rejected as a whole.
 - Nesting through a type of a mutual block, and a binder inside the
   parameters of the outer type (`List (Nat -> T)`): rejected, never accepted
   (neither occurs in the first 130,000 lines of Init).
-- No memo of types or normal forms yet.
+- A memo of types only (it turns itself on, see above); none of normal forms or of equalities.
 - The next speed step is structural: an environment shared by the tokens of
   a closure.  Now `[:17=v1=v2..` carries its values, and opening a node
   copies them to each child (a substitution with groups over the whole
@@ -321,13 +375,16 @@ declared twice, `dup.sed`) is rejected as a whole.
   (`sc|in`, `sc|ab`), gc and the delta rules, so it is a rewrite of the
   token layer, not a patch.
 - The fast layout rejects a closure with more than 99 values.
-- The second run with names of seven digits has no small test of its own
-  (it was checked on Init.Prelude with NAMEW=01), and the lost-name bug of
-  `t1` (fixed) has none either: both need a slice of an export, and there
-  is no tool that cuts one.
-- The mangling of names in `raw.sed` is not one to one (`a'` and `a_q` both
-  become `a_q`).  Two declared names that meet are rejected as declared
-  twice; it should be made one to one all the same (`_` written `__`).
+- The lost-name bug of `t1` in the fast layout (fixed) has no small test of
+  its own: it needs a slice of an export that shows it.  (The second run
+  with names of seven digits has one now: `test-export.sh` runs every
+  export with names of two digits too, `tests/export2/fin_eq_of_val_eq.ndjson`
+  has two declarations that need the second run, and the spoiled proof of
+  `tests/bad/late_wrong_proof.ndjson` is rejected in it.)
+- `convert.sed` (the Sedno 1 path) still mangles names many to one; in
+  `raw.sed` the mangling is one to one now (`_` before `q b k Q B x u d` is
+  written `_x95`, a digit that starts a string component `_dN`;
+  `tests/export2/names_one_to_one.ndjson`).
 - A memo of `wh` for closed tokens (measured, see above) and one of `eq`.
 - Init beyond Init.Prelude: see below; the size is the wall.
 

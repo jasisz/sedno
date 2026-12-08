@@ -1,42 +1,67 @@
 #!/bin/sh
-# The memo of types in the fast layout (spliced into fast.parts by hand):
+# The memo of types in the fast layout (dev/genm.sh splice puts its parts
+# into fast.parts):
 #   genm.sh ask    the request  ty|TOKEN ;  for one node token (closed or a
-#                  closure) looks for {T TOKEN |TYPE} in the hold space: by
-#                  the last two digits of the node's number the entries
-#                  that may fit are marked, then the whole token is compared.
+#                  closure).
+#                  When the memo is on ({M} before the counter) it looks for
+#                  {T TOKEN |TYPE} in the hold space: by the last two digits
+#                  of the node's number, first whether any entry may fit
+#                  (an address on the hold space, nothing is copied), then
+#                  the entries that may fit are marked, all else is cut
+#                  away and the whole token is compared on that short text.
 #                  Found: =TYPE; if not, the node is opened as before, with
-#                  tM|TOKEN ; behind the request.  The hold space is the
-#                  pattern space meanwhile (H, x), the line stands at its end.
-#                  Only after the declaration has named 1000 things: before
-#                  that the entries cost more than they give (measured:
-#                  Trans.noConfusion 6.1 s without, 9.1 s from 100 names on,
-#                  6.2 s from 1000 on; Lean.Omega.Constraint.scale_sat 56 s
-#                  without, 18 s with either).
+#                  tM|TOKEN ; behind the request.
+#                  The memo turns itself on: while it is off the last such
+#                  request waits as {m TOKEN } before the counter ({m } at first), and the
+#                  same request twice in a row writes {M} there.  (Measured
+#                  on nine declarations: the four that gain nothing from a
+#                  memo never ask twice in a row, the five that gain do so
+#                  within their first 500 requests; see README.)
 #   genm.sh rout   the look-up's end (:tMv)
 # The entry is written when the result meets tM (fast.parts).  It stands at
 # the end of the hold space: what it mentions was there before it, so a gc
 # that cuts a name it mentions cuts the entry too; names are never given
 # twice, and what a name stands for does not change.
-G=$(printf '\007'); S=$(printf '\023')
+G=$(printf '\007'); S=$(printf '\023'); E=$(printf '\005')
 case $1 in
 ask)
   # (the item must begin with /~: dispfastb.sed leaves such an item as it is)
-  printf '%s\n' '/~ty|[[$]:[0-9][0-9][0-9]*[^ ]* ;/{' '/{Q}@[0-9]*[1-9][0-9][0-9][0-9][^0-9]/{'
+  printf '%s\n' '/~ty|[[$]:[0-9][0-9][0-9]*[^ ]* ;/{' \
+    '/{M}@/!{' \
+    '/{m \([^}]*\)}@[0-9]*~ty|\1;/s/{m [^}]*}@/{M}@/' \
+    '/{M}@/!s/{m [^}]*}@\([0-9]*~ty|\([^;]*\);\)/{m \2}@\1/' \
+    '}' \
+    '/{M}@/{'
   for a in 0 1 2 3 4 5 6 7 8 9; do
     printf '%s\n' "/~ty|[[\$]:[0-9]*$a[^0-9]/{"
     for b in 0 1 2 3 4 5 6 7 8 9; do
-      printf '%s\n' "/~ty|[[\$]:[0-9]*$b$a[^0-9]/{" 'H' 'x' "s/{T \\([[\$]:[0-9]*$b$a[^0-9]\\)/$G\\1/g" 'b tMv' '}'
+      printf '%s\n' "/~ty|[[\$]:[0-9]*$b$a[^0-9]/{" 'x' "/{T [[\$]:[0-9]*$b$a[^0-9]/!{" 'x' 'b tMn' '}' 'x' \
+        'H' 's/^[^~]*~ty|//' 's/;.*//' 'G' "s/{T [[\$]:[0-9]*$b$a[^0-9]/$G&/g" 'b tMv' '}'
     done
     printf '%s\n' '}'
   done
   printf '%s\n' '}' '}'
   ;;
 rout)
-  printf '%s\n' ':tMv' 't tMw' 'b tMm' ':tMw' \
-    "s/\\($G\\([^|]*\\)|\\([^}]*\\)}.*\\n[^~]*~\\)ty|\\2;/\\1=\\3;/" 't tMh' \
-    "s/$G/{T /g" ':tMm' 's/\n.*//' 'x' \
+  # the pattern space is  TOKEN \n HOLD \n LINE  with the entries that may
+  # fit marked; the hold space is  HOLD \n LINE
+  printf '%s\n' ':tMv' "s/\\n[^$G]*/\\n/" "s/}[^$G]*/}/g" 't tMa' ':tMa' \
+    "s/^\\(.*\\)\\n.*$G{T \\1|\\([^}]*\\)}.*/\\2/" 't tMh' \
+    'g' 's/.*\n//' 'x' 's/\n.*//' 'x' ':tMn' \
     's/@\([0-9]*\)~ty|\([^;]*\);/@\1~ty|\2;tM|\1|\2;/' "s/~ty|[[\$]:/&$S/" 'b xi' \
-    ':tMh' "s/$G/{T /g" 'h' 's/.*\n//' 'x' 's/\n.*//' 'x' 'b top'
+    ':tMh' 'x' "s/\\(\\n[^~]*~\\)ty|[^;]*;/\\1$E/" 'G' "s/$E\\(.*\\)\\n\\(.*\\)\$/=\\2;\\1/" \
+    'h' 's/.*\n//' 'x' 's/\n.*//' 'x' 'b top'
+  ;;
+splice)
+  # fast.parts with the two parts written anew: the ask item stands between
+  # its key line and the rule for ti and ty without a memo, the routine from :tMv to its b top
+  # (glue: the places are found by line number)
+  f=$(dirname "$0")/../fast.parts
+  a=$(grep -n -F '/~ty|[[$]:[0-9][0-9][0-9]*[^ ]* ;/{' "$f" | head -1 | cut -d: -f1)
+  b=$(grep -n -F '/~t[iy]|[[$]:[0-9]/{' "$f" | head -1 | cut -d: -f1)
+  r=$(grep -n '^:tMv$' "$f" | cut -d: -f1)
+  e=$(tail -n +"$r" "$f" | grep -n '^b top$' | head -1 | cut -d: -f1)
+  { head -n $((a-1)) "$f"; sh "$0" ask; sed -n "$b,$((r-1))p" "$f"; sh "$0" rout; tail -n +$((r+e)) "$f"; } > "$f.new" && mv "$f.new" "$f"
   ;;
 esac
 # genm.sh keep   the item of fast.parts that writes the entry.  tM carries

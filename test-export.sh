@@ -2,27 +2,34 @@
 # Sedno 2 tests on Lean exports, through sedno-export (the kernel run on the
 # export's own term graph):
 #   tests/export/*.ndjson   every declaration must be accepted
+#   tests/export2/*.ndjson  the same (exports that only this path reads:
+#                           names that convert.sed does not keep apart)
 #   tests/bad/*.ndjson      a good export with one thing spoiled: something
 #                           must be rejected (and nothing may get stuck)
 # Each export is checked twice: as it is run, and with the memo of types at
-# work from the first name on (MEMO=all; as it is run the memo waits for a
-# declaration's 1000th name, which no small export reaches).
+# work from the first name on (MEMO=all; as it is run the memo waits for a declaration to ask
+# for one type twice in a row, which few small ones do).
+# And a third time with names of two digits (NAMEW=01): a declaration that
+# needs more than 99 runs out and is run again with seven
+# (tests/export2/fin_eq_of_val_eq.ndjson has two of them, and the spoiled
+# proof of tests/bad/late_wrong_proof.ndjson is found in that second run).
 # SED chooses the engine, as in ./sedno.
 export LC_ALL=C
 cd "$(dirname "$0")" || exit 1
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 p=0; f=0
-for x in tests/export/*.ndjson tests/bad/*.ndjson; do
+for x in tests/export/*.ndjson tests/export2/*.ndjson tests/bad/*.ndjson; do
   rm -rf "$d/w"
   ./sedno-export build "$x" "$d/w" && ./sedno-export pre "$d/w"
-  for memo in no all; do
-  MEMO=$memo ./sedno-export check "$d/w" 2 > /dev/null
+  for memo in no all names; do
+  if [ $memo = names ]; then NAMEW=01 ./sedno-export check "$d/w" 2 > /dev/null
+  else MEMO=$memo ./sedno-export check "$d/w" 2 > /dev/null; fi
   cat "$d/w/pre.out" "$d"/w/out.* > "$d/all"
   n=$(wc -l < "$d/all" | tr -d ' '); a=$(grep -c '^ACCEPT' "$d/all"); r=$(grep -c '^REJECT' "$d/all")
   t=$(( $(wc -l < "$d/w/pre.tasks") + $(wc -l < "$d/w/par.tasks") ))
-  w=; [ $memo = all ] && w=' (memo everywhere)'
+  w=; [ $memo = all ] && w=' (memo everywhere)'; [ $memo = names ] && w=' (names of two digits)'
   case $x in
-    tests/export/*) if [ "$a" -eq "$t" ] && [ "$t" -gt 0 ]; then echo "PASS  $x$w: $a accepted"; p=$((p+1))
+    tests/export*) if [ "$a" -eq "$t" ] && [ "$t" -gt 0 ]; then echo "PASS  $x$w: $a accepted"; p=$((p+1))
                     else echo "FAIL  $x$w: $a of $t accepted: $(grep -v '^ACCEPT' "$d/all" | head -1 | cut -c1-120)"; f=$((f+1)); fi ;;
     *)              if [ -s "$d/w/bad.out" ]; then echo "PASS  $x$w: $(head -1 "$d/w/bad.out" | cut -c1-90)"; p=$((p+1))
                     elif [ "$r" -gt 0 ] && [ $((a+r)) -eq "$t" ]; then echo "PASS  $x$w: $(grep '^REJECT' "$d/all" | head -1 | cut -c1-90)"; p=$((p+1))
