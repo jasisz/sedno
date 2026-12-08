@@ -28,17 +28,22 @@ fi
 export SED LIMIT=${LIMIT:-100000}
 d=$(mktemp -d "${TMPDIR:-/tmp}/sedno.XXXXXX") || { echo "declined: no temporary directory"; exit 2; }
 trap 'rm -rf "$d"' EXIT
-trap 'exit 2' INT TERM
-"$here/sedno-export" build "$f" "$d/w" > "$d/log" 2>&1
+# (a stage runs beside this shell, which waits for it: when the run is ended
+# from outside, the stage is ended first, and it ends its workers and seds)
+c=
+trap 'kill $c 2>/dev/null; wait; exit 2' INT TERM HUP
+stage() { "$here/sedno-export" "$@" >> "$d/log" 2>&1 & c=$!; wait $c; c=; }
+stage build "$f" "$d/w"
 [ -f "$d/w/tasks" ] && [ -f "$d/w/env0" ] || { echo "declined: the export could not be converted"; exit 2; }
 if [ ! -s "$d/w/bad.out" ]; then
-  "$here/sedno-export" pre "$d/w" "$jobs" >> "$d/log" 2>&1
-  "$here/sedno-export" check "$d/w" "$jobs" >> "$d/log" 2>&1
+  stage pre "$d/w" "$jobs"
+  stage check "$d/w" "$jobs"
 fi
 if [ -s "$d/w/bad.out" ]; then cp "$d/w/bad.out" "$d/all"; t=1
 else
   cat "$d/w/pre.out" "$d"/w/out.[0-9]* > "$d/all" 2>/dev/null
-  t=$(( $(wc -l < "$d/w/pre.tasks") + $(wc -l < "$d/w/par.tasks") ))
+  # (as many verdicts as build wrote task lines)
+  t=$(wc -l < "$d/w/tasks" | tr -d ' ')
 fi
 n=$(wc -l < "$d/all" | tr -d ' ')
 a=$(grep -c '^ACCEPT' "$d/all")

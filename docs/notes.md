@@ -134,7 +134,7 @@ Lean Kernel Arena runs `init-prelude`, limit 40 s): 203 s at first, about
 |---|---|---|---|
 | `build`, 1 process | 76 s | 16 s (BSD: 54 -> 25 s) | the loose ranges of a run's nodes sit in a positional table, reached by cuts on the last three digits of the number |
 | `pre`, serial | 54 s | 22 s | the trie of the definitions is made once; an accepted type appends its rules; the kernel is read as four files |
-| `check`, 4 processes | 73 s | 58-63 s | names without a slow path, chained exposure, iota by a compiled body, shares handed out by `xargs` |
+| `check`, 4 processes | 73 s | 58-63 s | names without a slow path, chained exposure, iota by a compiled body, shares handed out by `xargs` (later: a line at a time, see below) |
 
 `Lean.ParserDescr.ctorElim` now takes 1.63 s on GNU sed (0.34 ms per kernel
 operation, 7.7 passes through the dispatcher per operation, about 45 us a
@@ -1084,6 +1084,70 @@ holds.  That is 7,130 of the 8,463 addresses of the kernel of
 The same 1,965 verdict lines with the flag and without it; the tests and
 the Arena's small tests as before with it, without it and on BSD sed.  A
 review (Codex) before the commit found no address that the flag changes.
+
+### A worker keeps its sed and takes the next line
+
+`check` dealt the lines into 32 shares for 4 processes, one sed a share:
+32 times the kernel was read (0.14 s, 1.95 G instructions each), and the
+last shares still ended two seconds apart.  Two things were measured
+before anything was built (every declaration of `init-prelude` timed on one
+process, then schedules simulated on those times; ideal 20.2 s of work for
+each of 4 processes):
+
+| how the lines are handed out | the last process ends at |
+|---|---|
+| 32 shares in the order of the export, as before | 22.3 s |
+| 4 to 16 shares, heaviest first by a guess (nodes written for the declaration, or all nodes it reaches) | 21.1 to 25.2 s |
+| 4 shares, heaviest first by the true times | 20.4 s |
+| a line at a time to whoever is free, in the order of the export | 21.9 s |
+| the same, heaviest first by the true times | 20.4 s |
+
+No guess read off the export tells what a declaration costs (the node
+counts correlate 0.57 to 0.60 with the time; the dearest declaration of
+all is a definition of one node, a String literal).  So shares are not made
+from a guess.  A worker is now one sed that stays: it reads lines from a
+pipe and writes verdicts to another, and the shell between them hands a
+line in when the verdict of the one before has come out.  The lines stand
+in one file that all workers read through one descriptor, a line at a
+time; they take turns by a pipe that holds one empty line (who reads it
+may take a line, and puts it back).  The kernel is read once by each
+process, no process waits while another has lines, and nothing is tuned to
+an export: more lines are more turns.  A sed that gives no verdict for
+`LIMIT` seconds is ended as before, its line gets `TIMEOUT`, and a new sed
+goes on.  The verdict files are `out.0` to `out.3` now, in the order in
+which the verdicts came; nothing reads an order from them.
+
+The guess is still worth something as a hint: what may take long should
+be begun early, so that the end of the run is made of small lines.
+`build` writes for every declaration an `i` for each character of the
+nodes written for it, adds the `i`s of the declarations for which the nodes
+it names were written (a declaration that only names old nodes is as heavy
+as the one they were written for; `weigh.sed`, `sort`), and puts the task
+lines in that order, most first (`tasks.sorted`; it must hold the lines of
+`tasks`, each once, or `check` gets them as they stand).  The order
+changes no verdict.
+
+The two static passes of "declared before used" moved from `pre` to
+`build` (beside its other passes); a list gets its name only when the sed
+that wrote it ended well, and `pre` calls nothing ordered without both.
+`check`, `pre`, `build` and `bin/arena-run` end what they started when
+they are ended from outside (a run that the Arena's clock stops leaves no
+sed behind), and `bin/arena-run` expects as many verdicts as `build` wrote
+task lines.
+
+| the Arena's `init-prelude`, `check` on 4 GNU processes | before | after |
+|---|---|---|
+| times the kernel is read | 32 | 4 |
+| processor time of the whole `check` | 91.1 s | 85.4 s |
+| the processes end at (load 6 to 7) | 20.2 to 24.1 s | 21.4, 21.4, 21.4, 23.8 s |
+
+The same 1,965 verdict lines (compared sorted).  Three processes end
+together and one 2.4 s later: it met `Lean.maxRecDepthErrorMessage`, the
+String literal (3.3 s, 9,332 steps), near the end.  A review (Codex) of the
+driver found that a list of "declared before used" cut short by a sed that
+died would have been read as whole, and that a `sort` that died could have
+left fewer task lines than declarations with `bin/arena-run` none the
+wiser; both are closed as said above.
 
 ### Dead ends
 

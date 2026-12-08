@@ -25,9 +25,57 @@ mkenv() {
   { echo 'P en|'; $SED '/^X /d' "$d/env.keyed" | sort -s -k1,1; } | $SED -n -f "$here/trie.sed" | $SED -f "$here/envaddr.sed" > "$d/envtrie"
   $SED -n -e '/^X /!d' -e 's/^X //' -e "y/$(printf '\001')/\n/" -e p "$d/env.keyed" >> "$d/envtrie"
 }
+# a worker of check: its sed reads the lines from a pipe (in.N) and writes
+# the verdicts to another (res.N); the shell between them hands a line in
+# when the verdict of the one before has come out, and writes the verdicts
+# to out.N.  If no verdict comes for LIMIT seconds (default 30) the sed is
+# ended, the line gets "TIMEOUT" (which is not ACCEPT) and a new sed goes on
+# with the lines after it; a sed that ends by itself before its verdict is
+# treated the same.  When the worker is ended (INT, TERM, HUP) it ends its
+# sed first; the number of the sed's process stands in sed.N, so that check
+# can end it too (a shell may wait for a line it reads before it listens).
+worker() {
+  o="$d/out.$1"; fi="$d/in.$1"; fo="$d/res.$1"
+  mkfifo "$fi" "$fo"
+  p=; watch=
+  held=
+  trap 'kill $p $watch 2>/dev/null; if [ -n "$held" ]; then echo >&3; fi; exit 143' INT TERM HUP
+  trap '' PIPE
+  exec 8> "$o"
+  take() { IFS= read -r turn <&3; held=1; if IFS= read -r line <&4; then more=1; else more=; fi; echo >&3; held=; }
+  take
+  while [ -n "$more" ]; do
+    "$SED" -u -f "$d/kernelf" < "$fi" > "$fo" 3<&- 4<&- 8>&- &
+    p=$!; echo $p > "$d/sed.$1"
+    # (a watch beside it counts the verdicts once a second and ends a sed
+    # that stands still)
+    (
+      trap - INT TERM HUP
+      last=-1; idle=0
+      while sleep 1 && kill -0 $p 2>/dev/null; do
+        n=$(wc -l < "$o" | tr -d ' ')
+        if [ "$n" = "$last" ]; then idle=$((idle+1)); else idle=0; last=$n; fi
+        if [ $idle -ge ${LIMIT:-30} ]; then kill $p; break; fi
+      done
+    ) > /dev/null 2>&1 < /dev/null 3<&- 4<&- 8>&- &
+    watch=$!
+    exec 6> "$fi" 7< "$fo"
+    while [ -n "$more" ]; do
+      printf '%s\n' "$line" >&6
+      if IFS= read -r v <&7; then printf '%s\n' "$v" >&8; take
+      else echo "TIMEOUT: no verdict in ${LIMIT:-30} s" >&8; take; break; fi
+    done
+    exec 6>&- 7<&-
+    wait $p 2>/dev/null
+    kill $watch 2>/dev/null; wait $watch 2>/dev/null
+  done
+}
 case $cmd in
 build)
   f=$2; d=$3; mkdir -p "$d"
+  # (build ended from outside ends what runs beside it; each of its passes
+  # reads a file once and ends by itself)
+  trap 'kill $(jobs -p) 2>/dev/null; exit 143' INT TERM HUP
   $SED -n -f "$here/raw.sed" "$f" > "$d/raw"
   for t in N L; do
     { echo "P $t"; $SED -n "/^$t[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trie$t"
@@ -36,6 +84,12 @@ build)
   $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed"
   # a node that refers forward (order.sed) is looked for beside the rest
   $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.order" &
+  # (and the names that each node can make the kernel ask for: the first
+  # step of "declared before used", see the end of pre)
+  # (a list gets its name only when the sed that wrote it has ended well: a
+  # list that is not whole must not be read as one, see beforeok.sed)
+  rm -f "$d/ord.r" "$d/ord.t"
+  { $SED -n -f "$here/beforerefs.sed" "$d/nodes.parsed" > "$d/ord.r.part" && mv "$d/ord.r.part" "$d/ord.r"; } &
   # the declarations, their task lines and entries, beside the nodes too
   (
   $SED -e '/^[NL][0-9]/d' -e '/^axiom E/d' "$d/raw" | $SED -f "$d/resolve.sed" > "$d/decls"
@@ -50,6 +104,33 @@ build)
   # node written before it, - when none (for before.sed, in pre)
   rm -f "$d/ordered"
   $SED -n -e '/^[NL][0-9]/d' -e '/^H /d' -e '/^--/d' -e '/^axiom E/{' -e 's/^axiom E\([0-9]*\) .*/\1/' -e h -e d -e '}' -e x -e '/^$/s/^/-/' -e x -e g -e p "$d/raw" > "$d/places"
+  # how much there is to a declaration, for the order in which check hands
+  # the lines out (what may take long is begun early; the order changes no
+  # verdict).  An i for every character of the nodes written between the
+  # declaration before it and itself (weights.own); and since a declaration
+  # may name nodes that were written for an earlier one, to these are added
+  # the i of the declaration for which each node it names was written
+  # (weigh.sed; sort puts each such node behind the place of the first
+  # declaration that stands after it).  More i, more to do; a longer run of
+  # one letter sorts behind a shorter one.
+  $SED -n -e '/^[NL][0-9]/d' -e '/^H /d' -e '/^--/d' -e '/^axiom E/{' -e 's/./i/g' -e H -e d -e '}' -e x -e 's/\n//g' -e p -e 's/.*//' -e x "$d/raw" > "$d/weights.own"
+  { paste -d' ' "$d/places" "$d/weights.own" | $SED = | $SED -e 'N' -e 's/\n/ /' -e '/^[0-9]* - /d' -e 's/^\([0-9]*\) \([0-9]*\) \(.*\)$/\2 2 \1 \3/'
+    $SED = "$d/tasks" | $SED -e 'N' -e 's/\n/ /' | $SED -f "$here/weigh.sed"; } | sort -k1,1nr -k2,2nr -k3,3nr |
+    $SED -n -e '/^[0-9]* 2 /{' -e 's/^[0-9]* 2 [0-9]* //' -e h -e d -e '}' -e 's/^[0-9]* 1 \([0-9]*\)$/\1 /' -e G -e 's/\n//' -e p > "$d/weights.of"
+  { $SED = "$d/weights.own" | $SED -e 'N' -e 's/\n/ /'; cat "$d/weights.of"; } | sort -k1,1n |
+    $SED -e ':a' -e '$!N' -e 's/^\([0-9]*\) \(.*\)\n\1 /\1 \2/' -e 't a' -e 'P' -e 'D' | $SED 's/^[0-9]* //' > "$d/weights"
+  # (the task lines in that order, most first, for check)
+  a=$(printf '\001')
+  paste -d "$a" "$d/weights" "$d/tasks" | sort -r | $SED "s/^[^$a]*$a//" > "$d/tasks.sorted"
+  # (they must be the lines of tasks, each once, whatever became of the
+  # weights: else check takes them as they stand in tasks)
+  sort "$d/tasks" > "$d/tasks.a"; sort "$d/tasks.sorted" > "$d/tasks.b"
+  cmp -s "$d/tasks.a" "$d/tasks.b" || cp "$d/tasks" "$d/tasks.sorted"
+  rm -f "$d/weights.own" "$d/weights.of" "$d/weights" "$d/tasks.a" "$d/tasks.b"
+  # (the second step of "declared before used": each declaration's nodes
+  # are written before it)
+  paste -d' ' "$d/places" "$d/tasks" > "$d/ord.in" && $SED -n -f "$here/before.sed" "$d/ord.in" > "$d/ord.t.part" && mv "$d/ord.t.part" "$d/ord.t"
+  rm -f "$d/ord.in"
   ) &
   # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
   # the last three digits of its number): each run sees the pages of those before
@@ -148,22 +229,23 @@ pre)
   # that is accepted with fewer types declared is accepted with more; the
   # place of each name is checked as everywhere, names declared twice by
   # dup.sed below.)
-  # (beside the rounds: the first two steps of "declared before used", see
-  # the end of pre)
   rm -f "$d/ordered"
-  paste -d' ' "$d/places" "$d/tasks" | $SED -n -f "$here/before.sed" > "$d/ord.t" &
-  $SED -n -f "$here/beforerefs.sed" "$d/nodes.parsed" > "$d/ord.r" &
   a=$(printf '\001')
   $SED 's/.*{O \([0-9]*\)}.*/\1/' "$d/pre.tasks" | paste -d "$a" - "$d/pre.tasks" > "$d/pre.todo"
   : > "$d/pre.done"; : > "$d/pre.rounds"; : > "$d/pre.round"
+  # (pre ended from outside ends the seds of its round)
+  pids=
+  trap 'kill $pids 2>/dev/null; exit 143' INT TERM HUP
   while [ -s "$d/pre.todo" ]; do
     rm -f "$d"/pshare.*
     split -a 2 -l $(( ($(wc -l < "$d/pre.todo") + jobs - 1) / jobs )) "$d/pre.todo" "$d/pshare."
+    pids=
     for s in "$d"/pshare.??; do
-      $SED "s/^[^$a]*$a//" "$s" | $SED -f "$d/kernel.a" -f "$d/envtrie0" -f "$d/env1" -f "$d/kernel.b" | paste -d "$a" - "$s" > "$s.out" &
+      $SED "s/^[^$a]*$a//" "$s" | $SED -f "$d/kernel.a" -f "$d/envtrie0" -f "$d/env1" -f "$d/kernel.b" > "$s.v" &
+      pids="$pids $!"
     done
-    wait
-    cat "$d"/pshare.??.out > "$d/pre.round"
+    wait $pids
+    for s in "$d"/pshare.??; do paste -d "$a" "$s.v" "$s"; done > "$d/pre.round"
     $SED -n "s/^ACCEPT \([^$a]*\)$a\([0-9]*\)$a.*/{o \2}\1/p" "$d/pre.round" > "$d/entry"
     if [ ! -s "$d/entry" ]; then break; fi
     echo "round: $(wc -l < "$d/entry") accepted of $(wc -l < "$d/pre.todo")" >> "$d/pre.rounds"
@@ -191,14 +273,16 @@ pre)
   # declaration reaches was declared before it, and check leaves out the
   # test of each answer of the environment.  Anything else, a name that is
   # not declared among them, leaves "ordered" empty and the test in.
-  # (the two that do not need the inductive types ran beside the rounds)
-  wait
+  # (the two that do not need the inductive types were done in build)
+  # (without the two lists of build nothing is called ordered)
+  if [ -f "$d/ord.t" ] && [ -f "$d/ord.r" ]; then
   $SED -n 's/^T //p' "$d/ord.t" > "$d/ord.o"
   cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\([^;|]*\);\/F{o \([0-9]*\)}.*/\2 \1/p' | $SED 's/\\\(.\)/\1/g' | sort -k1,1 | join - "$d/ord.o" | $SED 's/^\([^ ]*\) \([^ ]*\) \([^ ]*\)$/\2 \3 \1/' | sort -k1,1 > "$d/ord.names"
   { $SED -n '/^BAD/p' "$d/ord.t"
     { cat "$d/ord.r"; $SED -n 's/^R //p' "$d/ord.t"; } | sort -k1,1 | join -a 1 - "$d/ord.names"
     echo END; } | $SED -n -f "$here/beforeok.sed" > "$d/ordered"
-  rm -f "$d/ord.t" "$d/ord.r" "$d/ord.o" "$d/ord.names"
+  fi
+  rm -f "$d/ord.o" "$d/ord.names"
   ;;
 check)
   d=$2; jobs=${3:-6}
@@ -231,59 +315,28 @@ check)
   # (the names of variables are numbers of four digits there at first: half
   # of such a line is names.  The counter makes them longer when it runs out;
   # NAMEW=01 starts with two digits, for the tests)
-  $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' -e 's/^\(decl|[a-z]*|[^|]*|\([^|]*\)|.*;\)~@[0-9]*~\(.*\)$/{U \2}\3'"$mh"'@'"${NAMEW:-0001}"'~\1/' "$d/tasks" > "$d/par.tasks"
+  # (the lines in the order of build's "weights", most first)
+  $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' -e 's/^\(decl|[a-z]*|[^|]*|\([^|]*\)|.*;\)~@[0-9]*~\(.*\)$/{U \2}\3'"$mh"'@'"${NAMEW:-0001}"'~\1/' "$d/tasks.sorted" > "$d/par.tasks"
   # a malformed export (bad.out: a node that refers forward, a name declared
   # twice) is rejected as a whole
-  rm -f "$d"/out.[0-9]* "$d"/share.[0-9]*
+  rm -f "$d"/out.[0-9]*
   if [ -s "$d/bad.out" ]; then cp "$d/bad.out" "$d/out.0"; cat "$d/bad.out"; exit 1; fi
-  # the lines are dealt into 8 shares for each process; xargs keeps JOBS
-  # workers busy, each taking the next share: a heavy share holds up one
-  # process, not the end of the run
-  n=$((jobs*8)); k=0
-  # (sed -n with: the lines before the share's first deleted, then p and n
-  # as often as there are other shares: every n-th line from there)
-  ns=; k=1; while [ $k -lt $n ]; do ns="$ns${ns:+;}n"; k=$((k+1)); done
+  # A worker is one sed that stays: it is handed a line, and the next one
+  # when its verdict has come, so the kernel is read once by each process
+  # and no process waits while another has lines left.  The lines stand in
+  # one file that all workers read through one descriptor (4), each a line
+  # at a time; they take turns by a pipe that holds one empty line (3): who
+  # reads it may take a line, and puts it back.  (The pipe is opened for
+  # reading and writing at once, which Linux, macOS and the BSDs allow.)
+  rm -f "$d/turn" "$d"/in.[0-9]* "$d"/res.[0-9]* "$d"/sed.[0-9]*
+  mkfifo "$d/turn"; exec 3<> "$d/turn" 4< "$d/par.tasks"; echo >&3
+  pids=
+  # (check ended from outside ends its workers and their seds: none is left
+  # running)
+  trap 'kill $pids $(cat "$d"/sed.[0-9]* 2>/dev/null) 2>/dev/null; wait; exit 143' INT TERM HUP
   k=0
-  while [ $k -lt $n ]; do
-    if [ $k -eq 0 ]; then s=$((n-1)); else s=$((k-1)); fi
-    if [ $s -eq 0 ]; then $SED -n -e p -e "$ns" "$d/par.tasks" > "$d/share.$k"
-    else $SED -n -e "1,${s}d" -e p -e "$ns" "$d/par.tasks" > "$d/share.$k"; fi
-    echo $k; k=$((k+1))
-  done | SED=$SED xargs -P "$jobs" -n 1 "$here/sedno-export" worker "$d"
-  ;;
-worker)
-  d=$2
-  # a worker: one sed over its share of the lines; if no verdict comes for
-  # LIMIT seconds (default 30) the line gets "TIMEOUT" (which is not ACCEPT)
-  # and a new sed goes on with the lines after it
-  worker() {
-    rest="$1.rest"; cp "$1" "$rest"; : > "$2"
-    while [ -s "$rest" ]; do
-      : > "$2.part"
-      $SED -u -f "$d/kernelf" "$rest" > "$2.part" &
-      p=$!
-      # (the worker waits for its sed and goes on when it ends; a watch beside
-      # it counts the verdicts once a second and ends a sed that stands still)
-      (
-        last=-1; idle=0
-        while sleep 1 && kill -0 $p 2>/dev/null; do
-          n=$(wc -l < "$2.part" | tr -d ' ')
-          if [ "$n" = "$last" ]; then idle=$((idle+1)); else idle=0; last=$n; fi
-          if [ $idle -ge ${LIMIT:-30} ]; then kill $p; break; fi
-        done
-      ) > /dev/null 2>&1 < /dev/null &
-      watch=$!
-      wait $p 2>/dev/null
-      kill $watch 2>/dev/null; wait $watch 2>/dev/null
-      n=$(wc -l < "$2.part" | tr -d ' ')
-      cat "$2.part" >> "$2"
-      if [ "$n" -lt "$(wc -l < "$rest" | tr -d ' ')" ]; then
-        echo "TIMEOUT: no verdict in ${LIMIT:-30} s" >> "$2"; n=$((n+1))
-      fi
-      tail -n +$((n+1)) "$rest" > "$rest.new"; mv "$rest.new" "$rest"
-    done
-    rm -f "$rest" "$2.part"
-  }
-  worker "$d/share.$3" "$d/out.$3"
+  while [ $k -lt "$jobs" ]; do worker "$k" & pids="$pids $!"; k=$((k+1)); done
+  wait
+  rm -f "$d/turn" "$d"/in.[0-9]* "$d"/res.[0-9]* "$d"/sed.[0-9]*
   ;;
 esac
