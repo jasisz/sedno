@@ -34,22 +34,10 @@ build)
   done
   $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
   $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed"
-  # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
-  # the last three digits of its number): each run sees the pages of those before
-  $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.out"
-  rm -f "$d"/run.*; split -a 4 -l 1000 "$d/nodes.parsed" "$d/run."
-  : > "$d/lbrpages"; : > "$d/nodes.lbr"
-  for c in "$d"/run.*; do
-    $SED "/^#@LBR@\$/r $d/lbrpages" "$here/lbr.sed" > "$d/lbr.sed"
-    $SED -n -f "$d/lbr.sed" "$c" > "$d/run.out"
-    $SED -n '/^decl|/p' "$d/run.out" >> "$d/nodes.lbr"
-    { echo 'Q ex|'; $SED -n '/^[0-9]/p' "$d/run.out"; } | $SED -n -f "$here/trie.sed" >> "$d/lbrpages"
-  done
-  rm -f "$d"/run.*
-  # the pages of nodes: for the kernel (gennodes) and, in the general form, for
-  # the walk of gendelta (genwalk); the two are written side by side
-  { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
-  { echo 'Q ex|'; $SED -f "$here/gennodes.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes"
+  # a node that refers forward (order.sed) is looked for beside the rest
+  $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.order" &
+  # the declarations, their task lines and entries, beside the nodes too
+  (
   $SED -e '/^[NL][0-9]/d' -e '/^axiom E/d' "$d/raw" | $SED -f "$d/resolve.sed" > "$d/decls"
   $SED -n '/^--/p' "$d/decls" > "$d/unsupported"
   $SED -n '/^H /p' "$d/decls" | $SED -e 's/ \([0-9]*\)$/ 000000\1/' -e 's/ 0*\([0-9]\{6\}\)$/ \1/' > "$d/heights"
@@ -57,10 +45,28 @@ build)
   # each entry with its height: the two lists are in the same order (sed
   # checks the names; a line that does not fit rejects the export)
   $SED -f "$here/declenv.sed" "$d/tasks" | paste -d' ' "$d/heights" - | $SED 's/^H \([^ ]*\) \([0-9]*\) \({o [0-9]*}\)\({[adt] \1|\)/\3{h \2}\4/' > "$d/entries0"
-  $SED -n '/^{o /!s/.*/REJECT: heights and declarations do not line up/p' "$d/entries0" | $SED 1q >> "$d/bad.out"
+  $SED -n '/^{o /!s/.*/REJECT: heights and declarations do not line up/p' "$d/entries0" | $SED 1q > "$d/bad.entries"
+  ) &
+  # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
+  # the last three digits of its number): each run sees the pages of those before
+  rm -f "$d"/run.*; split -a 4 -l 1000 "$d/nodes.parsed" "$d/run."
+  : > "$d/lbrpages"; : > "$d/runs.out"
+  for c in "$d"/run.*; do
+    $SED "/^#@LBR@\$/r $d/lbrpages" "$here/lbr.sed" > "$d/lbr.sed"
+    $SED -n -f "$d/lbr.sed" "$c" > "$d/run.out"
+    cat "$d/run.out" >> "$d/runs.out"
+    { echo 'Q ex|'; $SED -n '/^[0-9]/p' "$d/run.out"; } | $SED -n -f "$here/trie.sed" >> "$d/lbrpages"
+  done
+  $SED -n '/^decl|/p' "$d/runs.out" > "$d/nodes.lbr"
+  rm -f "$d"/run.* "$d/runs.out"
+  # the pages of nodes: for the kernel (gennodes) and, in the general form, for
+  # the walk of gendelta (genwalk); the two are written side by side
+  { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
+  { echo 'Q ex|'; $SED -f "$here/gennodes.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
+  wait
+  cat "$d/bad.order" "$d/bad.entries" > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
   # delta: each definition's value down its lambdas and the head of its body
   # (gendelta.sed, on the pages of nodes); genenv.sed writes the rules
-  wait
   $SED "/^#@NODES@\$/r $d/nodes.walk" "$here/gendelta.sed" > "$d/gendelta.sed"
   $SED -f "$d/gendelta.sed" "$d/entries0" > "$d/entries0d"
   $SED -f "$here/genenv.sed" "$d/entries0d" > "$d/env0"
