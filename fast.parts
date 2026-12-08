@@ -1801,7 +1801,7 @@ b ye
 s/.*/REJECT: unknown node/
 b end
 :ye
-/pl|/b yp
+/p[lK]|/b yp
 /=B[0-9][0-9]/{
 /=B0/{
 /=B01/s/[[$]:=B01\(\\[^= ]*\)\{0,1\}=\([^= ]*\)[^ ]*/\2/
@@ -3130,6 +3130,30 @@ b top
 :yp
 t yq
 :yq
+# (pK|LEAF ;k|PARAMS|TYPE or ..;u|..: a constant with what the environment
+# answers for it, written by check (leafenv.sed).  Its type is the answer's
+# type at the constant's levels; with k the answer has no definition and no
+# recursor, and under wh the constant, with what it is applied to, is the
+# value as it stands (not a name that a rule of wh spells out: Nat.succ and
+# the others).  Elsewhere it is a leaf like any other.)
+/pK|/{
+/~w[hD]|[(A ]*[[$]:pK|Nat./!{
+s/~w[hD]|\([(A ]*\)[[$]:pK|\([^;']*\);k[^]*[^ ]* /~=\1\2/
+t ypk
+s/~w[hD]|\([(A ]*\)[[$]:pK|\([^;]*\);k[^]*\\\([^\\= ]*\)\\\([^= ]*\) \([^;]*\);/~ui|\3|\4|\2;wk|\1|\5;/
+t Kp7569
+s/~w[hD]|\([(A ]*\)[[$]:pK|\([^;]*\);k[^]* \([^;]*\);/~pu|\2;wk|\1|\3;/
+t Kp7075
+}
+s/~t[iy]|[[$]:pK|\([^ :;']*\)\([^ ;']*\) ;.|\([^|]*\)|\([^]*\)[^ ]* ;/~ui|\3|\2|\4;/
+t Kp7569
+s/~t[iy]|[[$]:pK|\([^;]*\);.|\([^]*\)\\\([^\\= ]*\)\\\([^= ]*\) ;/~ui|\3|\4|\1;tX|\2;/
+t Kp7569
+s/~t[iy]|[[$]:pK|\([^;]*\);.|\([^]*\) ;/~pu|\1;tX|\2;/
+t Kp7075
+s/pK|\([^;]*;\)[^]*/pl|\1/
+t yq
+}
 s/[[$]:pl|\([^;']*\);[^ ]* /\1/
 t yk
 s/~ex|[[$]:pl|\([^;]*\);\\\([^\\= ]*\)\\\([^= ]*\) ;/~ui|\2|\3|\1;/
@@ -3146,6 +3170,9 @@ s/~t\([iy]\)|[[$]:pl|\([^;]*\); ;/~pu|\2;tx|\1;/
 t Kp7075
 s/.*/REJECT: a leaf that cannot be opened/
 b end
+:ypk
+t topr
+b topr
 :lkr
 x
 s/\n{U .*//

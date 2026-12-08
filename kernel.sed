@@ -2397,6 +2397,11 @@ s/^\(w[hD]\)|\(\((A \)*\)\([$[-][^ ]*\) \([^;]*\);/ex|\4 ;wx|\1|\2|\5;/
 t top
 s/^=\([^;]*\);wx|\(w[hD]\)|\([^|;]*\)|\([^;]*\);/\2|\3\1\4;/
 t top
+# (wk: the same for a constant that the environment answers with no
+# definition and no recursor, so that its whnf is the term as it stands;
+# only a page of nodes that says so leaves this frame, see check)
+s/^=\([^;]*\);wk|\([^|;]*\)|\([^;]*\);/=\2\1\3;/
+t top
 # tM|TOKEN ;  stands behind the request for the type of one node token.
 # In the fast layout the type is
 # kept there for the next such request (fast.parts, dev/genm.sh); here it
@@ -3120,6 +3125,10 @@ t top
 s/^t\([iy]\)|\([$[-][^ ]*\) ;/ex|\2 ;tx|\1;/
 t top
 s/^=\([^;]*\);tx|\([iy]\);/t\2|\1;/
+t top
+# (tX|PARAMS|TYPE: the same for a constant whose page says what the
+# environment answers for its type: the type at the constant's levels)
+s/^=\([^ :;]*\)\([^ ;]*\) ;tX|\([^|;]*\)|\([^;]*\);/ui|\3|\2|\4;/
 t top
 s/^ty|!\([^ |;]*\) ;/=!s<\1> ;/
 t top

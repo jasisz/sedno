@@ -291,7 +291,25 @@ pre)
   rm -f "$d"/pshare.* "$d/pre.fin" "$d/pre.new" "$d/pre.wait" "$d/pre.rej" "$d/env1.k"
   # (the trie of the whole environment is written beside the two tests below)
   mkenv & tr=$!
-  trap 'kill $tr 2>/dev/null; exit 143' INT TERM HUP
+  # (and so are the pages of nodes for check, nodes.k: in them the record
+  # of a constant,  D=pl|NAME:LEVELS ; , holds what the environment answers
+  # for the name,  D=pK|NAME:LEVELS ;k|PARAMS|TYPE .  leafenv.sed writes
+  # that for each name from the rules; the leaf records are put beside it
+  # by name and back in their places by the numbers of their lines (nl,
+  # sort and join only number lines and put them side by side).  The file
+  # gets its name when it is whole, and check reads it only for an export
+  # that is in order.)
+  rm -f "$d/nodes.k"
+  (
+    cat "$d/env0" "$d/env1" | $SED -n -f "$here/leafenv.sed" | sort -t "$a" -k 1,1 > "$d/leaf.env"
+    nl -b a -n rz -w 9 -s "$a" "$d/nodes" > "$d/leaf.all"
+    $SED -n "s/^\([0-9]*\)$a[0-9]=pl|\([^ (!#@|;:\$[&+\"%?\\-][^ :;\\]*\)[: ].*/\2$a\1/p" "$d/leaf.all" | sort -t "$a" -k 1,1 |
+      join -t "$a" "$d/leaf.env" - | $SED "s/^[^$a]*$a\(.*\)$a\([0-9]*\)\$/\2$a\1/" | sort -t "$a" -k 1,1 |
+      join -t "$a" -a 1 "$d/leaf.all" - | $SED -e "/^[0-9]*$a.=pl|.*$a/s/^[0-9]*$a\(.=\)pl|\([^;]*;\)\(.*\)$a\(.*\)\$/\1pK|\2\4\3/" -e "s/^[0-9]*$a//" > "$d/nodes.k.part" &&
+      [ "$(wc -l < "$d/nodes.k.part")" -eq "$(wc -l < "$d/nodes")" ] && mv "$d/nodes.k.part" "$d/nodes.k"
+    rm -f "$d/leaf.env" "$d/leaf.all" "$d/nodes.k.part"
+  ) & lf=$!
+  trap 'kill $tr $lf 2>/dev/null; exit 143' INT TERM HUP
   # the declared names (the keys of the environment rules), each once
   cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\(.*\);\/F.*/\1/p' | sort | $SED -n -f "$here/dup.sed" >> "$d/bad.out"
   # declared before used, once for the whole export.  A declaration names
@@ -313,7 +331,7 @@ pre)
     echo END; } | $SED -n -f "$here/beforeok.sed" > "$d/ordered"
   fi
   rm -f "$d/ord.o" "$d/ord.names"
-  wait $tr
+  wait $tr $lf
   ;;
 check)
   d=$2; jobs=${3:-6}
@@ -326,7 +344,13 @@ check)
   # (there a node is opened where its token stands, behind the mark \023:
   # the pages are found by that mark, and the page stands behind it)
   m=$(printf '\023')
-  $SED -e "s#^/^ex|#/$m#" -e 's/^b xd$/b yd/' -e "s#^s//\\\\\$#s//$m\\\\#" "$d/nodes" > "$d/nodesf"
+  # (in an export that is in order the pages are those of pre in which each
+  # constant's record holds what the environment answers for it, nodes.k:
+  # the kernel reads it there.  LEAFENV=no takes the pages as build wrote
+  # them, for the tests.)
+  nk="$d/nodes"
+  if [ -f "$d/nodes.k" ] && [ "$(cat "$d/ordered" 2>/dev/null)" = ordered ] && [ "${LEAFENV:-}" != no ]; then nk="$d/nodes.k"; fi
+  $SED -e "s#^/^ex|#/$m#" -e 's/^b xd$/b yd/' -e "s#^s//\\\\\$#s//$m\\\\#" "$nk" > "$d/nodesf"
   # (the memo of types, dev/genm.sh, turns itself on in a declaration that
   # asks for the type of one node twice in a row.  MEMO=all has it on from
   # the start, for the tests: small declarations go through it too;

@@ -1274,6 +1274,60 @@ one process after another.
 
 The same `pre.out`, entries, rules and trie, byte for byte.
 
+### A constant's page says what the environment answers
+
+A leaf of the export that is a constant was opened to its name, and the
+name then asked the environment: under `wh` to hear that there is nothing
+to unfold (`en`, the answer `F{..}`, dropped: two steps for `=`), under
+`ty` for its type.  On every eighth declaration 35,382 of the 578,275
+arrivals at a list were requests to the environment, 16,171 of them from
+`wh` and 7,123 from `ty`.
+
+Now `pre`, when the environment is whole, writes the pages a second time
+for `check` (`nodes.k`).  `leafenv.sed` reads from each rule of the
+environment the name, the parameters and the type of its own first entry,
+and whether the answer holds a definition or a recursor (`{d `, `{R `);
+`nl`, `sort` and `join` put that beside the leaf records by name and the
+records back in their places, and a record `D=pl|NAME:LEVELS ;` becomes
+`D=pK|NAME:LEVELS ;k|PARAMS|TYPE` (`u` for `k` when there is a definition
+or a recursor).  In the kernel (`yp` in `fast.parts`) such a leaf
+
+- under `ty` or `ti` goes straight to `ui|PARAMS|LEVELS|TYPE;`, where the
+  answer of the environment would have brought it (through `ui` or `pu`
+  first when the leaf has universe parameters; the frame `tX` waits for
+  that);
+- under `wh` or `wD`, with `k`, is its own value with what it is applied
+  to (`wk` waits when there are universe parameters), unless its name
+  begins `Nat.`: the list of `wh` has rules that spell such names out;
+- is a leaf like any other everywhere else.
+
+The record skips two things that the answer went through: the test that a
+constant is declared (a name without a rule gets no record) and the test of
+its place.  So `check` reads `nodes.k` only for an export that is in order
+(`ordered`), where the test of the place is left out anyway; `LEAFENV=no`
+reads the pages as `build` wrote them.  `nodes.k` gets its name when it is
+whole (as many lines as `nodes`), and `pre` writes it beside the trie, so
+it costs no time of its own.  Of the 2,420 leaf records of `init-prelude`
+2,320 are constants with a rule: 822 `k`, 1,498 `u`.
+
+| the Arena's `init-prelude` | before | after |
+|---|---|---|
+| every eighth declaration: arrivals at a list | 578,275 | 551,795 |
+| requests to the environment among them | 35,382 | 22,272 |
+| instructions, the same | 109.30 G | 105.32 G |
+| `check`, 4 GNU processes, in the gate (load 10 to 12) | 21.8 s | 19.8 s |
+
+The same 1,965 verdict lines; on that sample the arrivals at the lists of
+`eq`, `gc`, `lw`, `ld`, `du`, `le`, `ew`, `eS`, `eQ`, `lb`, `ia`, `ie` and
+`dw` (85,328, with their first three frames and the counter of names) are
+the same lines in the same order.  A review (Codex) went through the old
+and the new path for every form of leaf (closed, with closed levels, with
+parameters, with and without levels in the closure), the rules of `wh`
+that stand before the request, the rejections of both paths and the joins,
+and found no difference.  What is left of the requests comes from terms
+that are text already (the value of a `wh` asked again, types spelled out
+by the environment) and from `lw`, which asks for two heights.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later

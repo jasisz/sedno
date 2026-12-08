@@ -687,7 +687,7 @@ b Or
 /~=[^;]*;[tw]/{
 /~=[^;]*;t/{
 /~=[^;]*;t/!b Or
-/~=[^;]*;t[123456789MSabc]/{
+/~=[^;]*;t[123456789MSXabc]/{
 /~=[^;]*;t[1234567]/{
 /~=[^;]*;t[123]/{
 /~=[^;]*;t1/{
@@ -716,21 +716,25 @@ b Or
 /~=[^;]*;t7/b Kr7437
 b Or
 }
-/~=[^;]*;t[89M]/{
+/~=[^;]*;t[89MS]/{
+/~=[^;]*;t[89]/{
 /~=[^;]*;t8/{
 /~=[^;]*;t8/b Kr7438
 b Or
 }
-/~=[^;]*;t9/{
 /~=[^;]*;t9/b Kr7439
 b Or
 }
+/~=[^;]*;tM/{
 /~=[^;]*;tM/b Kr744d
 b Or
 }
-/~=[^;]*;t[Sa]/{
-/~=[^;]*;tS/{
 /~=[^;]*;tS/b Kr7453
+b Or
+}
+/~=[^;]*;t[Xa]/{
+/~=[^;]*;tX/{
+/~=[^;]*;tX/b Kr7458
 b Or
 }
 /~=[^;]*;ta/b Kr7461
@@ -803,20 +807,24 @@ b Or
 b Or
 }
 /~=[^;]*;w/!b Or
-/~=[^;]*;w[12]/{
+/~=[^;]*;w[124]/{
 /~=[^;]*;w1/{
 /~=[^;]*;w1/b Kr7731
 b Or
 }
+/~=[^;]*;w2/{
 /~=[^;]*;w2/b Kr7732
 b Or
 }
-/~=[^;]*;w4/{
 /~=[^;]*;w4/b Kr7734
 b Or
 }
 /~=[^;]*;w5/{
 /~=[^;]*;w5/b Kr7735
+b Or
+}
+/~=[^;]*;wk/{
+/~=[^;]*;wk/b Kr776b
 b Or
 }
 /~=[^;]*;wx/b Kr7778
@@ -5278,6 +5286,10 @@ b end
 s/~=\([^;]*\);tS;/~ty|\1;/
 t DKp7479
 b end
+:Kr7458
+s/~=\([^ :;]*\)\([^ ;]*\) ;tX|\([^|;]*\)|\([^;]*\);/~ui|\3|\2|\4;/
+t DKp7569
+b end
 :Kr7461
 s/~=\([^|;]*\)|\([^|;]*\);ta;/~ty|\1;tb|\2;/
 t Kp7479
@@ -5381,6 +5393,10 @@ b end
 :Kr7735
 s/~=\([^|;]*\)|[^|;]*;w5|\([^|;]*\)|\([^|;]*\);/~wh|\2\1\3;/
 t DKp7768
+b end
+:Kr776b
+s/~=\([^;]*\);wk|\([^|;]*\)|\([^;]*\);/~=\2\1\3;/
+t Dtopr
 b end
 :Kr7778
 s/~=\([^;]*\);wx|\(w[hD]\)|\([^|;]*\)|\([^;]*\);/~\2|\3\1\4;/
@@ -6594,7 +6610,7 @@ b ye
 s/.*/REJECT: unknown node/
 b end
 :ye
-/pl|/b yp
+/p[lK]|/b yp
 /=B[0-9][0-9]/{
 /=B0/{
 /=B01/s/[[$]:=B01\(\\[^= ]*\)\{0,1\}=\([^= ]*\)[^ ]*/\2/
@@ -7923,6 +7939,30 @@ b top
 :yp
 t yq
 :yq
+# (pK|LEAF ;k|PARAMS|TYPE or ..;u|..: a constant with what the environment
+# answers for it, written by check (leafenv.sed).  Its type is the answer's
+# type at the constant's levels; with k the answer has no definition and no
+# recursor, and under wh the constant, with what it is applied to, is the
+# value as it stands (not a name that a rule of wh spells out: Nat.succ and
+# the others).  Elsewhere it is a leaf like any other.)
+/pK|/{
+/~w[hD]|[(A ]*[[$]:pK|Nat./!{
+s/~w[hD]|\([(A ]*\)[[$]:pK|\([^;']*\);k[^]*[^ ]* /~=\1\2/
+t ypk
+s/~w[hD]|\([(A ]*\)[[$]:pK|\([^;]*\);k[^]*\\\([^\\= ]*\)\\\([^= ]*\) \([^;]*\);/~ui|\3|\4|\2;wk|\1|\5;/
+t Kp7569
+s/~w[hD]|\([(A ]*\)[[$]:pK|\([^;]*\);k[^]* \([^;]*\);/~pu|\2;wk|\1|\3;/
+t Kp7075
+}
+s/~t[iy]|[[$]:pK|\([^ :;']*\)\([^ ;']*\) ;.|\([^|]*\)|\([^]*\)[^ ]* ;/~ui|\3|\2|\4;/
+t Kp7569
+s/~t[iy]|[[$]:pK|\([^;]*\);.|\([^]*\)\\\([^\\= ]*\)\\\([^= ]*\) ;/~ui|\3|\4|\1;tX|\2;/
+t Kp7569
+s/~t[iy]|[[$]:pK|\([^;]*\);.|\([^]*\) ;/~pu|\1;tX|\2;/
+t Kp7075
+s/pK|\([^;]*;\)[^]*/pl|\1/
+t yq
+}
 s/[[$]:pl|\([^;']*\);[^ ]* /\1/
 t yk
 s/~ex|[[$]:pl|\([^;]*\);\\\([^\\= ]*\)\\\([^= ]*\) ;/~ui|\2|\3|\1;/
@@ -7939,6 +7979,9 @@ s/~t\([iy]\)|[[$]:pl|\([^;]*\); ;/~pu|\2;tx|\1;/
 t Kp7075
 s/.*/REJECT: a leaf that cannot be opened/
 b end
+:ypk
+t topr
+b topr
 :lkr
 x
 s/\n{U .*//
