@@ -29,3 +29,21 @@ def Vec.toNat.{u} : (pi (sort (succ u)) (pi Nat (pi (app (app (const Vec u) #1) 
 --expect accept
 theorem vec_one : (app (app (app (const Eq 1) Nat) (app (app (app (const Vec.toNat 0) Nat) (app Nat.succ Nat.zero)) (app (app (app (app (const Vec.cons 0) Nat) Nat.zero) Nat.zero) (app (const Vec.nil 0) Nat)))) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))
 
+
+-- fields whose types mention the fields before them: the binders of the
+-- recursor's type and of its rule are bound in one walk (mk), each variable
+-- to its own binder
+--expect accept
+inductive Q 0 : (sort 1) | Q.mk : (pi Nat (pi Nat (pi (app (app (app (const Eq 1) Nat) #1) #0) Q)))
+--expect accept
+def Q.fst : (pi Q Nat) := (lam Q (app (app (app (const Q.rec 1) (lam Q Nat)) (lam Nat (lam Nat (lam (app (app (app (const Eq 1) Nat) #1) #0) #2)))) #0))
+--expect accept
+def Q.snd : (pi Q Nat) := (lam Q (app (app (app (const Q.rec 1) (lam Q Nat)) (lam Nat (lam Nat (lam (app (app (app (const Eq 1) Nat) #1) #0) #1)))) #0))
+--expect reject
+def Q.fst_swapped : (pi Q Nat) := (lam Q (app (app (app (const Q.rec 1) (lam Q Nat)) (lam Nat (lam Nat (lam (app (app (app (const Eq 1) Nat) #0) #1) #2)))) #0))
+--expect accept
+theorem Q.fst_mk : (app (app (app (const Eq 1) Nat) (app Q.fst (app (app (app Q.mk Nat.zero) Nat.zero) (app (app (const Eq.refl 1) Nat) Nat.zero)))) Nat.zero) := (app (app (const Eq.refl 1) Nat) Nat.zero)
+--expect accept
+theorem Q.snd_mk : (app (app (app (const Eq 1) Nat) (app Q.snd (app (app (app Q.mk (app Nat.succ Nat.zero)) (app Nat.succ Nat.zero)) (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))))) (app Nat.succ Nat.zero)) := (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))
+--expect reject
+theorem Q.snd_mk_bad : (app (app (app (const Eq 1) Nat) (app Q.snd (app (app (app Q.mk (app Nat.succ Nat.zero)) (app Nat.succ Nat.zero)) (app (app (const Eq.refl 1) Nat) (app Nat.succ Nat.zero))))) Nat.zero) := (app (app (const Eq.refl 1) Nat) Nat.zero)

@@ -1601,6 +1601,15 @@ t scan
 # abstract: the free variable becomes #DEPTH
 s/^sc|ab|n\([nbu]*\)|\(i*\)|\([^|]*\)|\([^|;]*\)|\3/sc|ab|\1|\2|\3|\4#\2 |/
 t scan
+# abstract many (mk): the variable that stands i-th in the list, under d
+# binders, becomes #(d-i).  The token is taken to the front, looked up there
+# (the comparison stays within the head of the line) and put down.
+/^sc|am|n[nbu]*|i*|[^|]*|[^|;]*|@/{
+s/^sc|am|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\(@[0-9]* \)/sc|am|\5|\1|\2|\3|\4|/
+s/^sc|am|\(@[0-9]* \)|\([nbu]*\)|\(i*\)\(i*\)|\(\([^|]* \)\{0,1\}\)\3\1/sc|am|#\4 |\2|\3\4|\5\3\1/
+s/^sc|am|\([^|]*\)|\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|/sc|am|\2|\3|\4|\5\1|/
+b scan
+}
 # check: an index not below the depth points outside the term
 s/^sc|ck|n[nbu]*|\(i*\)|[^|]*|[^|;]*|#\1.*/REJECT: loose bound variable/
 t scan

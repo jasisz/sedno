@@ -610,6 +610,47 @@ again with `c` under a new name each time: the memory of failures does not
 see them.  It needs names that are given once for one value, or a memory
 of equalities that looks through names.
 
+### The binders of a recursor are bound in one walk
+
+`pre` took 13 to 16 s for the 127 inductive types of Init.Prelude on 4
+processes, and two rounds of its twelve were one type each:
+`Lean.ParserDescr` (3.3 s) and `Lean.Syntax` (2.7 s), alone in a process
+while three stood idle.  A pass of the run layout was timed by replaying
+it (the line of every pass written out, then each kind of frame run for one
+pass): 74 % of `Lean.ParserDescr` was `mk`, which binds free variables
+around a term.  It bound one variable a walk: for each of the 15 to 18
+variables of a rule of the recursor the scanner went over the whole body
+(10 to 20 KB), and the variable's type was found by a pattern with a
+back-reference across the whole line (3.7 ms each, 274 times).
+
+Now `mk` writes the binders first, each with the type its variable was
+declared with, around the body as it stands, `(K T1 (K T2 .. BODY`, and the
+scanner walks the result once (mode `am`): the variable that stands i-th in
+the list, met under d binders, becomes `#(d-i)`.  The types are looked up on
+a copy of the local context from which every entry but the variables' is
+deleted, beside the line.  The scanner's step takes the token to the front
+of the line, so the back-reference compares within the head.  The old
+rules stay for what the walk does not cover: a body or a type with a
+closure or a named value, a variable listed twice or without a type, and a
+type that mentions its own variable or a later one (under a binder of the
+type itself the walk would bind it; found by a review, with the case
+`mk|P|@1 |!0 ;` where `@1 : (P !0 @1`).  On every case tried, old and
+new give the same term; the entries of the 127 types of Init.Prelude are
+the same byte for byte.
+
+| `pre`, Init.Prelude, 4 GNU processes | before | after |
+|---|---|---|
+| wall (load 2 to 3) | 13.2 s | 10.0 s |
+| wall (load 5) | 15.9 s | 10.1 s |
+| round of `Lean.ParserDescr` | 3.7 s | 1.8 s |
+| round of `Lean.Syntax` | 2.9 s | 2.5 s |
+
+What is left of `Lean.ParserDescr` is the walk itself (28 walks of 20 ms: a
+step of the scanner costs by the length of what is done) and of
+`Lean.Syntax` the rules that write a nested type's auxiliary types back
+(`v0`, `v6`, `vk`: patterns with a back-reference across a line of 21 KB,
+30 ms an application, and 1.9 GB for a moment in one process).
+
 ### The masks: a run is given the pages it refers to
 
 `build` gave each run of 1000 nodes the pages of all the nodes before it.
@@ -621,6 +662,10 @@ are the same byte for byte on GNU and BSD sed.  Init.Prelude: 18.9 -> 12.9 s
 (GNU, load 5).  The runs themselves still go one after another: a
 node's mask needs the masks of the nodes it refers to, and those chains go
 through up to 5 runs, so runs side by side would be done over 5 times.
+
+With both, Init.Prelude through `bin/arena-run` on 4 GNU processes
+(1,965 declarations accepted): 78 s -> 57 s at load 5 (build 12.9, pre
+10.1, check 33.8).
 
 ### Not there yet (honest list)
 

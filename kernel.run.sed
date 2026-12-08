@@ -3519,6 +3519,36 @@ s/^lz|[^|]*|/le|/
 t Kp6c65
 b end
 :Kp6d6b
+/^mk|[PL]|[^|;]*@[0-9]* |[^|;]*;/{
+/^mk|[PL]|[^|;]*|[^|;]*[[-]/b mkz
+/^mk|[PL]|[^|;]*\(@[0-9]* \)[^|;]*\1[^|;]*|/b mkz
+s/^//
+H
+s/^mk|\([PL]\)|\([^|;]*\)|[^~]*~[^~]*~/\1||||\2|/
+/{x [^}{]*{/b mkf
+s/{[^x][^}]*}//g
+:mkv
+s/^\([PL]\)|\([^|]*\)|\([^|]*\)|\(i*\)|\(@[0-9]*\) \([^|]*\)|\(.*{x \5|\([^}]*\)}.*\)$/\8\5 \6\1|\2(\1 \8|\3\4i\5 |\4i|\6|\7/
+/^[^]*\(@[0-9]* \)[^]*\([^]* \)\{0,1\}\1/b mkf
+s/^[^]*[^]*//
+t mkv
+/^[PL]|[^|]*|[^|]*|i*||/!b mkf
+/^[PL]|[^|]*[[-]/b mkf
+G
+s/^[PL]|\([^|]*\)|\([^|]*\)|i*||.*mk|[PL]|[^|;]*|\([^|;]*\);/sc|am|n||\2||\1\3;/
+x
+s/\n.*//
+x
+b top
+:mkf
+g
+s/^.*\n//
+x
+s/\n.*//
+x
+t mkz
+:mkz
+}
 s/^mk|\([PL]\)|\([^|;]*\)\(@[0-9]*\) |\([^|;]*\);\(.*{x \3|\([^}]*\)}.*\)$/sc|ab|n||\3 ||\4;ml|\1|\2|\6;\5/
 t Kp7363
 s/^mk|[PL]||\([^|;]*\);/=\1;/
@@ -3794,6 +3824,15 @@ t scan
 # abstract: the free variable becomes #DEPTH
 s/^sc|ab|n\([nbu]*\)|\(i*\)|\([^|]*\)|\([^|;]*\)|\3/sc|ab|\1|\2|\3|\4#\2 |/
 t scan
+# abstract many (mk): the variable that stands i-th in the list, under d
+# binders, becomes #(d-i).  The token is taken to the front, looked up there
+# (the comparison stays within the head of the line) and put down.
+/^sc|am|n[nbu]*|i*|[^|]*|[^|;]*|@/{
+s/^sc|am|n\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|\(@[0-9]* \)/sc|am|\5|\1|\2|\3|\4|/
+s/^sc|am|\(@[0-9]* \)|\([nbu]*\)|\(i*\)\(i*\)|\(\([^|]* \)\{0,1\}\)\3\1/sc|am|#\4 |\2|\3\4|\5\3\1/
+s/^sc|am|\([^|]*\)|\([nbu]*\)|\([^|]*\)|\([^|]*\)|\([^|;]*\)|/sc|am|\2|\3|\4|\5\1|/
+b scan
+}
 # check: an index not below the depth points outside the term
 s/^sc|ck|n[nbu]*|\(i*\)|[^|]*|[^|;]*|#\1.*/REJECT: loose bound variable/
 t scan
