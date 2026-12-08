@@ -42,8 +42,13 @@ s/$//
 :top
 t top0
 :top0
-# the counter of names is a decimal number of fixed width; a rule that takes
-# a name leaves an i after it: one more
+# the counter of names is a decimal number; a rule that takes a name leaves
+# an i after it: one more.  The names grow longer in place and no name is
+# the beginning of another: when the first digit behind the leading 9s
+# turns from 8 to 9, three zeros come to the end (0001..8999, 9000000..
+# 9899999, 9900000000..).  So a later name comes later in the order of the
+# digits too, whatever the lengths, which is how the scanner tells that a
+# named value is newer than a variable
 //!{
 /~[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;/!b split
 }
@@ -5800,6 +5805,7 @@ b end
 :ci
 s/9i\(0*\)~/i0\1~/
 t ci
+s/@\(9*\)8i\(0*\)~/@\19\2000~/
 s/0i\(0*~\)/1\1/
 s/1i\(0*~\)/2\1/
 s/2i\(0*~\)/3\1/
@@ -5872,6 +5878,7 @@ s/@\([0-9]*\)\(~[^]*\)[^]*/@\1i\2-\1 /
 :nci
 s/9i\(0*\)~/i0\1~/
 t nci
+s/@\(9*\)8i\(0*\)~/@\19\2000~/
 s/0i\(0*~\)/1\1/
 s/1i\(0*~\)/2\1/
 s/2i\(0*~\)/3\1/

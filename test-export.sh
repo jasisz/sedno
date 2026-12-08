@@ -10,9 +10,11 @@
 # work from the first name on (MEMO=all; as it is run the memo waits for a declaration to ask
 # for one type twice in a row, which few small ones do).
 # And a third time with names of two digits (NAMEW=01): a declaration that
-# needs more than 99 runs out and is run again with seven
-# (tests/export2/fin_eq_of_val_eq.ndjson has two of them, and the spoiled
-# proof of tests/bad/late_wrong_proof.ndjson is found in that second run).
+# needs more than 89 gets longer names on the way (the counter widens, and
+# the order of the names stays the order of their digits):
+# tests/export2/fin_eq_of_val_eq.ndjson has two such declarations, one of
+# them abstracts a variable under named values of both lengths, and the
+# spoiled proof of tests/bad/late_wrong_proof.ndjson is found past the 89th.
 # tests/export2/skipped_variables.ndjson: closures hold only the variables a
 # node uses, so a child takes values by their places; the tests
 # tests/bad/skipped_variable_*.ndjson spoil one variable of it, and

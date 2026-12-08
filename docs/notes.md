@@ -179,7 +179,7 @@ values is rejected there (Init.Prelude: 48 at most).  Then the names of
 variables: four digits instead of seven (half of a working line is names);
 a declaration that runs out of 9,999 names answers `too many variables` and
 the worker runs it once more with seven (checked on all of Init.Prelude
-with two digits: the same verdicts).  Then the results that only hand a
+with two digits: the same verdicts); since then the names grow longer in place, see below).  Then the results that only hand a
 term on (`=V;nd;l1|`, `=V;nd;l2|`, `ui`, `pu`) in one step.
 
 | step | `ctorElim` passes/op, GNU, BSD | `Pow.noConfusion` passes/op, GNU, BSD | Prelude `check`, 4 GNU processes |
@@ -420,6 +420,31 @@ All of Init.Prelude through `check` with one worker: 123.3 s before, 124.8 s
 after (load average 5), the same 1,822 verdicts.  The small tests of the
 Arena: the same table as above on GNU and on BSD sed, no wrong verdict.
 
+### Names grow longer in place
+
+A name is the counter's number, four digits in the fast layout.  A
+declaration that needed more than 9,999 answered `too many variables` and
+the worker ran it again from the start with seven digits: the first run was
+lost (`perf/unfold-before-literal`: 2,030 G and 150 s before three
+declarations ran out).  Widening the counter where it stands is not enough:
+the scanner tells that a named value is newer than a variable by the first
+digit in which they differ, which is right only for equal lengths (with
+plain widening `eq_of_heq` of `tests/export2/fin_eq_of_val_eq.ndjson` never
+ends).
+
+Now the counter widens so that no name is the beginning of another and a
+later name is later in the order of the digits: when the first digit behind
+the leading 9s turns from 8 to 9, three zeros are added.  0001 to 8999, then
+9000000 to 9899999, then 9900000000 and so on (with two digits to start:
+01 to 89, 90000 to 98999).  The scanner's comparison holds as it is, the
+look-ups compare whole names between delimiters, and nothing is run twice;
+`too many variables` cannot be reached any more.
+
+All of Init.Prelude in one GNU process: 1,409.4 G before, 1,409.0 G after,
+the same 1,822 verdicts (no declaration there reaches 9,000 names).  Tests:
+273 + 90 on GNU and BSD sed; the Arena's small tests as in the table below
+on both.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
@@ -437,11 +462,11 @@ Arena: the same table as above on GNU and on BSD sed, no wrong verdict.
   (`bin/arena-run` declines it): an inductive record outside its block
   is one.
 - The lost-name bug of `t1` in the fast layout (fixed) has no small test of
-  its own: it needs a slice of an export that shows it.  (The second run
-  with names of seven digits has one now: `test-export.sh` runs every
-  export with names of two digits too, `tests/export2/fin_eq_of_val_eq.ndjson`
-  has two declarations that need the second run, and the spoiled proof of
-  `tests/bad/late_wrong_proof.ndjson` is rejected in it.)
+  its own: it needs a slice of an export that shows it.  (Names that grow
+  longer have one: `test-export.sh` runs every export with names of two
+  digits too, `tests/export2/fin_eq_of_val_eq.ndjson` has two declarations
+  that go past them, and the spoiled proof of
+  `tests/bad/late_wrong_proof.ndjson` is rejected there.)
 - `convert.sed` (the Sedno 1 path) still mangles names many to one; in
   `raw.sed` the mangling is one to one now (`_` before `q b k Q B x u d` is
   written `_x95`, a digit that starts a string component `_dN`;
