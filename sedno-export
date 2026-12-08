@@ -123,7 +123,8 @@ pre)
   ;;
 check)
   d=$2; jobs=${3:-6}
-  # (there the request stands behind the place of the declaration: N~en|NAME;)
+  # (there the request is the first frame behind the line's head and the
+  # rules answer it where it stands: ..~en|NAME;)
   $SED -e 's,^s/^\(en|[^;/]*;\[dw][^/]*/\)D,s/~\1~D,' -e 's/^s\/^en|\(.*\);\/F/s\/~en|\1;\/~F/' -e 's/^\/^en|\/{$/\/~en|\/{/' "$d/envtrie" > "$d/envtrief"
   # the other declarations go through the fast layout of the kernel
   # (kernel.fast.sed): the line is  {U params}{O place}{Q}@counter~frames,

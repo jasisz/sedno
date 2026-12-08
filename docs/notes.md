@@ -472,6 +472,31 @@ hold space for each look-up (the cut), each move of the window and each
 return of a subroutine: with two buffers there is no way to take the line
 back out of `STACK NAMES LINE` and keep `STACK NAMES` without one.
 
+### The environment answers where the request stands
+
+A request `en|NAME;` used to put the whole line aside (`H`), cut the line
+down to the request, walk the trie, and bring the answer back through `G`
+and two regexes over the hold space: the cost of every request grew with
+the stack and the names, and a request is every fifth pass through the
+dispatcher (16 to 20 % of the passes in the Arena's perf tests).  The line
+in the fast layout is short as it is (the window), and its head holds no
+`;`, so the trie's addresses (`^[^;]*..;`, the end of the name) and its
+rules (`s/~en|NAME;/~F..;/`) work on the whole line: the answer is written
+in place, nothing goes to the hold space.  Where the old block kept the
+next frame away from the one-rule delta (`wh|..;nd;`), a mark behind the
+request does it now; naming the closures among a definition's arguments
+puts the request back from the answer's own name.
+
+| one GNU process | before | after |
+|---|---|---|
+| all of Init.Prelude | 1,400.0 G | 1,253.8 G |
+| `perf/church-numerals` (78 requests) | 436.5 G | 436.4 G |
+
+The same 1,822 verdicts.  Passes in 20 s on the heavy declaration of four
+perf tests, before the two steps and after: `discarded-argument-match`
+560 k and 834 k, `fueled-chain` 421 k and 503 k, `gf3-matrix-product` 401 k
+and 529 k, `repeated-subproblem` 484 k and 594 k.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
