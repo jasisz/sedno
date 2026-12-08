@@ -128,7 +128,7 @@ of a declaration goes (it replays recorded steps of each frame kind alone).
 
 From the ndjson file to the last verdict on 4 GNU processes (the way the
 Lean Kernel Arena runs `init-prelude`, limit 40 s): 203 s at first, about
-100 s now.
+100 s then (68 s now, see below).
 
 | stage | first | now | what changed |
 |---|---|---|---|
@@ -169,6 +169,92 @@ by the place of its name (`tests/bad/type_after_its_use.ndjson`).  In
 `build`, 9.8 of 16 s is the loose ranges (`lbr.sed`, 55 runs in a row, each
 after the pages of those before): not parallel yet.
 
+A node opened where its token stands (`dev/genxf.sh` writes the routine
+`:xi` of the fast layout, `dev/genx.sh` the count rules of the other one;
+`gennodes.sed` writes each record with the number of values each child
+keeps as two decimal digits).  The token is marked, the page puts the
+record behind it, and one substitution per child hands it its values: no
+`ex|` frame, no return through the dispatcher.  A closure with more than 99
+values is rejected there (Init.Prelude: 48 at most).  Then the names of
+variables: four digits instead of seven (half of a working line is names);
+a declaration that runs out of 9,999 names answers `too many variables` and
+the worker runs it once more with seven (checked on all of Init.Prelude
+with two digits: the same verdicts).  Then the results that only hand a
+term on (`=V;nd;l1|`, `=V;nd;l2|`, `ui`, `pu`) in one step.
+
+| step | `ctorElim` passes/op, GNU, BSD | `Pow.noConfusion` passes/op, GNU, BSD | Prelude `check`, 4 GNU processes |
+|---|---|---|---|
+| before | 6.1, 1.39 s, 4.62 s | 16.0, 0.66 s, 2.69 s | 62-63 s |
+| a node opened in place | 4.6, 1.13 s, 4.27 s | 13.4, 0.52 s, 2.69 s | 50 s |
+| names of four digits | | | 44 s |
+| results handed on in one step | 4.1, 1.01 s, 3.25 s | 10.8, 0.44 s, 1.62 s | 42 s |
+
+From the ndjson file to the last verdict on 4 GNU processes: `build` 13-15
+s, `pre` 12 s, `check` 42 s, about 68 s (the Arena's limit is 40 s).  The
+verdicts are the same line for line at every step.  All of Init.Prelude on
+BSD sed (4 processes): `build` 25 s, `pre` 21 s, `check` 172 s, the same
+verdicts as GNU sed; two declarations (`Trans.noConfusion`,
+`Lean.ParserDescr.brecOn.eq`) need more than the 30 s a line gets there
+(73 s for the two), and are accepted when given the time.
+
+What a step costs (measured on GNU sed 4.9, glibc regex, by rules run in a
+loop on lines of 300 to 3,000 bytes):
+
+- a substitution with groups that matches: about 50 ns per byte of the
+  span it matches; without groups about 5 ns per byte;
+- a rule or an address that does not match: next to nothing in GNU sed
+  (it looks for the rule's literal first), about 66 us of dispatch per pass
+  in BSD sed;
+- a compiled regex: about 9 KB (GNU) and 2.2 KB (BSD) of memory; the pages
+  of Init.Prelude's 54,799 nodes are 57 MB in GNU sed.
+
+So the time is not the number of passes (a pass through the dispatcher is
+about 5 us of a 50-110 us step): it is the bytes that substitutions with
+groups carry.  Cutting passes from 13.4 to 10.8 per operation moved the
+time by 1-4 %.  The heavy declarations are the ones with long lines:
+`Trans.noConfusion` (6 s, 19 passes per operation, 2.3 ms per operation)
+has closures of about 40 values, a line of 2,600 bytes on average and
+30 KB in the hold space, and every node opened copies the values to each
+child.
+
+`build`: the stages that do not wait for each other run side by side
+(15 -> 13 s).  The loose ranges stay 55 runs in a row (7.6 s is the runs
+themselves, 2.2 s the pages each run adds for the next): a run in rounds
+(a node waits for the nodes of earlier runs it refers to) would need 4 to
+6 rounds, and each round loads pages again, so it was not built.
+
+A memo of types (fast layout, `dev/genm.sh`).  Beyond Init.Prelude some
+declarations ask for the type of the same token hundreds of times:
+`Lean.Omega.Constraint.scale_sat` makes 83,780 `ty` requests for 7,759
+different terms, 105,076 `wh` requests for 18,945, 41,271 `eq` requests for
+8,642.  `ty|TOKEN ;` for one node token now looks for `{T TOKEN |TYPE}` in
+the hold space: the entries whose node number ends in the same two digits
+are marked by one `s///g`, then the whole token is compared.  A miss opens
+the node as before and leaves `tM|COUNTER|TOKEN ;` behind the request; the
+result is kept when it meets `tM`, unless nothing was named meanwhile.  An
+entry stands at the end of the hold space, so a gc that cuts a name it
+mentions cuts the entry too; names are never given twice.  A look-up by one
+backreference over the whole hold space (30 KB) costs 6 ms in GNU sed, which
+is why the candidates are marked first.
+
+| | `Trans.noConfusion` | `scale_sat` |
+|---|---|---|
+| no memo | 6.1 s | 56 s (and a second run: 9,999 names are not enough) |
+| memo from the first name | 9.1 s (24 hits, 1,607 misses; hold space 30 -> 74 KB) | 17.8 s (787 hits, 7,133 misses) |
+| memo after 100 names | 9.1 s | 17.6 s |
+| memo after 1000 names (built) | 6.2 s | 18.1 s |
+| memo after 10,000 names | 6.1 s | no gain in the first run |
+
+The condition (1000 names) is a threshold, and the table is its measure: a
+small declaration pays for a longer hold space and gets no hits.  A memo of
+`wh` in an earlier form of the look-up: for all tokens it lost (`scale_sat`
+20.4 s, `Trans.noConfusion` 11.6 s); for closed tokens only, together with
+the memo of types, it gave the best `scale_sat` measured (15.5 s) and is
+the next thing to build.  `wh` under `nd` cannot use one as it is: there
+`wh` stops
+earlier.  Init.Prelude gives the same verdicts with the memo from the first
+name on (`MEMO=all`), and `test-export.sh` runs every export both ways.
+
 - `kernel.run.sed` and `kernel.fast.sed` are generated from `kernel.sed` by
   `./dispatch`: sed scripts, the shell file is glue with `sort`.  Step 1
   (`disp1.sed`) cuts the rules after `:top` into items; step 2 reads the key
@@ -198,31 +284,82 @@ of GNU sed shows over half of the time in `dfaexec`: every rule that fails
 still scans the line to its end, so the cost of a step is (rules tried) x
 (line length).  Script load: 0.12 s and 135 MB (GNU), 0.15 s and 34 MB
 (BSD); with one regex per node instead of pages it was 1.1 GB and 455 MB.
-The test suites (258 cases, 8 exports) pass on both seds.
+The test suites (266 cases; 12 exports, each run twice) pass on both seds.
 A malformed export (a node that refers to a later node, `order.sed`; a name
 declared twice, `dup.sed`) is rejected as a whole.
 
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
-  parameters of the outer type (`List (Nat -> T)`): rejected, never accepted.
+  parameters of the outer type (`List (Nat -> T)`): rejected, never accepted
+  (neither occurs in the first 130,000 lines of Init).
 - No memo of types or normal forms yet.
-- Next speed step, measured but not built: exposing a node.  In
-  `Lean.ParserDescr.ctorElim` (27,234 passes, 1.6 s on GNU sed) a `wh` step
-  whose head is a closure, a node or a named value costs 86-92 us (3,900
-  steps, 0.36 s), against 23-32 us for every other kind of `wh` step: the
-  request `ex|N;` walks the trie of pages, takes N's record out of its page
-  and then deals the closure's values to the children in about 25
-  substitutions (`:xd` .. `:x3` in `kernel.sed`).  The plan is the one that
-  worked for delta: one compiled rule per node, written by `gennodes.sed`,
-  that turns `ex|N\LEVELS=v1=v2.. ;` straight into the node's term with
-  each child keeping as many values as its loose range says (up to 8 values
-  as groups; larger ranges keep the general path).  Then the same for the
-  results that only hand a term back (`=..;wx|`, `=..;nd;`).
-- `build`: the loose ranges (`lbr.sed`) are 9.8 of 16 s and run as 55 runs
-  in a row; splitting them needs two phases (ranges inside a run in
-  parallel, then the references to earlier runs).
-- Init beyond Init.Prelude has not been run with this version.
+- The next speed step is structural: an environment shared by the tokens of
+  a closure.  Now `[:17=v1=v2..` carries its values, and opening a node
+  copies them to each child (a substitution with groups over the whole
+  list).  With the values of a closure stored once under a name (in the
+  hold space, as named values are) a token would be `[:17=E0042` and
+  opening a node would add one short entry.  This changes the scanner
+  (`sc|in`, `sc|ab`), gc and the delta rules, so it is a rewrite of the
+  token layer, not a patch.
+- The fast layout rejects a closure with more than 99 values.
+- The second run with names of seven digits has no small test of its own
+  (it was checked on Init.Prelude with NAMEW=01), and the lost-name bug of
+  `t1` (fixed) has none either: both need a slice of an export, and there
+  is no tool that cuts one.
+- The mangling of names in `raw.sed` is not one to one (`a'` and `a_q` both
+  become `a_q`).  Two declared names that meet are rejected as declared
+  twice; it should be made one to one all the same (`_` written `__`).
+- A memo of `wh` for closed tokens (measured, see above) and one of `eq`.
+- Init beyond Init.Prelude: see below; the size is the wall.
+
+### Init beyond Init.Prelude
+
+The first 130,000 lines of the export of Init (116,613 nodes, 107 blocks of
+inductive types, 1,752 other declarations; the same 1,209 declarations as
+Init.Prelude come first), 4 GNU processes: `build` 35 s, `pre` 31 s, all 107
+accepted.  `check`:
+
+| version | accepted | rejected | no verdict | time |
+|---|---|---|---|---|
+| as Init.Prelude was run (30 s a declaration) | 1,692 | 45 | 15 | 420 s |
+| the four false rejections below fixed | 1,736 | 0 | 16 | 438 s |
+| memo of types, 120 s a declaration | 1,748 | 0 | 4 | 705 s |
+
+The 45 were four faults, none of them a wrong accept:
+
+- a field of a proposition was a proof only when its sort was written `0`;
+  `imax 0 0` and `imax u 0` are zero too (`az|LEVEL;`).  17 recursors
+  (`Iff`, `Acc`, `WellFounded`, `Subsingleton`, ..) lacked their large
+  elimination, 14 projections of proof fields were refused;
+- fast layout: the binder opened for the type of a lambda had no mark in
+  the hold space, and its gc cut back to an earlier binder's mark; named
+  values still in use were lost (12 declarations, `unknown variable or
+  named value`; the other layout accepted them);
+- `raw.sed` and `convert.sed`: an `@` inside a name ended the name there
+  (`u._@._hyg.2`, 2 declarations).
+
+Without a limit the 16 are accepted, as far as they were run: 12 in 56 to
+867 s each with names of seven digits and no memo, one was stopped at 900 s
+and one was not finished.  With the memo four are left beyond 120 s:
+`Std.Iter.toArray_eq_match_step`, `Array.foldlM_toList.aux._unary`,
+`..instLawfulHasSizeNat._proof_2`, `..instFinitenessRelation._proof_1`.
+
+What stands between this and all of Init (6,487,065 lines, about 6 million
+nodes, 50 times this prefix):
+
+- the heavy declarations.  Up to line 130,000 they are 1 % of the
+  declarations and most of the time; they repeat the same `ty`, `wh` and
+  `eq` requests, and only `ty` has a memo.
+- `build` grows faster than the export: the loose ranges load the pages of
+  all earlier runs for each run of 1000 nodes (55 runs for Init.Prelude in
+  7.6 s, 117 runs here; 6,000 runs for Init, each loading up to 6 million
+  nodes' pages).  It needs the ranges handed forward without the pages
+  (sorted lists and `join`, or a run in rounds).
+- memory: a page regex is about 9 KB in GNU sed, 57 MB for Init.Prelude's
+  nodes; pages of 10 nodes for 6 million nodes would be 6 GB in each
+  process.  The kernel must load only the nodes a share of declarations can
+  reach, or the export must be cut into parts with their own pages.
 
 ## Running
 
