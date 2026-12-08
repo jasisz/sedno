@@ -125,7 +125,10 @@ check)
   m=$(printf '\023')
   $SED -e "s#^/^ex|#/$m#" -e 's/^b xd$/b yd/' -e "s#^s//\\\\\$#s//$m\\\\#" "$d/nodes" > "$d/nodesf"
   $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" > "$d/kernelf"
-  $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' -e 's/^\(decl|[a-z]*|[^|]*|\([^|]*\)|.*;\)~\(@[0-9]*\)~\(.*\)$/{U \2}\4\3~\1/' "$d/tasks" > "$d/par.tasks"
+  # (the names of variables are numbers of four digits there: half of such a
+  # line is names.  A declaration that needs more than 9999 is run again by
+  # the worker with seven digits, as in the other layout)
+  $SED -e '/^decl|inductive|/d' -e '/^decl|quot|/d' -e 's/^\(decl|[a-z]*|[^|]*|\([^|]*\)|.*;\)~@[0-9]*~\(.*\)$/{U \2}\3@'"${NAMEW:-0001}"'~\1/' "$d/tasks" > "$d/par.tasks"
   # a malformed export (bad.out: a node that refers forward, a name declared
   # twice) is rejected as a whole
   rm -f "$d"/out.[0-9]* "$d"/share.[0-9]*
@@ -167,5 +170,16 @@ worker)
     rm -f "$rest" "$2.part"
   }
   worker "$d/share.$3" "$d/out.$3"
+  # the lines that ran out of names: once more, with names of seven digits;
+  # each new verdict takes the place of the old one (sed writes the sed
+  # script that puts them there, by line number)
+  a=$(printf '\001')
+  paste -d "$a" "$d/out.$3" "$d/share.$3" | $SED -n "s/^REJECT: too many variables$a\\(.*{Q}\\)@${NAMEW:-0001}~/\\1@0000001~/p" > "$d/share.$3.w"
+  if [ -s "$d/share.$3.w" ]; then
+    worker "$d/share.$3.w" "$d/out.$3.w"
+    $SED -n '/^REJECT: too many variables$/=' "$d/out.$3" | paste -d "$a" - "$d/out.$3.w" | $SED -e 's/[\\&/]/\\&/g' -e "s/^\\([0-9]*\\)$a\\(.*\\)\$/\\1s\\/.*\\/\\2\\//" > "$d/out.$3.sed"
+    $SED -f "$d/out.$3.sed" "$d/out.$3" > "$d/out.$3.new" && mv "$d/out.$3.new" "$d/out.$3"
+  fi
+  rm -f "$d/share.$3.w" "$d/out.$3.w" "$d/out.$3.sed"
   ;;
 esac
