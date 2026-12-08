@@ -13,6 +13,12 @@
 # needs more than 99 runs out and is run again with seven
 # (tests/export2/fin_eq_of_val_eq.ndjson has two of them, and the spoiled
 # proof of tests/bad/late_wrong_proof.ndjson is found in that second run).
+# tests/export2/skipped_variables.ndjson: closures hold only the variables a
+# node uses, so a child takes values by their places; the tests
+# tests/bad/skipped_variable_*.ndjson spoil one variable of it, and
+# tests/bad/variable_*_unbound.ndjson ask for a place that has no value.
+# tests/bad/closure_over_99_values.ndjson is a good export beyond a stated
+# limit: it must be rejected, not get stuck.
 # SED chooses the engine, as in ./sedno.
 export LC_ALL=C
 cd "$(dirname "$0")" || exit 1

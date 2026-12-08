@@ -70,17 +70,6 @@ while [ $t -lt 10 ]; do
   t=$((t+1))
 done
 cat <<'E4'
-/\x06/{
-/\x06[^ ]*=#/{
-:y4
-s/\(\x06[^ ]*=\)#/\1%i/
-t y4
-:y5
-s/\(\x06[^ ]*=\)%/\1#/
-t y5
-}
-s/\x06//
-}
 }
 /\x11[0-9]/{
 :yr
@@ -104,10 +93,47 @@ while [ $t -lt 10 ]; do
 done
 cat <<'E5'
 }
+# the other values a child keeps, each by its place among the node's
+/\x18/{
+:yx
+E5
+t=0
+while [ $t -lt 10 ]; do
+  echo "/\\x18$t/{"
+  u=0
+  while [ $u -lt 10 ]; do
+    k=$((t*10+u))
+    if [ $k -gt 0 ]; then
+    echo "/\\x18$(two $k)/{"
+    if [ $k -eq 1 ]; then echo "s/\\x1801\\([^\\x16]*\\x16\\)$L\\(=[^= ]*\\)/\\3\\1\\2\\3/"
+    else echo "s/\\x18$(two $k)\\([^\\x16]*\\x16\\)$L\\(\\(=[^= ]*\\)\\{$((k-1))\\}\\)\\(=[^= ]*\\)/\\5\\1\\2\\3\\5/"; fi
+    echo 't yx'
+    echo 'b yf'
+    echo '}'
+    fi
+    u=$((u+1))
+  done
+  echo '}'
+  t=$((t+1))
+done
+cat <<'E5'
+}
+# the body of a binder: the bound variables among its values move up
+/\x13[^\x16]*\x06/{
+/\x06[^ ]*=#/{
+:y4
+s/\(\x06[^ ]*=\)#/\1%i/
+t y4
+:y5
+s/\(\x06[^ ]*=\)%/\1#/
+t y5
+}
+s/\x06//
+}
 :yf
-/[\x11\x12]/{
-/[\x11\x12][0-9]/s/.*/REJECT: a bound variable without a binder/
-s/.*[\x11\x12]{.*/REJECT: more than 99 values in a closure are not supported/
+/[\x11\x12\x18]/{
+/[\x11\x12\x18][0-9]/s/.*/REJECT: a bound variable without a binder/
+s/.*[\x11\x12\x18]{.*/REJECT: more than 99 values in a closure are not supported/
 b end
 }
 s/[[$]:\x13=//

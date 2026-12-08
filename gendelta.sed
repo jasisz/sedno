@@ -79,15 +79,34 @@ b
 t x0
 :x0
 /1/{
-# a lambda, and a group is left for its argument: on to its body
-s/^=(L \[:[0-9]*{i*} \[:\([0-9]*\){\(i*\)} ;1\(i*\)i\(i*\)i*[0-9]*$/ex|\1;1\3i\4\2\1/
-t look
+# a lambda, and a group is left for its argument: on to its body.  The
+# values are kept as a mask over the variables so far (innermost first):
+# the body's choice {..} is among its own variable and the values here
+s/^=(L \[:[0-9]*{[oi]*} \[:\([0-9]*\){\([oi]\{0,1\}\)\([oi]*\)} ;1\(i*\)i\(i*\)\([oi]*\)[0-9]*$/ex|\1;1\4i\5\2\3\6\1/
+t l0
+b nl
+:l0
+s//o/
+:lm
+s/\([oi]\)\([oi]*\)i/\1\2/
+t lm
+s/\([oi]*\)[oi]/o\1/
+t lm
+/[oi]/{
+g
+b
+}
+s///
+b look
+:nl
 # the body: 2 ^A values ^A spine ^A arguments ^A node ^A lambdas
-s/1\(i*\)i*\(i*\)\([0-9]*\)$/2\2\3\1/
+s/1\(i*\)i*\([oi]*\)\([0-9]*\)$/2\2\3\1/
 :gv
-s/2\([^]*\)\(i*\)i/2=\2i\1\2/
+s/\(i*\)i/=\1i\1i/
 t gv
-s///
+s/\(i*\)o/\1i/
+t gv
+s/i*//
 }
 t x1
 :x1
@@ -113,11 +132,13 @@ b
 # an application: the argument is a token, the head is opened next; each
 # keeps the first values of the list, as many as it uses
 /^=(A [^]*2/{
-s/^=(A \[:\([0-9]*\)\({i*}\) \[:\([0-9]*\)\({i*}\) ;2\([^]*\)/[:\1\5\2 [:\3\5\4 2/
+s/^=(A \[:\([0-9]*\)\({[oi]*}\) \[:\([0-9]*\)\({[oi]*}\) ;2\([^]*\)/[:\1\5\2 [:\3\5\4 2/
 :c3
 s/\(=[^= {]*\)\([^ {]*\){i/\1\2{/
 t c3
-/{i/{
+s/=[^= {]*\([^ {]*\){o/\1{/
+t c3
+/{[oi]/{
 g
 b
 }

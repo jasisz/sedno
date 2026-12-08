@@ -1,10 +1,14 @@
-# Sedno 2 converter, step 3: how many bound variables of enclosing binders
-# each node uses (its loose range).  Run with -n on the parsed node lines
+# Sedno 2 converter, step 3: which bound variables of enclosing binders each
+# node uses.  Run with -n on the parsed node lines
 #   decl|axiom|E17||TERM |;
-# in the order of their numbers.  Output: the same lines with the range
-# written after each child,  $:5{ii} , and for each node that uses any a
-# record  17 7=iii^U\  for the pages of ranges (trie.sed, mode Q).
-# A node's range comes from its children's: for those of this run from the
+# in the order of their numbers.  A node's set is a mask, one letter a
+# variable from the innermost: i used, o not (it ends in i; a closed node has
+# none).  A closure holds a value for each i and no other, so the output is
+# the same lines with, after each child, its choice among the node's own
+# values:  $:5{ioi}  takes the first and the third ({ii} the first two; the
+# body of a binder has its own variable in front); and for each node that
+# uses any a record  17 7=ooi\  for the pages of sets (trie.sed, mode Q).
+# A node's set comes from its children's: for those of this run from the
 # table kept in the hold space (one entry per node, in order, closed by \x03;
 # every tenth also by \x02, every hundredth by \x01: an entry is reached by
 # the last three digits of the number, with cuts and no search; so a run is
@@ -21,7 +25,8 @@ b rec
 }
 /^decl|axiom|E[0-9]*||#/{
 p
-s/^decl|axiom|E\([0-9]*\)||#\(i*\) |;$/\1=i\2;/
+s/^decl|axiom|E\([0-9]*\)||#\(i*\) |;$/\1=\2I;/
+y/iI/oi/
 b rec
 }
 s/\$:\([0-9]*\) /$:\1? /g
@@ -98,7 +103,7 @@ G
 /9 /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
 s/.*//
-s/^\(.*\) \([^]*\)[^i]*\(i*\)$/\1{\3} \2/
+s/^\(.*\) \([^]*\)[^oi]*\([oi]*\)$/\1{\3} \2/
 t lt
 s/.*//
 s/ /{} /
@@ -126,37 +131,70 @@ s/^.*\n8=\([^]*\).*8;/\1/
 s/^.*\n9=\([^]*\).*9;/\1/
 s/^.*[0-9];//
 s/^ex|[0-9]*;//
-s/^\(i*\)\(.*\) /\2{\1} /
+s/^\([oi]*\)\(.*\) /\2{\1} /
 b lp
 }
-# the node's own range: the largest of its children's; a binder's body
-# counts one less
+# the node's own set: the union of its children's; a binder's body without
+# its own variable (the first place).  A set is written as a mask, one
+# letter a variable from the innermost: i used, o not; it ends in i.
 s/.*/&&/
 s/decl|axiom|E[0-9]*||(\([A-Z]\) [^$]*/\1/
 :cp
-s/\(.*\)\$:[0-9]*{\(i*\)} /\1\2,/
+s/\(.*\)\$:[0-9]*{\([oi]*\)} /\1\2,/
 t cp
 s/|;$//
-/[LPZ]/s/i,$/,/
-s/.//
-:mx
-s/\(i*\),\1\(i*\),/\1\2,/
-t mx
-s/\(i*\)\(i*\),\1,/\1\2,/
-t mx
-s/^\(decl|axiom|E\([0-9]*\)||.*\)\(i*\),$/\1\
+/[LPZ]/s/,[oi]\([oi]*\),$/,\1,/
+s/./|/
+# (the union, a place a step: RESULT|A,B,REST)
+:or
+s/\([oi]*\)|i\([oi]*\),[oi]\([oi]*\),/\1i|\2,\3,/
+t or
+s/\([oi]*\)|o\([oi]*\),\([oi]\)\([oi]*\),/\1\3|\2,\4,/
+t or
+s/\([oi]*\)|,\([oi]*\),/|\1\2,/
+t or
+s/\([oi]*\)|\([oi]*\),,/|\1\2,/
+t or
+# each child's set is written anew as its choice among the node's values
+# (the places of the node's own mask that are i, in order: i taken, o not;
+# the o's at the end are dropped).  The body of a binder: its own variable
+# first, as before.  A plain count {iii} is the choice of the first three.
+/^decl|axiom|E[0-9]*||([LPZ] /s/{\([oi]\)\([oi]*\)} |;/{\1\2} |;/
+:sl
+t sl0
+:sl0
+s/{\([oi]\)\{0,1\}\([oi]*\)}\(.*|\)\([oi]*\),$/\1\2\4\3\4,/
+t s1
+b s9
+:s1
+s/\([oi]\)\([oi]*\)i/\1\2/
+t s1
+s/o\([oi]*\)o/\1/
+t s1
+s/\([oi]*\)[oi]*/\1/
+t s2
+s/.*/-- lbr: a child uses a variable that its node does not/
+p
+d
+:s2
+s/\([oi]*\)/\1/
+s/o*//g
+b sl
+:s9
+y//{}/
+s/^\(decl|axiom|E\([0-9]*\)||.*\)|\([oi]*\),$/\1\
 \2=\3;/
 P
 s/^.*\n//
 :rec
 /=;$/!{
-s/^\([0-9]*\)\([0-9]\)=\(i*\);$/\1\2 \2=\3\\\
+s/^\([0-9]*\)\([0-9]\)=\([oi]*\);$/\1\2 \2=\3\\\
 &/
 P
 s/^.*\n//
 }
-s/^[0-9]*99=\(i*\);$/\1/
-s/^[0-9]*9=\(i*\);$/\1/
-s/^[0-9]*=\(i*\);$/\1/
+s/^[0-9]*99=\([oi]*\);$/\1/
+s/^[0-9]*9=\([oi]*\);$/\1/
+s/^[0-9]*=\([oi]*\);$/\1/
 H
 d

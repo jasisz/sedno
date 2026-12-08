@@ -43,17 +43,6 @@ while [ $t -lt 10 ]; do
 done
 cat <<'E2'
 /\x12[0-9]/s/.*/REJECT: a bound variable without a binder/
-/\x06/{
-/\x06[^ ]*=#/{
-:x4
-s/\(\x06[^ ]*=\)#/\1%i/
-t x4
-:x5
-s/\(\x06[^ ]*=\)%/\1#/
-t x5
-}
-s/\x06//
-}
 }
 # a child keeps the first values, as many as it uses
 /\x11[0-9]/{
@@ -80,3 +69,42 @@ done
 echo ':xf'
 echo '/\x11[0-9]/s/.*/REJECT: a bound variable without a binder/'
 echo '}'
+echo '# the other values a child keeps, each by its place among the node'"'"'s'
+echo '/\x18/{'
+echo 't xh'
+echo ':xh'
+t=0
+while [ $t -lt 10 ]; do
+  echo "/^[^\\x18]*\\x18$t/{"
+  u=0
+  while [ $u -lt 10 ]; do
+    k=$((t*10+u))
+    if [ $k -gt 0 ]; then
+    echo "/^[^\\x18]*\\x18$(two $k)/{"
+    if [ $k -eq 1 ]; then echo "s/^\\([^\\x18]*\\)\\x1801\\(.*\\x16\\)$L\\(=[^=]*\\)/\\1\\4\\2\\3\\4/"
+    else echo "s/^\\([^\\x18]*\\)\\x18$(two $k)\\(.*\\x16\\)$L\\(\\(=[^=]*\\)\\{$((k-1))\\}\\)\\(=[^=]*\\)/\\1\\6\\2\\3\\4\\6/"; fi
+    echo 't xh'
+    echo 'b xj'
+    echo '}'
+    fi
+    u=$((u+1))
+  done
+  echo '}'
+  t=$((t+1))
+done
+cat <<'E3'
+:xj
+/\x18[0-9]/s/.*/REJECT: a bound variable without a binder/
+}
+# the body of a binder: the bound variables among its values move up
+/^[^\x16]*\x06/{
+/\x06[^ ]*=#/{
+:x4
+s/\(\x06[^ ]*=\)#/\1%i/
+t x4
+:x5
+s/\(\x06[^ ]*=\)%/\1#/
+t x5
+}
+s/\x06//
+}
