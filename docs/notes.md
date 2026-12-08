@@ -1059,6 +1059,32 @@ slower; the stack window (5 frames at least, 16 at most, 8 after a split)
 with the lower bound kept is flat within 2 % from (5, 10, 6) to (5, 12, 8),
 and (5, 7, 5) and (8, 24, 12) lose 5 and 7 %.
 
+### GNU sed takes its fast matcher's word for a plain address
+
+GNU sed matches an address twice when it holds: its fast matcher (a DFA)
+says that there is a match, and the slow one is run to find where, though
+an address does not ask where.  With the flag `M` on the address the first
+answer is final.
+
+`M` is GNU's, and it changes what `^`, `$`, `.` and a list that begins
+with `^` do when the pattern space holds a newline.  So `check` puts it
+(`gnum.sed`, when `$SED --version` names GNU sed; `GNUM=no` leaves it out)
+only on an address that has none of them and no backslash but before
+`.`, `*`, `/` or `\\` (none inside a list): plain text and lists of characters, which match
+the same texts with the flag and without it whatever the pattern space
+holds.  That is 7,130 of the 8,463 addresses of the kernel of
+`init-prelude` (the pages of nodes and most of the tree).  `kernel.sed`,
+`kernel.fast.sed` and what any other sed runs do not change.
+
+| the Arena's `init-prelude` | without | with `M` |
+|---|---|---|
+| every eighth declaration, instructions | 115.1 G | 111.3 G |
+| `check`, 4 GNU processes (one run each, load 6 to 8) | 25.0 s | 23.9 s |
+
+The same 1,965 verdict lines with the flag and without it; the tests and
+the Arena's small tests as before with it, without it and on BSD sed.  A
+review (Codex) before the commit found no address that the flag changes.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
@@ -1259,6 +1285,7 @@ limited to 2 GB and 20 s. The whole suite takes about 40 s.
 |---|---|
 | `kernel.sed` | the kernel: scanner, control (attempts), universe levels, Nat arithmetic, whnf, definitional equality, type inference, inductive types, declarations |
 | `gate.sed` | a speed-up applied to `kernel.sed` before a run (see below); it does not change what the rules do |
+| `gnum.sed` | GNU sed only, in `check`: the flag `M` on the addresses that are plain text (see the notes) |
 | `strings.sed` | reader, first pass: String literals become code points |
 | `parse.sed` | reader: one declaration in S-expression syntax to the kernel's input line |
 | `unparse.sed` | prints the terms in error messages back as S-expressions |

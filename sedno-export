@@ -223,7 +223,11 @@ check)
   # without the test of the place of each answer of the environment)
   ord='/^#@NODES@$/b'
   if [ "$(cat "$d/ordered" 2>/dev/null)" = ordered ]; then ord='/^\/~\[FD\]{o \/{$/,/^}$/d'; fi
-  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "$memo" -e "$ord" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" > "$d/kernelf"
+  # (GNU sed: an address of plain text gets the flag M, gnum.sed; the kernel
+  # is the same without it, and GNUM=no leaves it out, for the tests)
+  gm=p
+  if [ "${GNUM:-}" != no ] && [ -n "$($SED --version 2>/dev/null | $SED -n '1s/.*GNU sed.*/gnu/p')" ]; then gm="$here/gnum.sed"; fi
+  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "$memo" -e "$ord" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" | if [ "$gm" = p ]; then cat; else $SED -f "$gm"; fi > "$d/kernelf"
   # (the names of variables are numbers of four digits there at first: half
   # of such a line is names.  The counter makes them longer when it runs out;
   # NAMEW=01 starts with two digits, for the tests)
