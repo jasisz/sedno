@@ -865,6 +865,23 @@ every round costs 0.2 s whatever
 it checks (0.16 s to load the kernel with the pages of all nodes): the
 twelve rounds are 2.5 s of the 8.7.
 
+### A worker waits for its sed
+
+A worker of `check` looked every 0.2 s whether its sed had ended and counted
+the verdicts each time (`wc`, `tr`, `kill -0`): a share that ended stood
+0.1 s on average before the next began, 32 shares, and the looking itself
+was processes started five times a second by each worker.  Now the worker
+waits for its sed, and a watch beside it counts the verdicts once a second
+and ends a sed that gives none for LIMIT seconds, as before.
+
+| `check`, the Arena's `init-prelude`, 4 GNU processes (load 3 to 6) | before | after |
+|---|---|---|
+| wall, two runs each, in turn | 31.3 s, 30.8 s | 30.3 s, 29.7 s |
+| system time | 6.9 s | 4.1 s |
+
+The same 1,838 verdict lines.  With LIMIT=3 one declaration gets TIMEOUT
+and the 1,837 others are accepted by the seds that go on after it.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later

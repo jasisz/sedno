@@ -227,14 +227,20 @@ worker)
     while [ -s "$rest" ]; do
       : > "$2.part"
       $SED -u -f "$d/kernelf" "$rest" > "$2.part" &
-      p=$!; last=-1; idle=0
-      while kill -0 $p 2>/dev/null; do
-        sleep 0.2
-        n=$(wc -l < "$2.part" | tr -d ' ')
-        if [ "$n" = "$last" ]; then idle=$((idle+1)); else idle=0; last=$n; fi
-        if [ $idle -ge $(( ${LIMIT:-30} * 5 )) ]; then kill $p; break; fi
-      done
+      p=$!
+      # (the worker waits for its sed and goes on when it ends; a watch beside
+      # it counts the verdicts once a second and ends a sed that stands still)
+      (
+        last=-1; idle=0
+        while sleep 1 && kill -0 $p 2>/dev/null; do
+          n=$(wc -l < "$2.part" | tr -d ' ')
+          if [ "$n" = "$last" ]; then idle=$((idle+1)); else idle=0; last=$n; fi
+          if [ $idle -ge ${LIMIT:-30} ]; then kill $p; break; fi
+        done
+      ) > /dev/null 2>&1 < /dev/null &
+      watch=$!
       wait $p 2>/dev/null
+      kill $watch 2>/dev/null; wait $watch 2>/dev/null
       n=$(wc -l < "$2.part" | tr -d ' ')
       cat "$2.part" >> "$2"
       if [ "$n" -lt "$(wc -l < "$rest" | tr -d ' ')" ]; then
