@@ -610,6 +610,18 @@ again with `c` under a new name each time: the memory of failures does not
 see them.  It needs names that are given once for one value, or a memory
 of equalities that looks through names.
 
+### The masks: a run is given the pages it refers to
+
+`build` gave each run of 1000 nodes the pages of all the nodes before it.
+Now the numbers a run refers to are read off it (`lbrrefs.sed`, the runs
+four at a time), sorted, and joined with the records of the runs before:
+the run gets those pages and no others, and `lbr.sed` is read as three
+files instead of being written anew for each run.  The files `build` makes
+are the same byte for byte on GNU and BSD sed.  Init.Prelude: 18.9 -> 12.9 s
+(GNU, load 5).  The runs themselves still go one after another: a
+node's mask needs the masks of the nodes it refers to, and those chains go
+through up to 5 runs, so runs side by side would be done over 5 times.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
@@ -686,11 +698,10 @@ nodes, 50 times this prefix):
 - the heavy declarations.  Up to line 130,000 they are 1 % of the
   declarations and most of the time; they repeat the same `ty`, `wh` and
   `eq` requests, and only `ty` has a memo.
-- `build` grows faster than the export: the loose ranges load the pages of
-  all earlier runs for each run of 1000 nodes (55 runs for Init.Prelude in
-  7.6 s, 117 runs here; 6,000 runs for Init, each loading up to 6 million
-  nodes' pages).  It needs the ranges handed forward without the pages
-  (sorted lists and `join`, or a run in rounds).
+- `build` grew faster than the export: the loose ranges loaded the pages of
+  all earlier runs for each run of 1000 nodes.  Since "The masks: a run is
+  given the pages it refers to" a run loads only what it refers to; not
+  measured on all of Init again.
 - memory.  Loading the kernel takes 237 MB for Init.Prelude's 54,799
   nodes and 246 MB for 116,614 nodes in GNU sed (0.15 and 0.18 s): about
   140 bytes a node at load, so near 1 GB for 6 million; a page that is

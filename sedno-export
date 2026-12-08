@@ -49,16 +49,25 @@ build)
   ) &
   # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
   # the last three digits of its number): each run sees the pages of those before
-  rm -f "$d"/run.*; split -a 4 -l 1000 "$d/nodes.parsed" "$d/run."
-  : > "$d/lbrpages"; : > "$d/runs.out"
+  rm -f "$d"/run.* "$d"/refs.*; split -a 4 -l 1000 "$d/nodes.parsed" "$d/run."
+  # (a run gets the pages of the nodes it refers to and no others: their
+  # numbers (lbrrefs.sed), sorted, are joined with the records of the runs
+  # before, which stand in the order of the numbers as they were written)
+  # (lbr.sed is read as three files: up to the place of the pages, the pages
+  # of the run, the rest)
+  $SED '/^#@LBR@$/q' "$here/lbr.sed" > "$d/lbr.a"
+  $SED '1,/^#@LBR@$/d' "$here/lbr.sed" > "$d/lbr.b"
+  # (the numbers each run refers to depend on no other run: four at a time)
+  (cd "$d" && ls run.* | xargs -P 4 -n 1 sh -c '"$0" -n -f "$1" "$2" | sort -u > "refs.${2#run.}"' "$SED" "$here/lbrrefs.sed")
+  : > "$d/lbrrecs"; : > "$d/runs.out"
   for c in "$d"/run.*; do
-    $SED "/^#@LBR@\$/r $d/lbrpages" "$here/lbr.sed" > "$d/lbr.sed"
-    $SED -n -f "$d/lbr.sed" "$c" > "$d/run.out"
-    cat "$d/run.out" >> "$d/runs.out"
-    { echo 'Q ex|'; $SED -n '/^[0-9]/p' "$d/run.out"; } | $SED -n -f "$here/trie.sed" >> "$d/lbrpages"
+    { echo 'Q ex|'; join "$d/refs.${c##*.}" "$d/lbrrecs" | $SED 's/^[0-9]* //'; } | $SED -n -f "$here/trie.sed" > "$d/lbrpages"
+    $SED -n -f "$d/lbr.a" -f "$d/lbrpages" -f "$d/lbr.b" "$c" | tee -a "$d/runs.out" | $SED -n -e '/^[0-9]/!d' -e 's/^\([0-9]*\) /0000000\1 &/' -e 's/^0*\([0-9]\{8\}\) /\1 /' -e p > "$d/lbrrecs.run"
+    cat "$d/lbrrecs.run" >> "$d/lbrrecs"
   done
+  rm -f "$d/lbr.a" "$d/lbr.b" "$d/lbrrecs.run" "$d/lbrpages"
   $SED -n '/^decl|/p' "$d/runs.out" > "$d/nodes.lbr"
-  rm -f "$d"/run.* "$d/runs.out"
+  rm -f "$d"/run.* "$d"/refs.* "$d/runs.out"
   # the pages of nodes: for the kernel (gennodes) and, in the general form, for
   # the walk of gendelta (genwalk); the two are written side by side
   { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
