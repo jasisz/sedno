@@ -1,0 +1,26 @@
+-- String literals whose cells are well typed only at their characters:
+-- List.cons gives a type that is computed from its head, a function type
+-- for every Nat literal and nothing for a variable.
+
+--expect accept
+axiom Seq0 : (sort 1)
+--expect accept
+def Tail : (pi Nat (sort 1)) := (lam Nat (app (app (app (app (const Nat.rec 2) (lam Nat (sort 1))) (pi Seq0 Seq0)) (lam Nat (lam (sort 1) (pi Seq0 Seq0)))) #0))
+--expect accept
+def Char : (sort 1) := Nat
+--expect accept
+def Char.ofNat : (pi Nat Char) := (lam Nat #0)
+--expect accept
+axiom List.nil.{u} : (pi (sort 1) Seq0)
+--expect accept
+axiom List.cons.{u} : (pi (sort 1) (pi Char (app Tail #0)))
+--expect accept
+axiom String : (sort 1)
+--expect accept
+axiom String.ofList : (pi Seq0 String)
+--expect accept
+def witness : String := (str "x")
+--expect accept
+def witness2 : String := (str "xyz")
+--expect reject
+def not_nat : Nat := (str "x")

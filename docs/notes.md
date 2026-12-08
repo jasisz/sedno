@@ -1149,6 +1149,48 @@ died would have been read as whole, and that a `sort` that died could have
 left fewer task lines than declarations with `bin/arena-run` none the
 wiser; both are closed as said above.
 
+### The type of a String literal, the short way
+
+A String literal counts as its term, `String.ofList` of a list of
+`Char.ofNat` codes, and had the type of that term, found cell by cell:
+about 60 steps a character, on a line that carries the rest of the list.
+`Lean.maxRecDepthErrorMessage` (157 characters) took 9,332 steps and 3.3 s,
+the dearest declaration of `init-prelude`, and the 25 literals of the
+export are named by many declarations.
+
+Now the kernel first reads what the term is made of (`kernel.sed`, frames
+`SA` to `SG`), for a literal of code points only (one that still holds
+UTF-8 bytes is decoded and checked the long way, the empty one has no
+cell).  It asks the environment for the seven constants in the order in
+which the long way meets them: `String.ofList`, `List.cons`, `Char`,
+`Char.ofNat`, `Nat.zero`, `Nat.succ`, `List.nil`.  The constructors must be
+entries of the inductive types `List` and `Nat` with the types Lean's have,
+read as they are written; the declared types of the other three are
+compared by `eq` with `List Char -> String`, `Type` and `Nat -> Char`.
+Then every cell has the type `List Char` and the literal the type
+`String`: 108 steps for the long literal.  If an entry is not there or
+reads otherwise, or an `eq` fails, the literal is typed the long way as
+before; nothing on the short way rejects.  So the rule is the old one with
+a shorter proof for the usual environment, not Lean's (there a literal is
+a `String` outright, whatever `String.ofList` is).
+
+A first form typed one cell as a function of a variable; a review (Codex)
+refuted it with a `List.cons` whose result type is computed from its head,
+a function type at every literal and stuck at a variable: the long way
+accepts such a literal, the probe ran into "function expected", which is
+final (`tests/str_other5.sk`; `str_other.sk` to `str_other4.sk` are other
+unusual environments, with the verdicts of the long way).  The second
+review found one difference left: in an export that is not in order and
+is rejected anyway, the comparison of types may ask for a constant that
+the long way never asks for, and name it in the rejection.
+
+| the Arena's `init-prelude` | before | after |
+|---|---|---|
+| all 1,838 on one GNU process, instructions | 857.1 G, 82.5 s | 774.5 G, 75.5 s |
+| `Lean.maxRecDepthErrorMessage` alone | 9,332 steps, 3.3 s | 226 steps, 0.01 s after the kernel is read |
+
+The same 1,965 verdict lines.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later

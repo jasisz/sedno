@@ -1,0 +1,19 @@
+-- String literals in an environment without String and without List: the
+-- term of a literal is still well typed, and the literal has its type.
+
+--expect accept
+axiom Seq : (pi (sort 1) (sort 1))
+--expect accept
+axiom List.nil.{u} : (pi (sort 1) (app Seq #0))
+--expect accept
+axiom List.cons.{u} : (pi (sort 1) (pi #0 (pi (app Seq #1) (app Seq #2))))
+--expect accept
+axiom Char : (sort 1)
+--expect accept
+axiom Char.ofNat : (pi Nat Char)
+--expect accept
+axiom String.ofList : (pi (app Seq Char) Nat)
+--expect accept
+def str_is_nat : Nat := (str "xy")
+--expect reject
+def str_is_not_char : Char := (str "xy")

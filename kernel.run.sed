@@ -80,7 +80,11 @@ b Op
 b Op
 }
 /^S/!b Op
+/^S1/{
 /^S1/b Kp5331
+b Op
+}
+/^SO/b Kp534f
 b Op
 }
 /^X/{
@@ -1474,9 +1478,37 @@ b Or
 b Or
 b Or
 :topf
-/^F[^;]*;[dikln]/{
-/^F[^;]*;[di]/{
-/^F[^;]*;d/{
+/^F[^;]*;[Sdikl]/{
+/^F[^;]*;[Sd]/{
+/^F[^;]*;S/{
+/^F[^;]*;S/!b Of
+/^F[^;]*;S[ABC]/{
+/^F[^;]*;SA/{
+/^F[^;]*;SA/b Kf5341
+b Of
+}
+/^F[^;]*;SB/{
+/^F[^;]*;SB/b Kf5342
+b Of
+}
+/^F[^;]*;SC/b Kf5343
+b Of
+}
+/^F[^;]*;S[DE]/{
+/^F[^;]*;SD/{
+/^F[^;]*;SD/b Kf5344
+b Of
+}
+/^F[^;]*;SE/b Kf5345
+b Of
+}
+/^F[^;]*;SF/{
+/^F[^;]*;SF/b Kf5346
+b Of
+}
+/^F[^;]*;SG/b Kf5347
+b Of
+}
 /^F[^;]*;d/!b Of
 /^F[^;]*;dc/{
 /^F[^;]*;dc/b Kf6463
@@ -1489,6 +1521,7 @@ b Of
 /^F[^;]*;du/b Kf6475
 b Of
 }
+/^F[^;]*;i/{
 /^F[^;]*;i/!b Of
 /^F[^;]*;ie/{
 /^F[^;]*;ie/b Kf6965
@@ -1502,7 +1535,6 @@ b Of
 /^F[^;]*;kz/b Kf6b7a
 b Of
 }
-/^F[^;]*;l/{
 /^F[^;]*;l/!b Of
 /^F[^;]*;l[MN]/{
 /^F[^;]*;lM/{
@@ -1519,6 +1551,8 @@ b Of
 /^F[^;]*;lc/b Kf6c63
 b Of
 }
+/^F[^;]*;[ntv]/{
+/^F[^;]*;n/{
 /^F[^;]*;n/!b Of
 /^F[^;]*;nM/{
 /^F[^;]*;nM/b Kf6e4d
@@ -1527,7 +1561,6 @@ b Of
 /^F[^;]*;nR/b Kf6e52
 b Of
 }
-/^F[^;]*;[tv]/{
 /^F[^;]*;t/{
 /^F[^;]*;t/!b Of
 /^F[^;]*;ty/b Kf7479
@@ -1600,6 +1633,10 @@ s/^S1|u\([0-9]*\),\([0-9]*\),\([0-9]*\),\([0-9]*\)\./NS|\1|240;S3|,\2,\3,\4|/
 t top
 s/^S1|u\([0-9]*\),\([0-9]*\),\([0-9]*\),\([0-9]*\)|/NS|\1|240;S3|,\2,\3,\4||/
 t top
+b end
+:Kp534f
+s/^SO|\([^|;]*\);=String ;/S1|\1|;tS;/
+t Kp5331
 b end
 :Kp587c
 s/^X|[^;]*;\([^!;~][^;]*;\)*!K|\(xs|[^;]*\);\(.*{w [^}]*}.*\)$/\2;w0;\3/
@@ -3995,6 +4032,8 @@ s/^ty|!\([^ |;]*\) ;/=!s<\1> ;/
 t topr
 s/^ty|+[0-9][0-9]* ;/en|Nat.zero;lN|;/
 t Kp656e
+s/^ty|"\(\([0-9][0-9]*\.\)*[0-9][0-9]*\) ;/en|String.ofList;SA;!K|SO|\1;=String ;/
+t Kp656e
 s/^ty|"\([0-9u,.]*\) ;/S1|\1|;tS;/
 t Kp5331
 s/^ty|\(@[0-9]*\) ;\(.*{x \1|\([^}]*\)}.*\)$/=\3;\2/
@@ -5416,6 +5455,48 @@ b end
 s/^=\([^|;]*\)|\([^|;]*\);zv|\([^|;]*\);/sc|sp|n||||\2;zb|\3|\1;/
 t Kp7363
 b end
+:Kf5341
+s/^F[^;]*{[adt] String\.ofList||\([^|}]*\)|[^;]*;SA;/en|List.cons;SB|\1;/
+t Kp656e
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+b end
+:Kf5342
+s/^F[^;]*{a List\.cons|:\([^:|]*\)|(P !s<'\1'> (P # (P (A List:'\1' #i (A List:'\1' #ii |}{C List\.cons|List}[^;]*;SB|/en|Char;SC|/
+t Kp656e
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+b end
+:Kf5343
+s/^F[^;]*{[adt] Char||\([^|}]*\)|[^;]*;SC|\([^|;]*\);/eq|\1|!s<0> ;eq|\2|(P (A List:0 Char String ;en|Char.ofNat;SD;/
+t Kp6571
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+b end
+:Kf5344
+s/^F[^;]*{[adt] Char\.ofNat||\([^|}]*\)|[^;]*;SD;/eq|\1|(P Nat Char ;en|Nat.zero;SE;/
+t Kp6571
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+b end
+:Kf5345
+s/^F[^;]*{a Nat\.zero||Nat |}{C Nat\.zero|Nat}[^;]*;SE;/en|Nat.succ;SF;/
+t Kp656e
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+b end
+:Kf5346
+s/^F[^;]*{a Nat\.succ||(P Nat Nat |}{C Nat\.succ|Nat}[^;]*;SF;/en|List.nil;SG;/
+t Kp656e
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+b end
+:Kf5347
+s/^F[^;]*{a List\.nil|:\([^:|]*\)|(P !s<'\1'> (A List:'\1' # |}{C List\.nil|List}[^;]*;SG;//
+t top
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+b end
 :Kf6463
 s/^F[^;]*{a Eq|:\([^:|]*\)|(P !'\1' (P # (P #i !0 |}[^;]*;dcl|quot|/en|Eq.refl;dcq|quot|/
 t Kp656e
@@ -6003,6 +6084,8 @@ t topr
 s/^F[^;]*{S \([^|}]*\)|[^|}]*|[^|}]*|}[^;]*;=\(\((A \)*\1[: ][^|;]*\);xc|\([^|;]*\)|\([^|;]*\);/ti|\5;xw|\2;/
 t Kp7469
 s/^F[^;]*;=[^;]*;xc|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
+t top
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
 t top
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\2|\6|\3|\7|\1|\8;/
 t Kp7933

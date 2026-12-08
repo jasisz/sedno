@@ -1,0 +1,22 @@
+-- String literals where the constants of their term are not the usual ones:
+-- the literal has the type of its term, whatever that is.
+
+--expect accept
+inductive List.{u} 1 : (pi (sort (succ u)) (sort (succ u))) | List.nil : (pi (sort (succ u)) (app (const List u) #0)) | List.cons : (pi (sort (succ u)) (pi #0 (pi (app (const List u) #1) (app (const List u) #2))))
+--expect accept
+axiom Char : (sort 1)
+--expect accept
+axiom Char.ofNat : (pi Nat Char)
+--expect accept
+axiom String : (sort 1)
+-- String.ofList gives a Nat: so does a literal
+--expect accept
+axiom String.ofList : (pi (app (const List 0) Char) Nat)
+--expect accept
+def str_is_nat : Nat := (str "xy")
+--expect reject
+def str_is_not_string : String := (str "xy")
+--expect accept
+def str_empty_is_nat : Nat := (str "")
+--expect reject
+def str_empty_is_not_string : String := (str "")

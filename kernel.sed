@@ -3137,6 +3137,39 @@ s/^F[^;]*{a Nat\.succ||(P Nat Nat |}{C Nat\.succ|Nat}[^;]*;lM|;/=Nat ;/
 t top
 s/^F[^;]*;l[NM]|;.*/REJECT: a Nat literal, and Nat is not the inductive type with Nat.zero and Nat.succ/
 t top
+# The term of a long literal is long, and its type is found cell by cell.
+# So first the short way, for a literal of code points only (one that still
+# holds UTF-8 bytes is decoded, the long way).  It asks the environment for
+# the constants of the term in the order in which the long way meets them
+# and reads their entries: String.ofList : List Char -> String,
+# List.cons and List.nil the constructors of List with the types of Lean's
+# List, Char : Type, Char.ofNat : Nat -> Char, Nat.zero and Nat.succ as for
+# a Nat literal (the types of the three that may be definitions are compared
+# by eq, the constructors' are read as they are written).  Then every cell
+# List.cons Char (Char.ofNat +c) rest of the term has the type List Char,
+# and the literal has the type String.  Nothing on this way rejects: an
+# entry that is not there or reads otherwise, or an eq that fails (X, caught
+# by !K), and the literal is typed the long way as before (SO).
+s/^ty|"\(\([0-9][0-9]*\.\)*[0-9][0-9]*\) ;/en|String.ofList;SA;!K|SO|\1;=String ;/
+t top
+s/^F[^;]*{[adt] String\.ofList||\([^|}]*\)|[^;]*;SA;/en|List.cons;SB|\1;/
+t top
+s/^F[^;]*{a List\.cons|:\([^:|]*\)|(P !s<'\1'> (P # (P (A List:'\1' #i (A List:'\1' #ii |}{C List\.cons|List}[^;]*;SB|/en|Char;SC|/
+t top
+s/^F[^;]*{[adt] Char||\([^|}]*\)|[^;]*;SC|\([^|;]*\);/eq|\1|!s<0> ;eq|\2|(P (A List:0 Char String ;en|Char.ofNat;SD;/
+t top
+s/^F[^;]*{[adt] Char\.ofNat||\([^|}]*\)|[^;]*;SD;/eq|\1|(P Nat Char ;en|Nat.zero;SE;/
+t top
+s/^F[^;]*{a Nat\.zero||Nat |}{C Nat\.zero|Nat}[^;]*;SE;/en|Nat.succ;SF;/
+t top
+s/^F[^;]*{a Nat\.succ||(P Nat Nat |}{C Nat\.succ|Nat}[^;]*;SF;/en|List.nil;SG;/
+t top
+s/^F[^;]*{a List\.nil|:\([^:|]*\)|(P !s<'\1'> (A List:'\1' # |}{C List\.nil|List}[^;]*;SG;//
+t top
+s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+s/^SO|\([^|;]*\);=String ;/S1|\1|;tS;/
+t top
 s/^ty|"\([0-9u,.]*\) ;/S1|\1|;tS;/
 t top
 s/^=\([^;]*\);tS;/ty|\1;/

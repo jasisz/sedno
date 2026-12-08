@@ -1,0 +1,26 @@
+-- String literals whose cells depend on their characters: List.cons gives a
+-- type that mentions its head, so the term of "x" is well typed and the
+-- term of "xy" is not.
+
+--expect accept
+axiom Char : (sort 1)
+--expect accept
+axiom Seq : (pi Char (sort 1))
+--expect accept
+axiom Char.ofNat : (pi Nat Char)
+--expect accept
+axiom Seq0 : (sort 1)
+--expect accept
+axiom List.nil.{u} : (pi (sort 1) Seq0)
+--expect accept
+axiom List.cons.{u} : (pi (sort 1) (pi Char (pi Seq0 (app Seq #1))))
+--expect accept
+axiom String : (sort 1)
+--expect accept
+axiom String.ofList : (pi (app Seq (app Char.ofNat (lit 120))) String)
+--expect accept
+def str_one : String := (str "x")
+--expect reject
+def str_other_char : String := (str "y")
+--expect reject
+def str_two : String := (str "xx")
