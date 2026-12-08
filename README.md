@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" width="420" alt="s/ed/no/"></p>
+
 # Sedno
 
 A Lean 4 kernel written in sed. *Sedno* is Polish for "the heart of the matter".
