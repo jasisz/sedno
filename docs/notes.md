@@ -882,6 +882,84 @@ and ends a sed that gives none for LIMIT seconds, as before.
 The same 1,838 verdict lines.  With LIMIT=3 one declaration gets TIMEOUT
 and the 1,837 others are accepted by the seds that go on after it.
 
+### Steps that only hand text on
+
+Counted against a reference kernel (`dev/ops.prelude`), a check takes 14.8
+arrivals at a list of rules for each of the reference's operations (median
+9), and a few declarations stand far off: `Nat.ble_eq_true_of_le.match_1_7`
+66,022 arrivals for 165 operations.  That one is no fault of the rules: its
+type and value are the same two nodes as `Nat.succ_le_succ.match_1_7`, which
+costs the reference 2,437 operations, and the reference remembers what it
+inferred for the first.  26 declarations of the Arena's `init-prelude` repeat
+an earlier one's type and value, 20.1 G of the 1,127 G of a check (1.8 %).
+With them set aside the ratio is flat, 20 to 30 for whole families
+(`noConfusion`, `match_N`, `recOn`), and the trace of any of them shows the
+same thing: a question is passed through several frames that only move
+text.  `ty|(A f a` asked the scanner to split `f a`, the scanner answered
+`=f|a;ta;`, and only then `ty|f;tb|a;` stood there; a pi type went through
+`wh` to come back as it was; two applications were compared one argument a
+round, five arrivals each.
+
+Built (each new rule stands before the rules it shortens and leaves the line
+they would reach):
+
+- a function, an argument or a binder's domain that is one token is taken
+  where it stands, without the scanner: `ty` and `ti` of an application, of
+  a pi and of a lambda, the pi type of a function met with its argument
+  (`tb`, `tc`, `tk`, `tu`), two binders compared (`ew`);
+- two applications that are spines of atoms, `(A (A h a b`: the last atom is
+  the last argument (`eS`, `ew`, `ls`), no walk;
+- a sort, a free variable, a binder and an application of a free variable
+  are in whnf as they stand: they leave `wh` by the first rules of its list,
+  and for the commonest askers the answer is handed on in the same step;
+- the same text on both sides is equal without the second side's whnf
+  (`=X;nd;l1|X;`, and the type of an argument that is its domain letter for
+  letter).
+
+Checked on every eighth declaration: with the last kind of rule taken out,
+the requests to the environment, the equalities, the unfoldings and the
+binders closed (94,662 lines with their first three frames and the counter
+of names) are the same lines in the same order as before; a review (Codex)
+of every rule against the rules behind it found nothing.
+
+| the Arena's `init-prelude` | before | after |
+|---|---|---|
+| arrivals at a list, every eighth declaration | 742,072 | 579,059 |
+| instructions, the same | 146.8 G | 132.6 G |
+| all 1,838, one GNU process | 1,126.6 G, 91 s | 1,015.8 G, 81 s |
+| `check`, 4 GNU processes, in turn (load 5 to 6) | 30.3 s, 30.3 s | 28.1 s, 27.6 s |
+
+The same 1,965 verdict lines.  Tests: 314 + 111 on GNU and BSD sed; the
+Arena's small tests as before on both (191 right, one declined, one without
+a verdict, none wrong).  From the ndjson file on 4 GNU processes: `build`
+8.5 s, `pre` 8.5 s, `check` 28 s.
+
+The arrivals fell by 22 % and the instructions by 10 %: the steps that went
+were the cheap ones.  A rule that fails costs about 0.3 us wherever it
+stands, so a shortcut put in front of a long list is paid for by every other
+frame of that list (thirteen early exits of `wh` written plainly gave
+nothing; behind two addresses they give 1.3 %).  Measured and not built:
+
+- the height of a definition carried from the whnf that met it to the choice
+  of the side to unfold, so that `lw` does not ask the environment again:
+  0.4 % (most such questions come from the arguments of two applications,
+  not from the start of an equality);
+- a sort handed on without `wh` where a type's sort is asked for: 0.2 %;
+- a first test of the declaration order by leading zeros: nothing (a rule
+  with a backreference costs the same whatever it can skip);
+- one check for declarations with the same type and value: 1.8 % at most,
+  and it needs either one line for two verdicts or what a worker keeps
+  between lines.
+
+Where the time of a check is now, by label (`dev/rules.sh`, every eighth
+declaration, 10.5 s): the return from a look-up in the hold space 6.4 %, the
+test that a constant was declared before the declaration checked (nine
+addresses with a backreference for each answer of the environment) 5.3 %,
+the tests at `:top` 4.6 %, instantiation 3.6 %, abstraction one token a step
+3.5 %, the look-up of a named value 3.0 % and of a variable's type 2.5 %
+(about 70 us for each of 14,000 look-ups with its return: near 10 % in all),
+and no list of rules above 3 %.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later

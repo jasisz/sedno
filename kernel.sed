@@ -1557,9 +1557,17 @@ b top
 s/^=\([^;]*\);sC|\([^;]*|\)\([^|;]*\);/sc|\2\1\3;/
 t top
 # (a whnf of definitional equality hands its result on in the same step)
+# (the other side is this text already: equal)
+s/^=\([^|;]*\);nd;l1|\1;//
+t top
 s/^=\([^|;]*\);nd;l1|\([^|;]*\);/wh|\2;nd;l2|\1;/
 t top
 s/^=\([^|;]*\);nd;l2|\([^|;]*\);/lw|\2|\1;/
+t top
+# (and so does a whnf of a pair of arguments)
+s/^=\([^|;]*\);nd;eU|\([^|;]*\);/wh|\2;nd;eV|\1;/
+t top
+s/^=\([^|;]*\);nd;eV|\1;//
 t top
 /^=[^;]*;nd;/{
 s/;nd;/;/
@@ -2348,6 +2356,39 @@ b top
 # wh|TERM;  returns =TERM';  reduced until its head is stuck.
 # A head redex sits after the leading '(A ' tokens (the spine).
 
+# A sort, a variable, a binder and an application of a variable are in whnf
+# as they stand; for the commonest askers the answer is handed on in the same
+# step (as the rules of those askers would)
+/^wh|[!@]/{
+s/^wh|\([!@][^ |;]* \);nd;l1|\1;//
+t top
+s/^wh|\([!@][^ |;]* \);nd;l1|\([^|;]*\);/wh|\2;nd;l2|\1;/
+t top
+s/^wh|\([!@][^ |;]* \);nd;l2|\([^|;]*\);/lw|\2|\1;/
+t top
+s/^wh|\([!@][^ |;]* \);nd;eU|\([^|;]*\);/wh|\2;nd;eV|\1;/
+t top
+s/^wh|\([!@][^ |;]* \);nd;eV|/=\1;eV|/
+t top
+s/^wh|!\([^ |;]*\) ;pf|\([^|;]*\);/=!i<\2,\1> ;/
+t top
+s/^wh|\([!@][^ |;]* \);/=\1;/
+t top
+}
+/^wh|([PL] /{
+s/^wh|\(([PL] [^|;]*\);nd;l1|\([^|;]*\);/wh|\2;nd;l2|\1;/
+t top
+s/^wh|\(([PL] [^|;]*\);nd;l2|\([^|;]*\);/lw|\2|\1;/
+t top
+s/^wh|(P \([^ (|;][^ |;]* \)\([^|;]*\);tc|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
+t top
+s/^wh|(P [^ (|;][^ |;]* \([^|;]*\);tu|\([^|;]*\);/sc|in|n||\2||\1;/
+t top
+s/^wh|\(([PL] [^|;]*\);/=\1;/
+t top
+}
+s/^wh|\(\((A \)*@[^|;]*\);/=\1;/
+t top
 # Nat literals.  Nat.succ of a literal, and Nat.add .. Nat.pow of literals
 # (or Nat.zero), compute in decimal (the arithmetic section); if an argument
 # does not reduce to a literal, the definition unfolds as usual (wD: whnf
@@ -2850,6 +2891,8 @@ s/^ls|\([^|;]*\)|\1;//
 t top
 s/^ls|\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\(:[^ |;]*\) |\1\(:[^ |;]*\) ;/lq|\2|\3;/
 t top
+s/^ls|(A \(\((A \)*[^ (|;][^(|;]* \)\([^ (|;][^ |;]* \)|(A \(\((A \)*[^ (|;][^(|;]* \)\([^ (|;][^ |;]* \);/ls|\1|\4;eq|\3|\6;/
+t top
 s/^ls|(A \([^|;]*\)|(A \([^|;]*\);/sc|sp|n||||\1;lg|\2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);lg|\([^|;]*\);/sc|sp|n||||\3;lh|\1|\2;/
@@ -2872,6 +2915,9 @@ t top
 s/^ew|\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\) |\1\(:[^ |;]*\) ;/lq|\2|\3;/
 t top
 # two binders of one kind: equal domains, and bodies equal at a fresh variable
+# (both domains single tokens: no walk)
+s/^ew|(\([LP]\) \([^ (|;][^ |;]* \)\([^|;]*\)|(\1 \([^ (|;][^ |;]* \)\([^|;]*\);/eq|\2|\4;ed|\3|\5|\2;/
+t top
 s/^ew|(\([LP]\) \([^|;]*\)|(\1 \([^|;]*\);/sc|sp|n||||\2;eb|\3;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);eb|\([^|;]*\);/sc|sp|n||||\3;ec|\1|\2;/
@@ -2919,6 +2965,9 @@ s/^=\([^|;]*\)|\([^|;]*\);en|\([^|;]*\);/eq|(L \1\2|(L \1(A \3# ;/
 t top
 # two stuck applications: equal functions and equal arguments; if that
 # fails, still try structure eta and unit-like types (xs)
+# (both are spines of atoms: the last atom is the last argument, no walk)
+s/^ew|(A \(\((A \)*[^ (|;][^(|;]* \)\([^ (|;][^ |;]* \)|(A \(\((A \)*[^ (|;][^(|;]* \)\([^ (|;][^ |;]* \);/eQ|\3|\6;eS|\1|\4;!K|xs|(A \1\3|(A \4\6;/
+t top
 s/^ew|(A \([^|;]*\)|(A \([^|;]*\);/sc|sp|n||||\1;ea|\2;!K|xs|(A \1|(A \2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);ea|\([^|;]*\);/sc|sp|n||||\3;eh|\1|\2;/
@@ -2936,6 +2985,9 @@ t top
 # first argument first.  Only the order differs: every pair is compared in
 # full unless an earlier one fails.
 s/^eS|\([^|;]*\)|\1;//
+t top
+# (both are spines of atoms, (A (A h a b: the last atom is the last argument, no walk)
+s/^eS|(A \(\((A \)*[^ (|;][^(|;]* \)\([^ (|;][^ |;]* \)|(A \(\((A \)*[^ (|;][^(|;]* \)\([^ (|;][^ |;]* \);/eQ|\3|\6;eS|\1|\4;/
 t top
 s/^eS|(A \([^|;]*\)|(A \([^|;]*\);/sc|sp|n||||\1;eA|\2;/
 t top
@@ -3116,17 +3168,28 @@ t top
 s/^ty|\([^ (|;][^ |;]*\) ;.*/REJECT: unknown constant \1/
 t top
 # application f a: f : (P D B), a : D' with D' == D, then f a : B[a]
+# (the function and the argument are single tokens: no walk)
+s/^ty|(A \([^ (|;][^ |;]* \)\([^|;]*\);/ty|\1;tb|\2;/
+t top
 s/^ty|(A \([^;]*\);/sc|sp|n||||\1;ta;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);ta;/ty|\1;tb|\2;/
 t top
+# (the type is a pi as it stands, its domain one token: on to the argument)
+s/^=(P \([^ (|;][^ |;]* \)\([^|;]*\);tb|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
+t top
 s/^=\([^|;]*\);tb|/wh|\1;tc|/
+t top
+s/^=(P \([^ (|;][^ |;]* \)\([^|;]*\);tc|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
 t top
 s/^=(P \([^|;]*\);tc|\([^|;]*\);/sc|sp|n||||\1;td|\2;/
 t top
 s/^=\([^|;]*\);tc|.*/REJECT: function expected, its type is `\1`/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);td|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
+t top
+# (the argument's type is the domain letter for letter)
+s/^=\([^|;]*\);te|\1|\([^|;]*\)|\([^|;]*\);/sc|in|n||\3||\2;/
 t top
 s/^=\([^|;]*\);te|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;sc|in|n||\4||\3;/
 t top
@@ -3217,6 +3280,8 @@ t top
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
 # lambda (L T B): T a type, B at a fresh x : T has type U, then (P T U[x:=#0])
+s/^ty|(L \([^ (|;][^ |;]* \)\([^|;]*\);/ty|\1;tm|\1|\2;/
+t top
 s/^ty|(L \([^;]*\);/sc|sp|n||||\1;tl;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);tl;/ty|\1;tm|\1|\2;/
@@ -3234,6 +3299,8 @@ t top
 s/^=\([^|;]*\);tq|\([^|;]*\);/=(P \2\1;/
 t top
 # pi (P T B): T : Sort u, B at a fresh x : T has type Sort v, then Sort imax u v
+s/^ty|(P \([^ (|;][^ |;]* \)\([^|;]*\);/ty|\1;pb|\1|\2;/
+t top
 s/^ty|(P \([^;]*\);/sc|sp|n||||\1;pa;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);pa;/ty|\1;pb|\1|\2;/
@@ -3274,11 +3341,17 @@ t top
 # without checking it again (Lean's infer_only); returns =TYPE;
 s/^ti|\([^(]\)/ty|\1/
 t top
+s/^ti|(A \([^ (|;][^ |;]* \)\([^|;]*\);/ti|\1;tk|\2;/
+t top
 s/^ti|(A \([^;]*\);/sc|sp|n||||\1;tj;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);tj;/ti|\1;tk|\2;/
 t top
+s/^=(P [^ (|;][^ |;]* \([^|;]*\);tk|\([^|;]*\);/sc|in|n||\2||\1;/
+t top
 s/^=\([^|;]*\);tk|/wh|\1;tu|/
+t top
+s/^=(P [^ (|;][^ |;]* \([^|;]*\);tu|\([^|;]*\);/sc|in|n||\2||\1;/
 t top
 s/^=(P \([^|;]*\);tu|\([^|;]*\);/sc|sp|n||||\1;tv|\2;/
 t top
@@ -3289,6 +3362,8 @@ t top
 s/^=\([^|;]*\)|\([^|;]*\);t1;\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\4 ||\2;t2|\1|\4 ;\3~\4i~\5{x \4|\1}/
 t top
 s/^=\([^|;]*\);t2|\([^|;]*\)|\([^|;]*\);/ti|\1;tp|\2|\3;/
+t top
+s/^ti|(P \([^ (|;][^ |;]* \)\([^|;]*\);/ti|\1;t4|\1|\2;/
 t top
 s/^ti|(P \([^;]*\);/sc|sp|n||||\1;t3;/
 t top
