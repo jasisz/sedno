@@ -703,6 +703,75 @@ result without changing it, 17 % take frames away, 6 % add some; the other
 28 % come from routines.  The return from a look-up in the hold space
 (`rst`: 245,138 times, 24 us) is 6 % by itself.
 
+### A rule goes straight to the list of the frame it leaves
+
+Every rule of the fast layout ended in `t top`, and `:top` tested the stack
+window twice (frames enough; not too many), then `X`, `=`, `F`, then went
+down the tree of addresses to the list of the frame in front.  The other
+layout has gone straight to that list since the lists were made (NEXT in
+`disp2.sed`); the fast one did so only into a look-up or a walk, because of
+the window.  Now `dispnext.sed` reads off each rule, as it stands in the
+fast layout, the tag its replacement leaves in front and how many frames it
+adds or takes away: the `;` of the replacement against the `;` of the
+pattern, where the pattern can match a `;` nowhere else (no `.`, no set
+that lets `;` in, no `;` inside a group or under a star, no `&`).  A rule
+that keeps the number goes straight to the list (`t Kp7768`, `t topr`, or
+`t topx` behind the window's tests when the tag is not in the rule); one
+that adds frames goes by the test for too many (`:UKp7768`), one that takes
+frames away by the test for frames enough (`:DKp7768`); a rule whose frames
+cannot be read off goes to `:top` as before.  The five tags that were
+jumped to whatever the rule did now pass the lower test when frames are
+taken away or not known: fewer frames than a rule looks at is the one
+thing that can change what the kernel does.
+
+Two things the first version got wrong, both found by Init.Prelude (two
+declarations without a verdict), neither by reading:
+
+- a `t` jumps for any rule before it that fired and has no `t` of its own
+  (`s/~t[iy]|-NAME ;/~ex|..;tx|..;/` stands so before the rule for a sort),
+  so the label read off a rule is right only when the flag is known to be
+  down before it.  `dispjump.sed` follows the flag down each list (down
+  behind a label, a `t`, a `b`; an address with a `b` and a block that ends
+  in a `b` leave it; anything else may raise it) and sends a rule with the
+  flag in doubt to `:top`.
+- a list must be entered with the flag down, for the same reason; three
+  hand-written jumps in `fast.parts` came with it up (`b Kr7778` after a
+  look-up, `b topr` after a node opened in place).  They clear it now
+  (`t L` then `b L`).
+
+`dev/window.sh` writes a kernel that tests both at the label of every list
+(frames enough or the mark of an empty stack; the flag down): all of the
+Arena's `init-prelude` passes it with no line caught.  The return from a
+look-up in the hold space and the answer of the environment go to `topr`
+and `topf` without the window's tests (they change no frame).
+
+| all of the Arena's `init-prelude` | before | after |
+|---|---|---|
+| passes through `:top0` | 3.80 M | 0.83 M |
+| one GNU process, instructions | 1,212.2 G | 1,127.5 G |
+| one profiling process (`dev/rules.sh`) | 100.2 s | 90.1 s (the tests at `:top` and the tree: 22.9 -> 11.2 s) |
+| `check`, 4 GNU processes (load 4 to 5) | 32.6 s | 30.6 s |
+| `build`, `pre` | 12.6 s, 10.3 s | 12.7 s, 10.0 s |
+
+The same 1,838 verdict lines, byte for byte.  Tests: 312 + 111 on GNU and
+BSD sed; the Arena's small tests as before on both (191 right, one
+declined, one without a verdict, none wrong).  `kernel.fast.sed` is the
+same file from GNU and from BSD sed.
+
+What still comes back to `:top` (0.83 M passes): the counter's routine
+after a binder (134,000), the ends of `pu` and `ui` (150,000), `;nd;` taken
+away (88,000), rules whose pattern has a set that could let a `;` in
+(`[^|]*`, the records of an answer of the environment), and whatever a
+split of the window leaves.
+
+The runs of the masks cannot go side by side as they are: read off
+`refs.*`, run k refers to nodes of run k-1 in 55 of 56 runs of
+Init.Prelude (1 to 70 of them with a set of their own), so the runs by
+level of dependency are 55 levels of one run.  All 56 runs of `lbr.sed`
+together are 6.9 s in the profiling sed, and no command of it is more than
+12 % (the nine cuts that reach an entry of the table by its last three
+digits are 2.1 s together).
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the

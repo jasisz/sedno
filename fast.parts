@@ -1515,12 +1515,14 @@ s/^[^~]*~D.*/REJECT: a definition is used before it is declared/
 }
 /~D/{
 s/~D\({o [0-9]*}\)\{0,1\}/~/
-/~=[^;]*;wx|/b Kr7778
+/~=[^;]*;wx|/b rwx
 b top
 }
 s/~en|[^;]*;/~F;/
 s/;/;/
-b top
+/~F/!b top
+t topf
+b topf
 }
 #@ \/\^sc|\/{
 /~sc|/{
@@ -1599,11 +1601,14 @@ s/.*//
 y//\n/
 x
 s/$//
-#@@ top
+#@@ low
 //!{
 /~[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;/!b split
 }
+#@@ high
 /~[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;/b split
+#@@ top
+:topx
 /~X|/{
 /;!K|/!{
 //!{
@@ -1706,6 +1711,11 @@ x
 s/^[^]*//
 x
 b top
+# (a list is entered with the flag of 't' down: a rule's 't' goes to the
+# list of the frame the rule leaves, and must not jump for an earlier rule)
+:rwx
+t Kr7778
+b Kr7778
 :rst
 /^REJECT/b end
 G
@@ -1714,8 +1724,10 @@ s/^\([^]*\)\([^~]*~\)[^;]*;/\2\1/
 x
 s/\n{U .*//
 x
-/~=[^;]*;wx|/b Kr7778
-b top
+/~=[^;]*;wx|/b rwx
+/~=/!b top
+t topr
+b topr
 :xi
 #@NODES@
 :yd
@@ -3098,6 +3110,7 @@ t yl
 /~wD|/b Kp7744
 /~ex|/{
 s/~ex|/~=/
+t topr
 b topr
 }
 /~ty|/b Kp7479
@@ -3130,7 +3143,7 @@ D
 x
 s/\n{U .*//
 x
-/~=[^;]*;wx|/b Kr7778
+/~=[^;]*;wx|/b rwx
 b top
 :dres
 #@% ex - v

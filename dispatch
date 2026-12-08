@@ -2,7 +2,8 @@
 # Sedno 2: kernel.sed -> kernel.run.sed and kernel.fast.sed, the same rules
 # laid out so that a step tries only the rules of its frame.  All sed
 # (disp1.sed .. disp7.sed; for the fast layout also displook.sed,
-# dispparts.sed, dispfasta.sed, dispfastb.sed and the blocks of fast.parts);
+# dispparts.sed, dispfasta.sed, dispfastb.sed, dispnext.sed, dispjump.sed and the
+# blocks of fast.parts);
 # this file is the glue.  It changes how fast the rules run, never what they
 # do.
 #   ./dispatch            both files
@@ -19,7 +20,7 @@ if [ "$1" = fast ]; then
   # the fast layout: the items are edited by rules made from fast.parts
   $SED -f "$here/displook.sed" "$here/fast.parts" > "$t/parts"
   $SED -n -f "$here/dispparts.sed" "$t/parts" > "$t/parts.sed"
-  $SED -f "$here/dispfasta.sed" -f "$t/parts.sed" -f "$here/dispfastb.sed" "$t/items0" > "$t/items"
+  $SED -f "$here/dispfasta.sed" -f "$t/parts.sed" -f "$here/dispfastb.sed" "$t/items0" | $SED -f "$here/dispnext.sed" > "$t/items"
 else
   cp "$t/items0" "$t/items"
 fi
@@ -30,6 +31,8 @@ $SED -n -f "$here/disp6.sed" "$t/classes" | $SED -f "$here/disp7.sed" > "$t/tree
 $SED -n -f "$t/lists.sed" "$t/items" | sort -s -t "$o" -k 1,1 | $SED -n -f "$here/disp5.sed" > "$t/lists"
 $SED -n 's/^C//p' "$t/items" | $SED -e 1d -e '$d' > "$t/counter"
 if [ "$1" = fast ]; then
+  # (where a rule goes when it has fired: dispnext.sed, dispjump.sed)
+  $SED -f "$here/dispjump.sed" "$t/lists" > "$t/lists.f"
   # (the counter's steps stand in two routines, once under labels of their own)
   $SED -e 's/^t ci$/t nci/' -e 's/^:ci$/:nci/' -e 's/^t cz$/t ncz/' -e 's/^:cz$/:ncz/' "$t/counter" > "$t/counter.n"
   {
@@ -37,9 +40,15 @@ if [ "$1" = fast ]; then
     part head
     printf ':top\nt top0\n:top0\n'
     $SED -n 's/^P//p' "$t/items"
-    part top
+    part low; part high; part top
     $SED 's/^\/^/\/~/' "$t/tree"
-    cat "$t/lists"
+    cat "$t/lists.f"
+    # the tests of the window for the rules that change the number of frames
+    $SED -n -e 's/^t U\(.*\)$/U \1/p' -e 's/^t D\(.*\)$/D \1/p' "$t/lists.f" | sort -u | while read -r k l; do
+      echo ":$k$l"
+      if [ "$k" = U ]; then part high; else part low; fi
+      if [ "$l" = top ]; then echo 'b topx'; else echo "b $l"; fi
+    done
     part rout | $SED -e "/^#@c\$/r $t/counter" -e '/^#@c$/d' -e "/^#@n\$/r $t/counter.n" -e '/^#@n$/d'
     echo ':end'
     part end
