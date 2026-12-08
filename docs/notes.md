@@ -388,6 +388,38 @@ End to end with 4 GNU processes, load average 11 to 13: `build` 16 s, `pre`
 14 s, `check` 44 s, 74 s together.  The Arena's limit for init-prelude is
 40 s.
 
+### The stack in the hold space is skipped, not matched
+
+In the fast layout the frames beyond the window and the named values lie in
+the hold space.  Measured on a hold space of 470 KB (GNU sed): a byte that
+a regex only searches past costs about 5 instructions, a byte inside a
+match (`.*`) about 180, and a failed attempt to match about 450 for each
+byte it read.  The look-up of a value and the move of the window both
+matched the whole stack.  Now:
+
+- the look-up copies the hold space (`g`), sets a newline behind the stack
+  and drops the stack with `D` (the first line goes without a regex; the
+  script starts again and a line with a newline goes on at `dres`); the
+  value is written into the line that asked, which stands behind it;
+- frames that leave the window go in front of the stack by `H`, `G`, `h`
+  and `D`: the stack is copied, never matched.
+
+Pulling frames back into the window and the return of a result from the
+environment, the scanner and the arithmetic (`rst`) still match the stack.
+A return that wrote the result in behind the stack was slower on
+Init.Prelude (it matches the rest of the line, which is longer there than
+the stack) and was not kept.
+
+| one declaration, one GNU process | before | after |
+|---|---|---|
+| `perf/church-numerals` (a stack of 870 KB; limit 40 s) | 1,725 G, 104 s | 662 G, 38.5 s |
+| `Trans.noConfusion` of Init.Prelude | 35.18 G | 34.27 G |
+| all of Init.Prelude, one process for all tasks | 3,425 G | 3,320 G |
+
+All of Init.Prelude through `check` with one worker: 123.3 s before, 124.8 s
+after (load average 5), the same 1,822 verdicts.  The small tests of the
+Arena: the same table as above on GNU and on BSD sed, no wrong verdict.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
