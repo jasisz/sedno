@@ -45,5 +45,16 @@ for x in tests/export/*.ndjson tests/export2/*.ndjson tests/bad/*.ndjson; do
   esac
   done
 done
+# the look-up of a variable, the short way for one entry left (kernel.fast.sed,
+# :one): a key that differs from the entry in the second digit only must go
+# to the comparison of the whole numbers, which rejects it
+u=$(mktemp -d)
+{ echo 'b one'; $SED -n '/^:one$/,/^b xv1$/p' kernel.fast.sed; printf ':vv1\n:xv1\ns/.*/WHOLE/\n:lkr\n'; } > "$u/one.sed"
+for k in 1234:P~=GOOD\; 1134:WHOLE 2234:WHOLE; do
+  got=$(printf '\002\0071234|GOOD}\nP~ex|-%s ;\n' "${k%%:*}" | $SED -n -e N -f "$u/one.sed" -e p)
+  if [ "$got" = "${k#*:}" ]; then echo "PASS  look-up, entry 1234, key ${k%%:*}: $got"; p=$((p+1))
+  else echo "FAIL  look-up, entry 1234, key ${k%%:*}: $got"; f=$((f+1)); fi
+done
+rm -rf "$u"
 echo "$p passed, $f failed"
 [ "$f" -eq 0 ]

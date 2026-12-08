@@ -1044,6 +1044,15 @@ The same 1,965 verdict lines; the tests and the Arena's small tests as
 before on both seds; `kernel.fast.sed` and `kernel.run.sed` are the same
 files from GNU and from BSD sed.
 
+A branch was missing in the first form of the short way (one commit, never
+tagged): behind the ten addresses for the second digit the text ran on into
+the rule that moves the value, so an entry 1234 answered the key 1134.  No
+export that the kernel accepted before could reach it (a variable that is
+looked up is there), and the tests did not; a review (Codex) of the pushed
+commit found it.  `test-export.sh` now puts three buffers through the rules
+of `:one` as they stand in `kernel.fast.sed`: the same number, a number that
+differs in the second digit, one that differs in the first.
+
 Measured beside it and not built: an address anchored at the line's start
 (`/^[^~]*~wh|/` for `/~wh|/`) does not fail sooner, the sample got 3 %
 slower; the stack window (5 frames at least, 16 at most, 8 after a split)
