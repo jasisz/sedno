@@ -1221,6 +1221,32 @@ with more), and one thing left open: a share started in the instant before
 `pre` is ended from outside has not yet written the number of its sed, and
 that sed runs on to its own end.
 
+### The flag M on the tests of the window too
+
+The 51 tests of the window (five frames at least, sixteen at most; in
+`:top` and behind the rules that change the number of frames) pass about
+250,000 times in every eighth declaration, and each pass was matched twice
+(see "GNU sed takes its fast matcher's word").  Their lists begin with `^`,
+so with `M` they do not match a newline: the flag is right only where the
+pattern space holds none.  It holds none at these tests.  Checked twice:
+a kernel with a rule before each of the 51 tests that rejects on a newline
+went through the Arena's small tests, `test-export.sh` and `init-prelude`
+with the verdicts unchanged; and a review (Codex) went through every
+command that brings a newline into the pattern space (the fetches from the
+hold space in the look-ups, the memo, the scanner, `split`, `rst` and
+`end`, the node pages) and found each cut off before a jump that leads to
+a test.  `gnum.sed` writes the flag; without GNU sed, or with `GNUM=no`,
+nothing changes.
+
+| the Arena's `init-prelude` | without | with `M` on the window |
+|---|---|---|
+| every eighth declaration, instructions | 104.67 G | 102.88 G |
+
+Measured beside it and not built: the lower bound of the window at four
+frames instead of five gives 103.45 G against 104.67 G (both without the
+flag on the tests), 1.2 %, the same verdicts on that sample; no audit of
+the rules that read five frames was made.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
@@ -1267,6 +1293,23 @@ without a memo, because shares in order are uneven (64 shares: 4.8 %, 128:
 6.1 %, each share loading the kernel once more, 0.15 s).  That is under a
 second of the check before the cost of writing and merging the answers.
 Not built.
+
+**A memo of the values of nodes within a declaration (`wh` of a node
+token).**  Measured before building, on every 32nd declaration of
+`init-prelude` (58 declarations, 132,356 steps): 11,562 requests
+`wh|TOKEN ;` for one node token; about half ask for a token that the same
+declaration asked for before.  Of the 3,118 requests whose end the trace
+shows as a result on the same stack, 2,179 are such repeats, and none
+ends with another result than the first time.  But a repeat is short: 4.2
+steps on average, 1,455 of them two or three steps, 30 more than ten.  A
+look-up in the hold space that finds its entry costs what two or three
+steps cost (0.5 M instructions against 0.2 M a step), and every first
+request would write an entry.  So the memo pays only on the few long
+repeats and is about even on the whole; the memo of types, on from the
+start, cost 7.5 %.  Not built.  What opening a node costs is better taken
+away where the pages are written: a page that holds a node with its head
+already opened (a third of the opens are followed at once by another), a
+constant that is known not to unfold.
 
 ### Not there yet (honest list)
 

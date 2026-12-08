@@ -6,3 +6,11 @@
 # a second time with the slow one.  (\| is GNU's too: no other sed reads
 # this file.)
 s,^\(/\([^]/^$.\\[]\|\\[.*/\\]\|\[[^]^\\][^]\\]*\]\)\{1\,\}/\)\(!\{0\,1\}\({\|b \|s/\)\),\1M\3,
+# The tests of the window (frames enough, frames too many: lists that begin
+# with ^) get the flag too.  With it such a list does not match a newline;
+# at these tests the pattern space holds none: the stack and the names,
+# which a newline keeps apart, are in the hold space there, and every
+# routine that fetches them cuts them off again before it goes to a list
+# (docs/notes.md).
+s,^\(/~\(\[^;\]\*;\)\{5\}/\)\(!b split\)$,\1M\3,
+s,^\(/~\(\[^;\]\*;\)\{16\}/\)\(b split\)$,\1M\3,
