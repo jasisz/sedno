@@ -445,6 +445,33 @@ the same 1,822 verdicts (no declaration there reaches 9,000 names).  Tests:
 273 + 90 on GNU and BSD sed; the Arena's small tests as in the table below
 on both.
 
+### A newline stands between the stack and the names
+
+What an operation on a large hold space costs in GNU sed (C locale, a hold
+space of 870 KB, measured in a loop): `x`, `g`, `G`, `H`, `D` and a
+substitution that matches at the very start cost next to nothing; any other
+regex costs 4 to 11 instructions for every byte of the buffer even when it
+fails at once, 45 for a byte inside its match, and about 700 for a byte
+inside the match of a rule with groups.  Only a prefix can be dropped for
+nothing (`D`, or a match at the start); dropping an end is always one scan.
+
+The hold space is now `STACK newline ^B NAMES`, the newline is always
+there.  A look-up is `H`, `g`, `D`: the stack goes without a regex and
+without `y`.  The line that `H` appended is cut off again at `newline {U `
+(every line starts so); rules that looked for "the first newline" look for
+it behind `^B`.  Frames that leave the window take two `D` (the stack,
+then the names).
+
+| one GNU process | before | after |
+|---|---|---|
+| `perf/church-numerals` (limit 40 s) | 662.0 G, 38.5 s | 436.5 G, 28 s |
+| all of Init.Prelude | 1,409.0 G | 1,400.0 G |
+
+The same 1,822 verdicts.  What is left on a deep stack is one scan of the
+hold space for each look-up (the cut), each move of the window and each
+return of a subroutine: with two buffers there is no way to take the line
+back out of `STACK NAMES LINE` and keep `STACK NAMES` without one.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the

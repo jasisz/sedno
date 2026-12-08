@@ -22,7 +22,7 @@
 # the end of the hold space: what it mentions was there before it, so a gc
 # that cuts a name it mentions cuts the entry too; names are never given
 # twice, and what a name stands for does not change.
-G=$(printf '\007'); S=$(printf '\023'); E=$(printf '\005')
+G=$(printf '\007'); S=$(printf '\023'); E=$(printf '\005'); B=$(printf '\002')
 case $1 in
 ask)
   # (the item must begin with /~: dispfastb.sed leaves such an item as it is)
@@ -47,10 +47,10 @@ rout)
   # fit marked; the hold space is  HOLD \n LINE
   printf '%s\n' ':tMv' "s/\\n[^$G]*/\\n/" "s/}[^$G]*/}/g" 't tMa' ':tMa' \
     "s/^\\(.*\\)\\n.*$G{T \\1|\\([^}]*\\)}.*/\\2/" 't tMh' \
-    'g' 's/.*\n//' 'x' 's/\n.*//' 'x' ':tMn' \
+    'g' 's/.*\n//' 'x' 's/\n{U .*//' 'x' ':tMn' \
     's/@\([0-9]*\)~ty|\([^;]*\);/@\1~ty|\2;tM|\1|\2;/' "s/~ty|[[\$]:/&$S/" 'b xi' \
-    ':tMh' 'x' "s/\\(\\n[^~]*~\\)ty|[^;]*;/\\1$E/" 'G' "s/$E\\(.*\\)\\n\\(.*\\)\$/=\\2;\\1/" \
-    'h' 's/.*\n//' 'x' 's/\n.*//' 'x' 'b top'
+    ':tMh' 'x' "s/\\(\\n[^~$B]*~\\)ty|[^;]*;/\\1$E/" 'G' "s/$E\\(.*\\)\\n\\(.*\\)\$/=\\2;\\1/" \
+    'h' 's/.*\n//' 'x' 's/\n{U .*//' 'x' 'b top'
   ;;
 splice)
   # fast.parts with the two parts written anew: the ask item stands between
@@ -68,9 +68,9 @@ esac
 #                the counter of names as it was at the request: a result
 #                that named nothing is as quick to make again, and is not kept
 if [ "$1" = keep ]; then
-  E=$(printf '\005'); F=$(printf '\006')
+  E=$(printf '\005'); F=$(printf '\006'); B=$(printf '\002')
   printf '%s\n' '#@ s\/\^\\(=\[\^;\]\*;\\)tM|' '/~=[^;]*;tM|/{' \
     '/@\([0-9]*\)~=[^;]*;tM|\1|/{' 's/\(~=[^;]*;\)tM|[^;]*;/\1/' 'b top' '}' \
     "s/~=\\([^;]*\\);tM|[0-9]*|\\([^;]*\\);/~${E}{T \\2|\\1}${F}=\\1;/" 'H' 'x' \
-    "s/\\n.*${E}//" "s/${F}.*//" 'x' "s/${E}[^${F}]*${F}//" 'b top' '}'
+    "s/\\n[^${B}]*${E}//" "s/${F}.*//" 'x' "s/${E}[^${F}]*${F}//" 'b top' '}'
 fi
