@@ -49,25 +49,62 @@ build)
   ) &
   # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
   # the last three digits of its number): each run sees the pages of those before
-  rm -f "$d"/run.* "$d"/refs.*; split -a 4 -l 1000 "$d/nodes.parsed" "$d/run."
+  w="$d/lbr"; rm -rf "$w"; mkdir "$w"; split -a 4 -l 1000 "$d/nodes.parsed" "$w/run."
   # (a run gets the pages of the nodes it refers to and no others: their
-  # numbers (lbrrefs.sed), sorted, are joined with the records of the runs
+  # numbers (lbredges.sed), sorted, are joined with the records of the runs
   # before, which stand in the order of the numbers as they were written)
   # (lbr.sed is read as three files: up to the place of the pages, the pages
   # of the run, the rest)
-  $SED '/^#@LBR@$/q' "$here/lbr.sed" > "$d/lbr.a"
-  $SED '1,/^#@LBR@$/d' "$here/lbr.sed" > "$d/lbr.b"
-  # (the numbers each run refers to depend on no other run: four at a time)
-  (cd "$d" && ls run.* | xargs -P 4 -n 1 sh -c '"$0" -n -f "$1" "$2" | sort -u > "refs.${2#run.}"' "$SED" "$here/lbrrefs.sed")
-  : > "$d/lbrrecs"; : > "$d/runs.out"
-  for c in "$d"/run.*; do
-    { echo 'Q ex|'; join "$d/refs.${c##*.}" "$d/lbrrecs" | $SED 's/^[0-9]* //'; } | $SED -n -f "$here/trie.sed" > "$d/lbrpages"
-    $SED -n -f "$d/lbr.a" -f "$d/lbrpages" -f "$d/lbr.b" "$c" | tee -a "$d/runs.out" | $SED -n -e '/^[0-9]/!d' -e 's/^\([0-9]*\) /0000000\1 &/' -e 's/^0*\([0-9]\{8\}\) /\1 /' -e p > "$d/lbrrecs.run"
-    cat "$d/lbrrecs.run" >> "$d/lbrrecs"
-  done
-  rm -f "$d/lbr.a" "$d/lbr.b" "$d/lbrrecs.run" "$d/lbrpages"
-  $SED -n '/^decl|/p' "$d/runs.out" > "$d/nodes.lbr"
-  rm -f "$d"/run.* "$d"/refs.* "$d/runs.out"
+  $SED '/^#@LBR@$/q' "$here/lbr.sed" > "$w/lbr.a"
+  $SED '1,/^#@LBR@$/d' "$here/lbr.sed" > "$w/lbr.b"
+  # (the references of each run depend on no other run: four at a time)
+  (cd "$w" && ls run.* > runs && xargs -P 4 -n 1 sh -c '"$0" -n -f "$1" "$2" > "edges.${2#run.}"; cut -d" " -f2 "edges.${2#run.}" | sort -u > "refs.${2#run.}"' "$SED" "$here/lbredges.sed" < runs)
+  # A run needs the sets of the runs before it, so the runs of one process go
+  # one after another.  Four processes take a quarter of the runs each, and
+  # each does again what it needs from before its quarter: the nodes its own
+  # refer to, the nodes those refer to, and so on (a few thousand in
+  # Init.Prelude).  They are found by joining the newly found with the
+  # references, a round for each step down.  A share that is not done after
+  # as many rounds as there are runs before it takes all the nodes before it.
+  # Of the runs before its own a share is given the lines it needs and, for
+  # each other line, only the node's number (the table of lbr.sed is reached
+  # by place); what such a run prints is used for the share's pages only.
+  a=$(printf '\001')
+  lbrrun() {
+    { echo 'Q ex|'; join "$w/refs.${1##*.}" "$o/recs" | $SED 's/^[0-9]* //'; } | $SED -n -f "$here/trie.sed" > "$o/pages"
+    $SED -n -f "$w/lbr.a" -f "$o/pages" -f "$w/lbr.b" "$1" | tee -a "$2" | $SED -n -e '/^[0-9]/!d' -e 's/^\([0-9]*\) /0000000\1 &/' -e 's/^0*\([0-9]\{8\}\) /\1 /' -e p >> "$o/recs"
+  }
+  lbrshare() {
+    o="$w/s.$1"; mkdir "$o"; : > "$o/recs"; : > "$o/out"; : > "$o/out.before"
+    first=$($SED 1q "$w/share.$1")
+    $SED "/^$first\$/,\$d" "$w/runs" > "$o/before"
+    if [ -s "$o/before" ]; then
+      lo=$($SED -n -e '1!d' -e 's/^decl|axiom|E\([0-9]*\)||.*/0000000\1/' -e 's/^0*\([0-9]\{8\}\)$/\1/p' "$w/$first")
+      (cd "$w" && $SED 's/^run\./edges./' "$o/before" | xargs cat) > "$o/edges"
+      { echo "$lo"; (cd "$w" && $SED 's/^run\./refs./' "share.$1" | xargs cat); } | sort -u | $SED "/^$lo\$/,\$d" > "$o/need"
+      cp "$o/need" "$o/new"; n=$(wc -l < "$o/before"); r=0
+      while [ -s "$o/new" ] && [ $r -lt $n ]; do
+        join "$o/new" "$o/edges" | cut -d' ' -f2 | sort -u | comm -23 - "$o/need" > "$o/next"
+        sort -m -u "$o/need" "$o/next" > "$o/need.new"; mv "$o/need.new" "$o/need"; mv "$o/next" "$o/new"; r=$((r+1))
+      done
+      if [ -s "$o/new" ]; then
+        for c in $(cat "$o/before"); do lbrrun "$w/$c" "$o/out.before"; done
+      else
+        $SED "s/\$/$a+/" "$o/need" > "$o/need.a"
+        (cd "$w" && xargs cat < "$o/before") | $SED -e "s/^decl|axiom|E\([0-9]*\)||/0000000\1$a&/" -e "s/^0*\([0-9]\{8\}$a\)/\1/" | join -t "$a" -a 1 - "$o/need.a" | $SED -e "s/^[^$a]*$a\(.*\)$a+\$/\1/" -e t -e "s/^\([0-9]*\)$a.*/E\1/" | split -a 4 -l 1000 - "$o/run."
+        # (a run of which the share needs nothing is left out)
+        for c in "$o"/run.*; do
+          if [ -n "$($SED -n -e '/^E/d' -e 's/^\(.\).*/\1/p' -e q "$c")" ]; then lbrrun "$c" "$o/out.before"; fi
+        done
+      fi
+    fi
+    for c in $(cat "$w/share.$1"); do lbrrun "$w/$c" "$o/out"; done
+  }
+  if [ -s "$w/runs" ]; then split -a 1 -l $(( ($(wc -l < "$w/runs") + 3) / 4 )) "$w/runs" "$w/share."; fi
+  for s in "$w"/share.?; do ( lbrshare "${s##*.}" ) & done
+  wait
+  cat "$w"/s.?/out | $SED -n '/^decl|/p' > "$d/nodes.lbr"
+  rm -rf "$w"
   # the pages of nodes: for the kernel (gennodes) and, in the general form, for
   # the walk of gendelta (genwalk); the two are written side by side
   { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &

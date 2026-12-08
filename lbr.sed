@@ -18,6 +18,12 @@
 # the table stays small.
 # (The kernel does not rely on this: a child that got too few values is a
 # bound variable without a binder.)
+# (a line  E17  stands for a node of an earlier run that this process does not
+# need: an entry in the table that is never read)
+/^E/{
+s/^E\([0-9]*\)$/\1=;/
+b rec
+}
 /^decl|axiom|E[0-9]*||[^(#]/{
 p
 s/^decl|axiom|E\([0-9]*\)||.*/\1=;/

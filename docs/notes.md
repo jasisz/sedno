@@ -772,6 +772,40 @@ together are 6.9 s in the profiling sed, and no command of it is more than
 12 % (the nine cuts that reach an entry of the table by its last three
 digits are 2.1 s together).
 
+### The masks in four shares
+
+The runs of the masks went one after another, 56 of them for Init.Prelude,
+because a run needs the sets of the runs before it.  Now four processes
+take a quarter of the runs each, and each does again what it needs from
+before its quarter: the nodes that its own nodes refer to, the nodes those
+refer to, and so on.  These are found from the references of all nodes
+(`lbredges.sed`, one line a reference) by joining the nodes found last with
+them, a round for each step down: 10 to 15 rounds and 1,319, 2,472 and
+3,610 nodes for the second, third and fourth quarter of Init.Prelude, of
+14,000 to 42,000 before them.  A share that is not done after as many
+rounds as there are runs before it takes all the nodes before it, so a
+chain of references as long as the export costs no more than it did.  Of an
+earlier run a share is given the lines it needs and, for every other line,
+the node's number alone (`E17`): the table of `lbr.sed` is reached by
+place.  A run with nothing needed is left out, and what an earlier run
+prints is used for the share's pages only.
+
+Measured before building: pending references resolved in rounds (a run
+whose reference is not known yet comes back) need 5 to 6 rounds, in which
+the nodes are read 1.8 to 2.6 times, and the sets bottom-up by `sort` and
+`join` alone need a round for each of the 111 levels of the graph.
+
+| `build`, Init.Prelude, GNU sed | before | after |
+|---|---|---|
+| the masks | 7.8 s | 4.1 s (the shares end after 1.8, 2.7, 3.3 and 3.9 s) |
+| `build` | 12.9 s | 9.0 s |
+| `build`, BSD sed | 25 s | 13.1 s |
+
+`nodes.lbr` and every other file of `build` are the same, byte for byte, on
+GNU and on BSD sed.  A run of an earlier quarter costs a share 40 ms with
+86 of its 1000 nodes needed; that, and the shares being equal, is why the
+last share ends at twice the time of the first.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
