@@ -1621,6 +1621,66 @@ end.  What would start the long types at about 1 s is a line that goes
 back the moment the constant it lacked is declared, which is the schedule
 that is parked (see "Measured and not built").  Not built.
 
+### A proposition is a type whose sort is zero as a level
+
+A quarter of Init (every fourth declaration with all it needs) had ten false
+rejections, each a proof by `rfl`: `List.pmap.eq_2`, `List.pmap_map`,
+`List.map_pmap`, `List.length_pmap`, `List.pmap_eq_map`,
+`List.pmap_toArray`, `List.attach_cons`, `List.attach_toArray`,
+`List.attachWith_toArray` and
+`Std.IterM.DefaultConsumers.forIn'_eq_match_step`.  One cause.  In
+`List.pmap.eq_2` the two sides come down to `pmap f l H1` against
+`pmap f l H2`, where `H1` is `And.right ..` and `H2` is
+`List.pmap._proof_2 ..`, two proofs of `forall a, a in l -> P a`.  They are
+equal by proof irrelevance and by nothing else.  Sedno asked whether the
+type of `H1` is a proposition by looking for a sort written `!0 `; the sort
+of a pi is written as the imax of its binders' levels over the body's, here
+`!i<s<'u_1'>,i<0,0>> `, so the answer was no and the two proofs were
+compared part by part and found different.
+
+Lean's kernel builds the sort of a pi with `mk_imax` (`infer_pi`), which
+gives 0 when the second level is 0, and `is_prop` compares the result with
+`Prop`.  Lean 4.36's kernel was asked directly, with levels as written
+(`addDeclCore`): `fun (p : Sort L) (a b : p) => Eq.refl a : a = b` is
+accepted for L = `0`, `imax u 0`, `max 0 0`, `imax 1 0`, `imax 0 0` and
+rejected for `u`, `max u 0`, `1`; the same with `a b : C.{L}` for an axiom
+`C.{u} : Sort u`.  So a proposition is a type whose sort is zero as a level
+whatever its parameters are, which is what `az` answers (it did so already
+for structure eta on a recursor's major premise and for the type of a
+projected proof).
+
+Four places decided by the written `!0 ` and now ask `az` when the sort is
+a max or an imax (a sort written `0`, `s<..>` or a parameter goes as
+before, in the same number of steps):
+
+- proof irrelevance before unfolding (`lo`, then `lO`);
+- proof irrelevance when two terms in whnf did not match (`ek`, then `eK`):
+  the place of the ten;
+- the type of a projection: whether the structure is a proposition (`y9`,
+  then `yZ`).  No verdict changes by this one alone: a structure whose sort
+  is zero as a level and not written `0` has only fields that are proofs;
+- the type of a projection out of a structure in Prop: whether an earlier
+  field is a proof (`yi`, then `yI`).  This was a second false rejection of
+  the same kind, `projection depends on a field that is not a proof` for a
+  field `h : forall n, n = n` followed by `k : h = h`; Lean accepts it.
+
+Tests: `tests/prop_sort.sk` (15: the pairs above with their rejected twins,
+a definition at the head, the projections; Lean 4.36 gives the same
+verdicts), `tests/export2/irrel_pi_proof.ndjson` (rejected before) and
+`tests/bad/irrel_pi_not_proof.ndjson` (two functions into a family of
+types, never equal by this).
+
+The ten are accepted (each alone, with the kernel of the quarter's build;
+0.3 to 1.3 s each on a fast sed, `forIn'_eq_match_step` 24 s; on GNU sed
+2 to 19 s, and 12 minutes for the last, which took 7 to be rejected).  Gates:
+375 + 121 tests on GNU and BSD sed; the Arena's small tests as before with
+the flag `M`, without it and on BSD sed (191 right, one declined, one
+without a verdict, the same lines); init-prelude 1,965 accepted of 1,965,
+the same verdict lines.  A review of the four places found no way to accept
+what Lean rejects: both proof irrelevances still compare the two types
+(`el`), `az` is exact, and the projections only check more or reject less
+where Lean does the same.
+
 ### Measured and not built (the night of 12-09)
 
 **A page with the head of an application opened in place.**  A third of

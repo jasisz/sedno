@@ -2799,6 +2799,15 @@ s/^=\([^|;]*\);ln|/wh|\1;lo|/
 t top
 s/^=!0 ;lo|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*|\([^|;]*\);/ti|\2;el|\1;/
 t top
+# (a sort written as a max or an imax is asked whether it is zero as a
+# level, az: the sort of a pi into Prop is written imax u 0 here; Lean's
+# mk_imax makes it 0)
+s/^=!\([mi]<[^ |;]*\) ;lo|/az|\1;lO|/
+t top
+s/^=Z;lO|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*|\([^|;]*\);/ti|\2;el|\1;/
+t top
+s/^=N;lO|[^|;]*|/ld|/
+t top
 s/^=[^;]*;lo|[^|;]*|/ld|/
 t top
 s/^=\([^|;]*\);l2|\([^|;]*\);/lw|\2|\1;/
@@ -3048,6 +3057,13 @@ s/^=\([^|;]*\);ej|/wh|\1;ek|/
 t top
 s/^=!0 ;ek|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\3;el|\1;/
 t top
+# (the sort as a max or an imax: az, as for lo above)
+s/^=!\([mi]<[^ |;]*\) ;ek|/az|\1;eK|/
+t top
+s/^=Z;eK|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\3;el|\1;/
+t top
+s/^=N;eK|[^|;]*|\([^|;]*\)|\([^|;]*\);/xp|\1|\2;/
+t top
 s/^=\([^|;]*\);el|\([^|;]*\);/eq|\2|\1;/
 t top
 s/^=[^;]*;ek|[^|;]*|\([^|;]*\)|\([^|;]*\);/xp|\1|\2;/
@@ -3247,6 +3263,13 @@ s/^=\([^|;]*\);y0|/wh|\1;y9|/
 t top
 s/^=!0 ;y9|\([^;]*\);/y8|\1|P;/
 t top
+# (the sort as a max or an imax: az, as for lo of definitional equality)
+s/^=!\([mi]<[^ |;]*\) ;y9|/az|\1;yZ|/
+t top
+s/^=Z;yZ|\([^;]*\);/y8|\1|P;/
+t top
+s/^=N;yZ|\([^;]*\);/y8|\1|N;/
+t top
 s/^=[^;]*;y9|\([^;]*\);/y8|\1|N;/
 t top
 s/^y8|\([^|;]*\)|\([^;]*\);/wh|\1;y2|\2;/
@@ -3310,6 +3333,13 @@ t top
 s/^=\([^|;]*\);yh|/wh|\1;yi|/
 t top
 s/^=!0 ;yi|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|P|\([^|;]*\);/sc|in|n||(J \2 \5 \4||\1;yg|\2|\3|\4|P|\5;/
+t top
+# (the sort as a max or an imax: az)
+s/^=!\([mi]<[^ |;]*\) ;yi|/az|\1;yI|/
+t top
+s/^=Z;yI|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|P|\([^|;]*\);/sc|in|n||(J \2 \5 \4||\1;yg|\2|\3|\4|P|\5;/
+t top
+s/^=N;yI|\([^|;]*\)|\([^;]*\);/sc|in|n||? ||\1;yj|\2;/
 t top
 s/^=[^;]*;yi|\([^|;]*\)|\([^;]*\);/sc|in|n||? ||\1;yj|\2;/
 t top

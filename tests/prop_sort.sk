@@ -1,0 +1,49 @@
+-- A proposition is a type whose sort is zero as a level, however the level
+-- is written (Lean builds the sort of a pi with mk_imax, which gives 0 for
+-- imax u 0; here the level is asked whether it is zero, az).  The sort of
+-- "forall n, p n" is written imax 1 0.
+
+-- proof irrelevance: two proofs of a pi that is a proposition
+--expect accept
+theorem irrel_pi : (pi (pi Nat (sort 0)) (pi (pi Nat (app #1 #0)) (pi (pi Nat (app #2 #0)) (app (app (app (const Eq 0) (pi Nat (app #3 #0))) #1) #0)))) := (lam (pi Nat (sort 0)) (lam (pi Nat (app #1 #0)) (lam (pi Nat (app #2 #0)) (app (app (const Eq.refl 0) (pi Nat (app #3 #0))) #1))))
+-- not for two functions into a family of types (the sort is imax 1 1)
+--expect reject
+theorem irrel_pi_type : (pi (pi Nat (sort 1)) (pi (pi Nat (app #1 #0)) (pi (pi Nat (app #2 #0)) (app (app (app (const Eq 1) (pi Nat (app #3 #0))) #1) #0)))) := (lam (pi Nat (sort 1)) (lam (pi Nat (app #1 #0)) (lam (pi Nat (app #2 #0)) (app (app (const Eq.refl 1) (pi Nat (app #3 #0))) #1))))
+-- a type in a sort written imax u 0 or max 0 0 is a proposition (Lean 4.36
+-- accepts both and rejects the next two)
+--expect accept
+theorem irrel_sort_imax.{u} : (pi (sort (imax u 0)) (pi #0 (pi #1 (app (app (app (const Eq (imax u 0)) #2) #1) #0)))) := (lam (sort (imax u 0)) (lam #0 (lam #1 (app (app (const Eq.refl (imax u 0)) #2) #1))))
+--expect accept
+theorem irrel_sort_max_zero : (pi (sort (max 0 0)) (pi #0 (pi #1 (app (app (app (const Eq (max 0 0)) #2) #1) #0)))) := (lam (sort (max 0 0)) (lam #0 (lam #1 (app (app (const Eq.refl (max 0 0)) #2) #1))))
+--expect reject
+theorem irrel_sort_max.{u} : (pi (sort (max u 0)) (pi #0 (pi #1 (app (app (app (const Eq (max u 0)) #2) #1) #0)))) := (lam (sort (max u 0)) (lam #0 (lam #1 (app (app (const Eq.refl (max u 0)) #2) #1))))
+--expect reject
+theorem irrel_sort_param.{u} : (pi (sort u) (pi #0 (pi #1 (app (app (app (const Eq u) #2) #1) #0)))) := (lam (sort u) (lam #0 (lam #1 (app (app (const Eq.refl u) #2) #1))))
+-- the same before unfolding: a definition at the head whose type is such a pi
+axiom all1 : (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))
+axiom all2 : (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))
+def all1d : (pi Nat (app (app (app (const Eq 1) Nat) #0) #0)) := all1
+--expect accept
+theorem irrel_pi_def : (app (app (app (const Eq 0) (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))) all1d) all2) := (app (app (const Eq.refl 0) (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))) all1d)
+axiom fn2 : (pi Nat Nat)
+def fn1 : (pi Nat Nat) := (lam Nat #0)
+--expect reject
+theorem irrel_fn_def : (app (app (app (const Eq 1) (pi Nat Nat)) fn1) fn2) := (app (app (const Eq.refl 1) (pi Nat Nat)) fn1)
+-- projections of a structure in Prop: a later field may depend on an
+-- earlier one that is a proof of a pi
+--expect accept
+inductive SP 0 : (sort 0) | SP.mk : (pi (pi Nat (app (app (app (const Eq 1) Nat) #0) #0)) (pi (app (app (app (const Eq 0) (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))) #0) #0) SP))
+--expect accept
+theorem proj_after_pi_proof : (pi SP (app (app (app (const Eq 0) (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))) (proj SP 0 #0)) (proj SP 0 #0))) := (lam SP (proj SP 1 #0))
+-- (and the structure's own sort may be written imax u 0)
+--expect accept
+inductive PD.{u} 0 : (sort u) | PD.mk : (pi (pi Nat (app (app (app (const Eq 1) Nat) #0) #0)) (pi (app (app (app (const Eq 0) (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))) #0) #0) (const PD u)))
+--expect accept
+theorem proj_sort_imax.{u} : (pi (const PD (imax u 0)) (app (app (app (const Eq 0) (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))) (proj PD 0 #0)) (proj PD 0 #0))) := (lam (const PD (imax u 0)) (proj PD 1 #0))
+--expect accept
+theorem proj_sort_param.{u} : (pi (const PD u) (app (app (app (const Eq 0) (pi Nat (app (app (app (const Eq 1) Nat) #0) #0))) (proj PD 0 #0)) (proj PD 0 #0))) := (lam (const PD u) (proj PD 1 #0))
+-- not after a field that is a function
+--expect accept
+inductive SF 0 : (sort 0) | SF.mk : (pi (pi Nat Nat) (pi (app (app (app (const Eq 1) (pi Nat Nat)) #0) #0) SF))
+--expect reject
+theorem proj_after_function : (pi SF (app (app (app (const Eq 1) (pi Nat Nat)) (proj SF 0 #0)) (proj SF 0 #0))) := (lam SF (proj SF 1 #0))
