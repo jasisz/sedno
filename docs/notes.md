@@ -2044,16 +2044,57 @@ names hold at a look-up, every 2,100th look-up of the first 45 s:
 The named values grow by 1.55 to 1.6 for each look-up and none is dropped
 in that time; the memo of types is a thirtieth of the entries.  So the time
 of such a declaration grows with the square of its look-ups: this, and not
-the size of the export, is the heavy tail.  Not measured: which of these
-values are still referred to (the line is short and there are 6 to 20
-variables, so most are likely dead), and why the gc that runs when a binder
-closes does not reach them.  The ways out, in the order to try them: (1)
-drop the values nothing refers to while a long reduction runs (the gain is
-the whole square; it can change a verdict only by dropping a live value,
-which the look-up then rejects as unknown, never accepts); (2) one cut for
-a run of entries instead of one for each, and the mark and the cut in one
-rule (at most half, and on GNU sed a rule with a group costs more for each
-byte: to be measured there first).
+the size of the export, is the heavy tail.  Of 20,000 values, 27 to 124
+can be reached from the line and the stack, and at most 230 more are
+mentioned by an entry of the memo or by a variable's type; no value
+mentions a later one.  The binder that would close and cut them does not
+close while one long reduction runs.
+
+### Named values that nothing reaches are dropped
+
+Built on that (`fast.parts`, `:ggc`): when the counter of names reaches a
+number that ends in 000, the kernel keeps only the values that can be
+reached.  The roots are the stack, the line and the names without their
+values (the types of variables, the memo of types, the marks of binders).
+The mentions (`-` and digits) are taken from the front one at a time; a
+value that is mentioned and not yet marked is marked, and its text is put
+in front to be read too; at the end the unmarked values are cut and the
+hold space is written again, the order of what stays unchanged.  It only
+deletes: a value dropped by mistake is `unknown variable or named value`,
+a rejection (Codex found no way to a wrong verdict and no root left out;
+its one finding is the cost, below).
+
+| one declaration of a 16th of Init, sedes, one process | before | after |
+|---|---|---|
+| `Nat.two_pow_succ_sub_succ_div_two._proof_1_1` | 201.8 s, 2,619 G | 39.2 s, 474 G |
+| `Array.extract_append_extract._proof_1_3` | no verdict in 900 s | 460.5 s, 5,646 G |
+
+Memory was not measured.  The same declaration with other periods (a
+prototype that looked only at one of the two places where names are
+given; 1,000 there: 46.8 s): every 50 names 66.4 s, 100 48.2 s, 500
+41.4 s, 4,000 76.7 s.  So 1,000 is a fixed number that holds at a quarter
+and loses a factor of 1.6 at four times; nothing regulates it.
+
+Init.Prelude through `check`, GNU sed, four processes, two runs each in
+turn: 19.9 and 20.6 s (processor time 77.8 and 80.2 s) with it, 20.2 and
+20.9 s (78.8 and 81.1 s) without; the same verdicts.  Few declarations
+there reach 1,000 names.
+
+What is not solved.  A mention costs one search with a backreference over
+the names, also when its value is already marked.  In the heavy
+declaration a gc reads 300 to 1,500 mentions, three quarters of them in
+the memo of types and only a third to a quarter of them different.  In
+sedes such a search is cheap.  In GNU sed it is not: the same declaration
+makes 72,570 passes in 60 s with the gc and 69,087 without, so there the
+gc costs about what it saves, and a declaration with a large stack and
+many names could pay more than it gets (none of the tests does: the
+Arena's small tests took 921 s in all with it and 1,021 s without, none
+longer by 5 s).  With a gc every 10 names instead of every 1,000 the
+exports of the tests and Init.Prelude give the same verdicts on GNU sed
+(the tests on BSD sed too); Init.Prelude then takes 137 s of processor
+time, which is what a mark costs there.  A budget of mentions after which a gc gives up (the hold space
+is whole until the cut) would bound that; the right fix is a mark that
+does not search once for every mention.
 
 ### Not there yet (honest list)
 

@@ -56,6 +56,16 @@ for k in 1234:P~=GOOD\; 1134:WHOLE 2234:WHOLE; do
   else echo "FAIL  look-up, entry 1234, key ${k%%:*}: $got"; f=$((f+1)); fi
 done
 rm -rf "$u"
+# the gc of named values (kernel.fast.sed, :ggc): a value mentioned by the
+# line, by the stack, by a variable's type, by the memo of types or by a
+# value that stays is kept; the others go; nothing else changes
+u=$(mktemp -d)
+{ printf '1{\nN\nh\nd\n}\nb ggc\n'; $SED -n '/^:ggc$/,/^b nl$/p' kernel.fast.sed; printf ':top\n:nl\nG\n'; } > "$u/gc.sed"
+want=$(printf '{U }@1000~ex|-0007 ;\nwh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0005|c }\016{v -0007|d }{T [:9=@0001 |-0008 }{v -0008|e }')
+got=$(printf 'wh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0004|b }{v -0005|c }\016{v -0006|[:2=-0005 }{v -0007|d }{T [:9=@0001 |-0008 }{v -0008|e }{v -0009|[:3=-0007=-0003 }\n{U }@1000~ex|-0007 ;\n' | $SED -n -f "$u/gc.sed" -e p)
+if [ "$got" = "$want" ]; then echo "PASS  gc of named values: 5 of 8 kept"; p=$((p+1))
+else echo "FAIL  gc of named values: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-150)"; f=$((f+1)); fi
+rm -rf "$u"
 # the output directory given by a relative path: build must leave the same
 # files as with its whole path (an export of more than a thousand nodes: the
 # shares of lbr.sed read their lists from inside the directory of the runs)
