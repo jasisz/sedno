@@ -40,7 +40,10 @@ if [ "$1" = fast ]; then
     part head
     printf ':top\nt top0\n:top0\n'
     $SED -n 's/^P//p' "$t/items"
-    part low; part high; part top
+    # (at :top only the test for frames enough: a line with more than the
+    # window holds goes on as it is; only too few frames could change what a
+    # rule does.  The rules that add frames still test for too many)
+    part low; part top
     $SED 's/^\/^/\/~/' "$t/tree"
     cat "$t/lists.f"
     # the tests of the window for the rules that change the number of frames

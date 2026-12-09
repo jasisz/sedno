@@ -56,7 +56,6 @@ t top0
 //!{
 /~[^;]*;[^;]*;[^;]*;[^;]*;/!b split
 }
-/~[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;/b split
 :topx
 /~X|/{
 /;!K|/!{
@@ -6541,7 +6540,8 @@ s/\n/ /
 s/[^-]*\(-[0-9]*\)/\1/g
 s/$/ /
 G
-s/\n[^]*\([^]*\)\n{U .*$/\1/
+s/\n[^]*//
+s/\n{U [^]*$//
 s/{T [^}]*-[^}]*}//g
 :gm
 s/^[^-]*//
@@ -6706,6 +6706,48 @@ s/.*$/}/
 s/\n[^~]*@\([0-9]*\)~[^]*/{v -\1|/
 x
 s/@\([0-9]*\)\(~[^]*\)[^]*/@\1i\2-\1 /
+# the common step of the counter: a last digit of 0 to 8 that does not make
+# the number longer; the address that chooses it reads only the head of
+# the line, before the first ~ (the routine below would search the whole
+# line once for each digit it is not)
+/^[^~]*[0-7]i~/{
+/^[^~]*[0-3]i~/{
+/^[^~]*[01]i~/{
+/^[^~]*0i~/{
+s/0i~/1~/
+t ncz
+}
+s/1i~/2~/
+t ncz
+}
+/^[^~]*2i~/{
+s/2i~/3~/
+t ncz
+}
+s/3i~/4~/
+t ncz
+}
+/^[^~]*[45]i~/{
+/^[^~]*4i~/{
+s/4i~/5~/
+t ncz
+}
+s/5i~/6~/
+t ncz
+}
+/^[^~]*6i~/{
+s/6i~/7~/
+t ncz
+}
+s/7i~/8~/
+t ncz
+}
+/^[^~]*@9*8i~/!{
+/^[^~]*8i~/{
+s/8i~/9~/
+t ncz
+}
+}
 :nci
 s/9i\(0*\)~/i0\1~/
 t nci
@@ -6800,11 +6842,12 @@ t topr
 b topr
 :xi
 #@NODES@
-:yd
 /[0-9]/{
 s/.*/REJECT: unknown node/
 b end
 }
+# (a page found jumps here)
+:yd
 /[0-4]/{
 /0/{
 s/[^]*\n0=//
