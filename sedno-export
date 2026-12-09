@@ -93,6 +93,8 @@ worker() {
 case $cmd in
 build)
   f=$2; d=$3; mkdir -p "$d"
+  # (the passes below change directory: the output directory by its whole path)
+  d=$(cd "$d" && pwd) || exit 1
   # (build ended from outside ends what runs beside it; each of its passes
   # reads a file once and ends by itself)
   trap 'kill $(jobs -p) 2>/dev/null; exit 143' INT TERM HUP

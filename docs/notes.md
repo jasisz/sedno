@@ -1410,6 +1410,53 @@ and 2).
 after.  The files that `build` leaves are the same byte for byte,
 `init-prelude` and the 37 exports of the tests, GNU and BSD.
 
+### `build` into a directory given by a relative path
+
+Since "The masks in four shares" (c4970cb, 8 December) a share of `lbr`
+reads its lists from inside the directory of the runs
+(`(cd "$w" && .. "$o/before")`), and `$o` was the output directory as it
+was given.  With a relative path the lists of references and the runs done
+again came out empty (sed said `can't read .../s.b/run.*` and `build` went
+on): the shares b, c and d had no record of any node before their own, took
+every such child for one that uses no variable, and wrote the masks of
+their own nodes from that.  `./sedno-export build Init.ndjson out`, as the
+README has it, was such a call for any export of more than a thousand
+nodes; `bin/arena-run`, `test-export.sh` and the measurements of these
+notes give the whole path.  Before c4970cb the two builds are the same
+files; at c4970cb six files differ.  `build` now takes the directory by its
+whole path.
+
+What the wrong masks do to the verdicts.  A node's page is written by the
+share that owns the node; a parent in a later share wrote the child as a
+closed token, `$:N` with no values, where the page asks for some.
+
+- Measured at 03bddc4, each export built both ways and checked: four bad
+  exports of the Arena of more than one share (`proj-of-subst-prop`,
+  `rec-of-subst-prop`, `proj-of-stuck-prop`, `rec-missing-ih`), two good
+  ones (`nat-shift-huge`, `tests/export2/uint8_deceq_proof.ndjson`) and
+  `init-prelude`.  No declaration is accepted with the wrong masks that the
+  right ones reject; 24 to 1,174 are rejected that the right ones accept
+  (`init-prelude`: 791 of 1,965 accepted), most with `a bound variable
+  without a binder`, the others for a name whose type was rejected.
+- A review (Codex) of the rules: a page opened with fewer values than its
+  children ask for is a final rejection in every form (the count, a value by
+  its place, a bound variable, the body of a binder; no rule takes other
+  text for the missing value), and a declaration is typed in full before it
+  is accepted, so one whose own type or value holds such a token is
+  rejected.  But a definition is in the environment whether or not it is
+  accepted, and equality takes two terms of the same text for equal without
+  opening them: a later declaration that unfolds the definition to
+  `C $:N` on both sides can be accepted where the right masks, `C [:N=a`
+  and `C [:N=b`, reject it.  So the wrong masks can accept one declaration
+  wrongly, in an export that has a rejection of its own (the definition);
+  no export was built that shows it.  Not gone through: the inductive
+  types of `pre`, and that typing in full opens every node a declaration
+  reaches.
+
+`test-export.sh` builds `uint8_deceq_proof` (3,112 nodes, three shares) with
+a relative path and compares every file with the build by the whole path;
+at 03bddc4 the test fails.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later

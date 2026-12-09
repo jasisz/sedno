@@ -56,5 +56,14 @@ for k in 1234:P~=GOOD\; 1134:WHOLE 2234:WHOLE; do
   else echo "FAIL  look-up, entry 1234, key ${k%%:*}: $got"; f=$((f+1)); fi
 done
 rm -rf "$u"
+# the output directory given by a relative path: build must leave the same
+# files as with its whole path (an export of more than a thousand nodes: the
+# shares of lbr.sed read their lists from inside the directory of the runs)
+x=tests/export2/uint8_deceq_proof.ndjson; here=$(pwd)
+rm -rf "$d/w" "$d/rel"
+./sedno-export build "$x" "$d/w"
+( cd "$d" && "$here/sedno-export" build "$here/$x" rel )
+if [ -s "$d/rel/nodes.lbr" ] && diff -r "$d/w" "$d/rel" > /dev/null; then echo "PASS  $x: build in a relative directory, the same files"; p=$((p+1))
+else echo "FAIL  $x: build in a relative directory: $(diff -rq "$d/w" "$d/rel" 2>&1 | head -2 | tr '\n' ' ' | cut -c1-150)"; f=$((f+1)); fi
 echo "$p passed, $f failed"
 [ "$f" -eq 0 ]
