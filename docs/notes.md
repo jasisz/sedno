@@ -2387,6 +2387,105 @@ together a quarter and four times were measured):
 The heaviest two of the slice do not gain: `Array.extract_append_extract`'s
 `_proof_1_1` and `_proof_1_3` are about 530 s and 230 s as before.
 
+### What the two heaviest do (sedes n28): the same values under new names, and half the names are a variable's closure
+
+Measured, nothing built.  `Array.extract_append_extract`'s `_proof_1_1` and
+`_proof_1_3` (425 s and 186 s of the slice's 1,319 s) on the counting build
+of sedes, 250 s each; the two profiles have one shape:
+
+| share of the time in regexes | `_proof_1_1` | `_proof_1_3` |
+|---|---|---|
+| the cut of a look-up, `s/{[vxT] [^}]*}//g` (a thousand million matches; 500 entries, 18 to 21 KB a look-up) | 27.2 % | 27.4 % |
+| the gc: the two searches of the mark and the three commands that take the names apart (12,868 and 9,439 gcs in the 250 s, about one every 200 names) | 21.0 % | 21.1 % |
+| everything else, no regex above 2 % | 52 % | 52 % |
+
+Equality is not where the time goes.  A slice of every step in the middle
+of `_proof_1_3` (18,834 steps while a thousand names are given): `wh` 31 %,
+the scanner 17 %, `en` 9 %, `ex` and its return 9 %, the levels 3 %;
+`ld` is 100 steps, `eQ` 24, and no `lF`.  The first 20 s (the types) do
+compare much, and there one pair comes thousands of times
+(`eq|[:12\:u\:0=$:14465 |$:14465` 3,097 times), but that is not the tail.
+So the text rule at more equality points (`eq`, `eQ`) has nothing to gain
+on these two, and was not built.
+
+What the reduction does, from a trace of every naming and every look-up of
+`_proof_1_3` (whole run).  A name's text is made canonical by writing each
+name in it as the canonical text it stands for:
+
+| | count |
+|---|---|
+| values named | 2,169,299 |
+| different texts as written | 1,464,482 |
+| different canonical texts | 28,752 (98.7 % of the names repeat an earlier one) |
+| look-ups of a named value | 1,349,232, of 1,234,518 different names |
+| different (canonical value, asker) | 16,547 |
+| a canonical request asked 1,024 times or more | 68 % of the look-ups |
+
+A new canonical text is 4.5 % of the names in the first tenth of the run
+and under 1 % in the last five.  So the kernel reduces the same 16,500
+terms eighty times over, each time under new names: every value is by
+name, nothing a `wh` finds is kept, and Lean's kernel has its cache of
+whnf by the term.  This is the factor that is missing, and it is the same
+finding as `denote_toNormPoly`'s, in reduction instead of equality.
+
+Two prototypes on the built kernel (`sedno-hunt/gc2/p9/proto.py`, sedes
+only, gated on a declaration that has had a gc):
+
+- one name for one text (at a naming the names are searched for the same
+  text), and a name's value replaced by what `wh` found for it.  Unsound as
+  it stands and slower: a value made while `-N` is reduced can have the
+  text `-N` had and so take its name, and then `-N`'s new value mentions
+  `-N`.  What `wh` found must be a second entry beside the value, never
+  the value.  And the frame that waits to write it turns the chain of
+  names (`-N` is `[:1=-M `, `-M` is `[:1=-K `, ...) from a loop into a
+  stack: 18,000 frames deep in `Nat.two_pow_succ_sub_succ_div_two._proof_1_1`.
+  One name for one text alone: 11.0 -> 6.8 G on `toArray_eq_match_step`,
+  176.8 -> 223.5 G on `two_pow` (the search costs more than the names it
+  saves; the gc drops a value between two uses and the name is made again).
+- **a closure of a bound variable written as its value.**  A node that is a
+  bound variable (`=B01`: 60 nodes of the 375,000 of the slice, one for
+  each index) opens to its one value, so the token `[:1\:u\:0=X ` is `X`
+  wherever it stands.  The kernel does not know that until it opens the
+  token: it names the closure when it is an argument of a definition, looks
+  the name up, opens it and looks up the next.  Of the 2,169,299 values
+  named, 1,151,843 are such closures (800,189 of them of another name), and
+  5 % of the steps of the slice are a `wh` whose head is one.  Prototype:
+  one substitution over the line at four labels, the 60 nodes as an
+  alternation (not POSIX; values that begin with `#` left alone):
+
+| sedes n28, one process | main | prototype |
+|---|---|---|
+| `Array.extract_append_extract._proof_1_1` | 424.7 s, 4,586 G | 267.4 s, 2,688 G (-41 %) |
+| `Array.extract_append_extract._proof_1_3` | 185.8 s, 1,995 G | 111.1 s, 1,120 G (-44 %) |
+| `Array.extract_append_extract._proof_1_2` | 42 s | 25.7 s, 252.5 G |
+| `BitVec.extractLsb'_append_eq_ite._proof_1_6` | 21.8 s, 227.8 G | 14.8 s, 141.5 G (-38 %) |
+| `Nat.two_pow_succ_sub_succ_div_two._proof_1_1` | 17.7 s, 176.8 G | 11.9 s, 113.0 G (-36 %) |
+| `Std.Iter.toArray_eq_match_step` | 1.1 s, 11.0 G | 0.9 s, 9.0 G |
+
+  The same verdicts, 143 to 167 MB as before.  The prototype pays a
+  regex of 60 alternatives on every step and still gains; GNU sed and
+  Init.Prelude were not measured with it (the alternation is the wrong form
+  there).  The place for it is the page: a child that is a bound variable
+  written so that the masks put the value there and no closure (a mask
+  code that gives the value without `[:N`, for the run layout too), which
+  costs a step nothing.  `gennodes.sed` sees a child only as `$:7{oi}`, so
+  it needs to be told which nodes are bound variables (one pass over the
+  nodes gives the 60 numbers; `lbr` has the children's lines when it
+  writes a mask).  To settle before it is built: a value that is `#`
+  (a variable still bound) is given by `ex` as it stands, so the scanner
+  must take the bare `#` there as it takes the closure; and the memo of
+  types is keyed by the token, so its keys change with it.
+
+What follows for the factor of eight to nine.  The closures of variables
+are a factor of 1.7.  The rest is the eighty-fold repetition, and it needs
+both a name that is the same for the same value and an answer of `wh` kept
+beside it, with a gc that keeps the answers of live names: every look-up
+passes over all the names, so 28,752 entries kept for the whole run
+(2 MB) would cost more than they save, and what a gc drops is asked
+again.  With the closures of variables gone the texts of values are nearer
+to canonical (the commonest repeated texts are those closures), which is
+the first thing to measure again.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
