@@ -1389,6 +1389,27 @@ and `split` behind it) and not after: `split` by lines takes 0.4 s for the
 The files that `build` leaves are the same byte for byte, `init-prelude`
 and the 37 exports of the tests, GNU and BSD.
 
+### `lbr`: what a share needs from before it, as a few whole runs
+
+Three of the four shares of `lbr` begin with the nodes they need of the
+runs before their own (2,300 to 2,900 of up to 48,000 in `init-prelude`).
+Those runs were done in their places, 1,000 lines each with the node's
+number alone on a line that is not needed: 20 to 48 runs of about 57 nodes,
+and a run costs its seven processes whatever it holds (1.2 to 2.5 s a
+share).  Now the nodes needed are numbered anew from 0 in their order
+(`lbrnum.sed`: the new numbers are pages written by `trie.sed`, asked as
+`lbr.sed` asks the pages of sets), which makes them three whole runs, and
+the records of their sets get their own numbers back by a `join`: 0.65 to
+0.75 s a share.  If a line comes out without its number, or the lines are
+not as many as the numbers, the runs are done in their places as before.
+With that the shares are 5, 3, 3 and 3 of every 14 runs (they were 5, 4, 3
+and 2).
+
+`build` of `init-prelude`, three runs each in turn (load 7 to 9): 7.73,
+7.58, 7.53 s (29.4 s of processor time) before, 6.84, 6.69, 7.01 s (25.4 s)
+after.  The files that `build` leaves are the same byte for byte,
+`init-prelude` and the 37 exports of the tests, GNU and BSD.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later

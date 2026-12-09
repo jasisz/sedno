@@ -203,9 +203,11 @@ EOF
   # Of the runs before its own a share is given the lines it needs and, for
   # each other line, only the node's number (the table of lbr.sed is reached
   # by place); what such a run prints is used for the share's pages only.
-  a=$(printf '\001')
+  a=$(printf '\001'); u=$(printf '\025')
+  $SED '/^#@MAP@$/q' "$here/lbrnum.sed" > "$w/num.0"
+  $SED '1,/^#@MAP@$/d' "$here/lbrnum.sed" > "$w/num.b"
   lbrrun() {
-    { echo 'Q ex|'; join "$w/refs.${1##*.}" "$o/recs" | $SED 's/^[0-9]* //'; } | $SED -n -f "$here/trie.sed" > "$o/pages"
+    { echo 'Q ex|'; join "$3.${1##*.}" "$o/recs" | $SED 's/^[0-9]* //'; } | $SED -n -f "$here/trie.sed" > "$o/pages"
     $SED -n -f "$w/own.sed" "$1" > "$o/own"
     $SED -n -f "$w/lbr.0" -f "$o/own" -f "$w/lbr.a" -f "$o/pages" -f "$w/lbr.b" "$1" | tee -a "$2" | $SED -n -e '/^[0-9]/!d' -e 's/^\([0-9]*\) /0000000\1 &/' -e 's/^0*\([0-9]\{8\}\) /\1 /' -e p >> "$o/recs"
   }
@@ -223,21 +225,42 @@ EOF
         sort -m -u "$o/need" "$o/next" > "$o/need.new"; mv "$o/need.new" "$o/need"; mv "$o/next" "$o/new"; r=$((r+1))
       done
       if [ -s "$o/new" ]; then
-        for c in $(cat "$o/before"); do lbrrun "$w/$c" "$o/out.before"; done
+        for c in $(cat "$o/before"); do lbrrun "$w/$c" "$o/out.before" "$w/refs"; done
       else
+        # The nodes needed are a few of each run before: they are numbered
+        # anew from 0 in their order (lbrnum.sed, with the new numbers as
+        # pages), which makes them a few whole runs, and the records of their
+        # sets are given their own numbers back.
+        nl -b a -v 0 -n rz -w 8 -s ' ' "$o/need" > "$o/num"
+        { echo 'Q ex|'; $SED "s/^0*\([0-9][0-9]*\) 0*\([0-9]*\([0-9]\)\)\$/\2 \3=\1$u\\\\/" "$o/num"; } | $SED -n -f "$here/trie.sed" > "$o/map"
         $SED "s/\$/$a+/" "$o/need" > "$o/need.a"
-        (cd "$w" && xargs cat < "$o/before") | $SED -e "s/^decl|axiom|E\([0-9]*\)||/0000000\1$a&/" -e "s/^0*\([0-9]\{8\}$a\)/\1/" | join -t "$a" -a 1 - "$o/need.a" | $SED -e "s/^[^$a]*$a\(.*\)$a+\$/\1/" -e t -e "s/^\([0-9]*\)$a.*/E\1/" | split -a 4 -l 1000 - "$o/run."
-        # (a run of which the share needs nothing is left out)
-        for c in "$o"/run.*; do
-          if [ -n "$($SED -n -e '/^E/d' -e 's/^\(.\).*/\1/p' -e q "$c")" ]; then lbrrun "$c" "$o/out.before"; fi
-        done
+        (cd "$w" && xargs cat < "$o/before") | $SED -e "s/^decl|axiom|E\([0-9]*\)||/0000000\1$a&/" -e "s/^0*\([0-9]\{8\}$a\)/\1/" | join -t "$a" - "$o/need.a" | $SED -e "s/^[^$a]*$a\(.*\)$a+\$/\1/" > "$o/lines"
+        $SED -n -f "$w/num.0" -f "$o/map" -f "$w/num.b" "$o/lines" > "$o/lines.n"
+        if [ "$(wc -l < "$o/lines.n")" -eq "$(wc -l < "$o/need")" ] && [ -z "$($SED -n -e '/^decl|axiom|E[0-9]*||/!{p;q;}' -e '/\$:! /{p;q;}' "$o/lines.n")" ]; then
+          split -a 4 -l 1000 "$o/lines.n" "$o/run."
+          for c in "$o"/run.*; do
+            [ -f "$c" ] || continue
+            $SED -n -f "$here/lbredges.sed" "$c" | cut -d' ' -f2 | sort -u > "$o/refs.${c##*.}"
+            lbrrun "$c" "$o/out.before" "$o/refs"
+          done
+          join -o 2.2,1.3 "$o/recs" "$o/num" | $SED 's/^\(0*\([0-9]*\([0-9]\)\)\) [0-9]=/\1 \2 \3=/' > "$o/recs.o"
+          mv "$o/recs.o" "$o/recs"
+        else
+          # (the long way: each run before in its place, a line that is not
+          # needed as the node's number alone; a run of which the share
+          # needs nothing is left out)
+          (cd "$w" && xargs cat < "$o/before") | $SED -e "s/^decl|axiom|E\([0-9]*\)||/0000000\1$a&/" -e "s/^0*\([0-9]\{8\}$a\)/\1/" | join -t "$a" -a 1 - "$o/need.a" | $SED -e "s/^[^$a]*$a\(.*\)$a+\$/\1/" -e t -e "s/^\([0-9]*\)$a.*/E\1/" | split -a 4 -l 1000 - "$o/run."
+          for c in "$o"/run.*; do
+            if [ -n "$($SED -n -e '/^E/d' -e 's/^\(.\).*/\1/p' -e q "$c")" ]; then lbrrun "$c" "$o/out.before" "$w/refs"; fi
+          done
+        fi
       fi
     fi
-    for c in $(cat "$w/share.$1"); do lbrrun "$w/$c" "$o/out"; done
+    for c in $(cat "$w/share.$1"); do lbrrun "$w/$c" "$o/out" "$w/refs"; done
   }
   # (a share does again what it needs of the runs before it, so a later share
-  # is given fewer runs of its own: 5, 4, 3 and 2 of every 14)
-  n=$(wc -l < "$w/runs"); n1=$(( (5 * n + 13) / 14 )); n2=$(( (9 * n + 13) / 14 )); n3=$(( (12 * n + 13) / 14 ))
+  # is given fewer runs of its own: 5, 3, 3 and 3 of every 14)
+  n=$(wc -l < "$w/runs"); n1=$(( (5 * n + 13) / 14 )); n2=$(( (8 * n + 13) / 14 )); n3=$(( (11 * n + 13) / 14 ))
   $SED "$((n1 + 1)),\$d" "$w/runs" > "$w/share.a"
   $SED -e "1,${n1}d" -e "$((n2 + 1)),\$d" "$w/runs" > "$w/share.b"
   $SED -e "1,${n2}d" -e "$((n3 + 1)),\$d" "$w/runs" > "$w/share.c"
