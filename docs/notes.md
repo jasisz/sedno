@@ -2096,6 +2096,106 @@ time, which is what a mark costs there.  A budget of mentions after which a gc g
 is whole until the cut) would bound that; the right fix is a mark that
 does not search once for every mention.
 
+### The gc falls where its own work says
+
+The gc of the section above ran at every thousandth name: a fixed number,
+which held at a quarter and lost a factor of 1.6 at four times.  Three
+things were changed, and the number is gone.
+
+**When.**  The line carries `{g N}` behind the universe parameters, and the
+gc runs when the counter of names equals N (and when there is no N yet, and
+when the counter has grown longer: 8999 is followed by 9000000).  Each
+mention the mark reads, found or not, leaves a letter behind the mark `^P`;
+at the end N is the counter plus the mentions read plus a hundred, cut to
+hundreds, so the test is made only at counters that end in `00`, by one
+address without a backreference, as before.  The sum is made on a pattern
+space of its own (the counter and the letters; the rest waits in the hold
+space), digit by digit, tens carried as another letter.  So a name pays for
+less than one search of the mark, whatever the declaration: a gc that had
+much to read is followed by a long pause, one that had little by a short
+one.  A sum longer than the counter is written `{g x}`, which no counter
+equals: the next gc is then the one of the longer counter.
+
+**What the mark reads.**  Before the names are appended the roots are cut
+down to their mentions (`s/[^-]*\(-[0-9]*\)/\1/g`): a search no longer passes
+over 15 to 50 KB of stack and memo first.
+
+**The memo of types holds no values.**  In the heavy declaration three
+quarters of the mentions a gc read stood in the types of the memo, and they
+kept three times as many values alive as the stack and the line did (256
+against 79 on average).  Of 2,408 hits of the memo there, 2,293 were on
+types that mention no value (15 bytes on average: `Nat`, `Prop`), 115 on
+the others.  A type that mentions a named value is no longer written to the
+memo.  A gc then reads 140 mentions instead of 738.  (The keys of that
+declaration's memo mention no value at all; a key that did would still be a
+root.)
+
+One declaration each, a 16th of Init, sedes (n24), one process, processor
+time and instructions:
+
+| | 853c6cc | now |
+|---|---|---|
+| `Nat.two_pow_succ_sub_succ_div_two._proof_1_1` | 35.7 s, 438 G | 20.0 s, 211 G |
+| `BitVec.extractLsb'_append_eq_ite._proof_1_6` | 37.1 s, 445 G | 26.3 s, 281 G |
+| `Array.extract_append_extract._proof_1_2` | 93.5 s, 1,055 G | 48.6 s, 533 G |
+| `Array.extract_append_extract._proof_1_3` | 410.5 s, 5,231 G | 223.4 s, 2,544 G |
+| `Array.extract_append_extract._proof_1_1` | no verdict in 900 s | 531.6 s, 5,774 G |
+| `Nat.Internal.Linear.ExprCnstr.denote_toNormPoly` | no verdict in 900 s | no verdict in 900 s |
+| `Std.PRange.instLawfulHasSizeNat._proof_2` | 9.7 s, 114 G | 7.1 s, 71 G |
+| `Std.Iter.toArray_eq_match_step` | 4.3 s, 50 G | 3.0 s, 31 G |
+| `Std.Rxc.Iterator.instFinitenessRelation._proof_1` | 2.6 s, 27 G | 2.8 s, 27 G |
+
+The two numbers that are left, each at a quarter (or a tenth), as it is, and
+at four (or ten) times, on the first declaration of the table (sedes) and
+on all of Init.Prelude's `check` through one GNU sed (1,838 lines, 1,653.0 G
+before the change; the verdicts are the same in every column):
+
+| | sedes, the heavy declaration | GNU sed, Init.Prelude |
+|---|---|---|
+| mentions read, a quarter of them | 239.9 G | 1,688.1 G |
+| mentions read (as it is) | 211.2 G | 1,684.3 G (+1.9 %) |
+| four times the mentions read | 218.4 G | 1,678.0 G |
+| sixteen times | 333.2 G | |
+| plus ten, cut to tens | 220.5 G | 1,843.8 G (+11.5 %) |
+| plus a hundred, cut to hundreds (as it is) | 211.2 G | 1,684.3 G |
+| plus a thousand, cut to thousands | 230.4 G | 1,659.4 G (+0.4 %) |
+
+The multiple of the mentions holds from a quarter to four times.  The
+hundred does not regulate itself: it is what a gc costs when it finds
+nothing to do (about fifteen passes over the hold space and the sum),
+counted in names, and GNU sed, where a pass costs most, sets it; ten is
+too few there, a thousand costs sedes 9 % on the heavy declaration.
+
+Measured and not built:
+
+- A list of the values already marked, looked through before each search
+  (a third to a quarter of the mentions are different): 374.5 G against
+  211.2 G on sedes.  The look through the list is a search with a
+  backreference too.
+- A mark without a backreference: the entry found by the last two digits of
+  the mention and then two digits at a time, a hundred rules for each step,
+  as the look-up of a variable does.  One gc of the heavy declaration (160 KB,
+  1,080 mentions): GNU sed 220 G as it is, 93 G so; sedes 1.4 G and 5.6 G;
+  BSD sed 151 G and 628 G.  GNU sed pays about 7 instructions a byte for a
+  command that passes over the text and about 7,000 for each place where a
+  match is tried, a search with a backreference about 1,300 a byte; four
+  passes for a mention are not cheap enough there to pay for what the
+  other two lose.
+
+What is not solved.  In GNU sed a search of the mark still costs 1,300
+instructions a byte (200 M for one mention over 160 KB, where sedes needs
+1.3 M): the heavy declarations of Init are not for GNU sed.  What is bounded
+now is how often it is paid.  A mark that joins all mentions with the names
+in one pass needs them in one order, and sed has no cheap sort.  The memo's
+entries without a value are not collected: in the heavy declaration they are
+250 entries and 12 KB, more than the values that stay (79, 3 KB), and every
+look-up passes over them.
+
+Codex read the change before it was pushed: no way to a wrong verdict (the
+gc only deletes, an entry not written is a look-up that misses); its one
+finding, a sum that outgrew the counter and was cut to its width, is the
+`{g x}` above.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the

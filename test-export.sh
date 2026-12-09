@@ -58,13 +58,24 @@ done
 rm -rf "$u"
 # the gc of named values (kernel.fast.sed, :ggc): a value mentioned by the
 # line, by the stack, by a variable's type, by the memo of types or by a
-# value that stays is kept; the others go; nothing else changes
+# value that stays is kept; the others go; nothing else changes but the
+# number at which the next gc falls ({g N}: the counter, the mentions this
+# gc read, a hundred, cut to hundreds; a sum longer than the counter is
+# written x, which no counter equals)
 u=$(mktemp -d)
 { printf '1{\nN\nh\nd\n}\nb ggc\n'; $SED -n '/^:ggc$/,/^b nl$/p' kernel.fast.sed; printf ':top\n:nl\nG\n'; } > "$u/gc.sed"
-want=$(printf '{U }@1000~ex|-0007 ;\nwh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0005|c }\016{v -0007|d }{T [:9=@0001 |-0008 }{v -0008|e }')
-got=$(printf 'wh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0004|b }{v -0005|c }\016{v -0006|[:2=-0005 }{v -0007|d }{T [:9=@0001 |-0008 }{v -0008|e }{v -0009|[:3=-0007=-0003 }\n{U }@1000~ex|-0007 ;\n' | $SED -n -f "$u/gc.sed" -e p)
-if [ "$got" = "$want" ]; then echo "PASS  gc of named values: 5 of 8 kept"; p=$((p+1))
-else echo "FAIL  gc of named values: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-150)"; f=$((f+1)); fi
+for k in '{U }@1000~%{U }{g 1100}@1000~' '{U :u:v}{g 0800}{O 000000012}{Q}{M}@8995~%{U :u:v}{g 9100}{O 000000012}{Q}{M}@8995~' '{U }{g 90}{m [:5=@01 }@95~%{U }{g x}{m [:5=@01 }@95~' '{U }{g x}{M}@99000~%{U }{g 99100}{M}@99000~'; do
+  want=$(printf '%sex|-0007 ;\nwh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0005|c }\016{v -0007|d }{T [:9=@0001 |-0008 }{v -0008|e }' "${k#*%}")
+  got=$(printf 'wh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0004|b }{v -0005|c }\016{v -0006|[:2=-0005 }{v -0007|d }{T [:9=@0001 |-0008 }{v -0008|e }{v -0009|[:3=-0007=-0003 }\n%sex|-0007 ;\n' "${k%%\%*}" | $SED -n -f "$u/gc.sed" -e p)
+  if [ "$got" = "$want" ]; then echo "PASS  gc of named values: 5 of 8 kept, the next at $(printf '%s' "${k#*%}" | $SED 's/.*{g \([0-9x]*\)}.*/\1/')"; p=$((p+1))
+  else echo "FAIL  gc of named values: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-150)"; f=$((f+1)); fi
+done
+# (a line without its counter cannot come to the gc; if one did, the gc
+# would leave everything as it was)
+want=$(printf '{U }ex|-0007 ;\nwh|;\n\002{v -0002|a }{v -0007|d }')
+got=$(printf 'wh|;\n\002{v -0002|a }{v -0007|d }\n{U }{g 0100}ex|-0007 ;\n' | $SED -n -f "$u/gc.sed" -e p)
+if [ "$got" = "$want" ]; then echo "PASS  gc of named values: a line it cannot read is left alone"; p=$((p+1))
+else echo "FAIL  gc of named values, a line it cannot read: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-150)"; f=$((f+1)); fi
 rm -rf "$u"
 # the output directory given by a relative path: build must leave the same
 # files as with its whole path (an export of more than a thousand nodes: the

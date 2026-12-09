@@ -30,6 +30,10 @@ b xi
 s/\(~=[^;]*;\)tM|[^;]*;/\1/
 b top
 }
+/~=[^;]*-[^;]*;tM|/{
+s/\(~=[^;]*;\)tM|[^;]*;/\1/
+b top
+}
 s/~=\([^;]*\);tM|[0-9]*|\([^;]*\);/~{T \2|\1}=\1;/
 H
 x
@@ -1614,16 +1618,33 @@ b split
 #@@ rout
 :cinc
 #@c
-/^[^~]*@[0-9]*000~/b ggc
+/^[^~]*@[0-9]*00~/{
+/^[^~]*@99*0000*~/b ggc
+/^{U [^}]*}{g /!b ggc
+/^{U [^}]*}{g \([0-9]*\)}[^~]*@\1~/b ggc
+}
 b top
+# the gc of named values.  It runs when the counter of names reaches the
+# number in {g N} behind the universe parameters (a whole number of hundreds:
+# the test is made only at counters that end in 00), when there is no such
+# number yet, and when the counter has grown longer (nines, then zeros).  It
+# keeps the values reached from the stack, the line and the names without
+# their values; every mention it reads leaves an "a" behind the mark, and
+# the next gc falls at the counter plus the mentions read plus a hundred,
+# cut to hundreds: a name pays for at most one search.  (A sum too long for
+# the counter is written {g x}: the next gc is the one of the longer
+# counter.)  The hold space is whole until the last step; a line the gc
+# cannot read is left as it was.
 :ggn
 s/$//
 :ggc
+s/^\({U [^}]*}\){g [0-9x]*}/\1/
 H
 g
 s/{v [^}]*}//g
 s/\n/ /
 s/\n/ /
+s/[^-]*\(-[0-9]*\)/\1/g
 s/$/ /
 G
 s/\n[^]*\([^]*\)\n{U .*$/\1/
@@ -1632,17 +1653,106 @@ s/^[^-]*//
 t gm1
 :gm1
 /^/b gsw
-s/^-\([0-9][0-9]*\)\([^0-9].*.*\){v -\1|\([^}]*\)}/\3 \2{K -\1|\3}/
+s/^-\([0-9][0-9]*\)\([^0-9][^]*\)\(.*\){v -\1|\([^}]*\)}/\4 \2a\3{K -\1|\4}/
 t gm
-s/^-//
+s/^-\([^]*\)/\1a/
 b gm
 :gsw
 s/{v [^}]*}//g
 s/{K -/{v -/g
 G
-s/^\([^]*\)\n\([^]*\)\n[^]*\n\({U .*\)$/\2\n\1\n\3/
+t gs0
+:gs0
+s/^\(a*\)\([^]*\)\n\([^]*\)\n[^]*\n\({U [^}]*}[^~]*@\)\([0-9]*\)\(~.*\)$/\5:\1\n\3\n\2\n\4\5\6/
+t gs1
+g
+s/.*\n//
+b gs2
+:gs1
+h
+s/\n.*//
+s/$/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/
+s/:/||/
+:ga
+/^[0-9][0-9]*|/!b gz
+/^[0-9]*1|/{
+s/^\([0-9]*\)1|\([0-9]*\)|/\1|\2|a/
+b gb
+}
+/^[0-9]*2|/{
+s/^\([0-9]*\)2|\([0-9]*\)|/\1|\2|aa/
+b gb
+}
+/^[0-9]*3|/{
+s/^\([0-9]*\)3|\([0-9]*\)|/\1|\2|aaa/
+b gb
+}
+/^[0-9]*4|/{
+s/^\([0-9]*\)4|\([0-9]*\)|/\1|\2|aaaa/
+b gb
+}
+/^[0-9]*5|/{
+s/^\([0-9]*\)5|\([0-9]*\)|/\1|\2|aaaaa/
+b gb
+}
+/^[0-9]*6|/{
+s/^\([0-9]*\)6|\([0-9]*\)|/\1|\2|aaaaaa/
+b gb
+}
+/^[0-9]*7|/{
+s/^\([0-9]*\)7|\([0-9]*\)|/\1|\2|aaaaaaa/
+b gb
+}
+/^[0-9]*8|/{
+s/^\([0-9]*\)8|\([0-9]*\)|/\1|\2|aaaaaaaa/
+b gb
+}
+/^[0-9]*9|/{
+s/^\([0-9]*\)9|\([0-9]*\)|/\1|\2|aaaaaaaaa/
+b gb
+}
+s/^\([0-9]*\)0|/\1|/
+:gb
+s/aaaaaaaaaa/b/g
+t gr
+:gr
+s/|\([0-9]*\)|\(b*\)aaaaaaaaa$/|9\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)aaaaaaaa$/|8\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)aaaaaaa$/|7\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)aaaaaa$/|6\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)aaaaa$/|5\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)aaaa$/|4\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)aaa$/|3\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)aa$/|2\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)a$/|1\1|\2/
+t gd
+s/|\([0-9]*\)|\(b*\)$/|0\1|\2/
+:gd
+y/b/a/
+b ga
+:gz
+/^|[0-9]*|a/s/.*/x/
+s/^|\([0-9]*\)|.*/\1/
+s/[0-9][0-9]$/00/
+G
+t gs3
+:gs3
+s/^\([0-9x]*\)\n[0-9]*:a*\n\([^]*\n[^]*\n{U [^}]*}\)\(.*\)$/\2{g \1}\3/
+t gs4
+g
+s/^[0-9]*:a*\n//
+:gs4
 h
 s/^[^]*\n[^]*\n\({U \)/\1/
+:gs2
 x
 s/\n{U .*//
 x
@@ -1703,7 +1813,11 @@ x
 s/@\([0-9]*\)\(~[^]*\)[^]*/@\1i\2-\1 /
 #@n
 /^REJECT/b end
-/^[^~]*@[0-9]*000~/b ggn
+/^[^~]*@[0-9]*00~/{
+/^[^~]*@99*0000*~/b ggn
+/^{U [^}]*}{g /!b ggn
+/^{U [^}]*}{g \([0-9]*\)}[^~]*@\1~/b ggn
+}
 b nl
 :gcut
 x
