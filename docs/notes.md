@@ -1509,6 +1509,98 @@ closed token, `$:N` with no values, where the page asks for some.
 a relative path and compares every file with the build by the whole path;
 at 03bddc4 the test fails.
 
+### The window from four frames
+
+The window held five frames at least; now four (`fast.parts`, the test
+`low`; `gnum.sed` for its flag).  A line fetches frames from the hold space
+less often.
+
+| the Arena's `init-prelude`, every eighth declaration | five | four |
+|---|---|---|
+| instructions (two runs each) | 99.42 G, 99.43 G | 98.50 G, 98.52 G |
+
+What stands behind it:
+
+- No rule reads more than four frames: counted over `kernel.fast.sed`,
+  the one pattern with four frame ends is the rule of iota that takes
+  `F..;ip|..;ix|..;id|..;` (and nothing behind the fourth); three is the
+  next.  Three frames would not do for that rule.
+- `dev/window.sh` writes the test behind the label of every list (a line
+  that arrives with fewer frames than `:top` would leave answers `REJECT:
+  window`): no such answer on `init-prelude`, the 115 tests of
+  `test-export.sh` and the Arena's small tests.
+- A review (Codex) of the rules that could look past the fourth frame: the
+  failure that looks for its attempt (`X`, which fetches when the window
+  shows none), the tests that something is absent, the sets that let a `;`
+  in, the memo, the look-ups, the scanner, `split` and `rst`, the pages.
+  It found none that reads a fifth frame.  Not gone through there: the
+  pages and rules of a given export, only what writes them.
+
+The same verdicts everywhere (the gates of every change).
+
+### Measured and not built (the night of 12-09)
+
+**A page with the head of an application opened in place.**  A third of
+the opens are followed at once by the open of the head.  Tried outside the
+build (the masks of the head's children put through the mask of the head,
+then `gennodes.sed` and `trie.sed` as they are): the same verdicts on
+`init-prelude`, and on every eighth declaration
+
+| | pages | instructions |
+|---|---|---|
+| as now | 2.04 MB | 99.33 G |
+| the head opened, one level | 2.22 MB | 98.48 G |
+| two levels | 2.37 MB | 98.64 G |
+| the whole spine | 2.81 MB | 100.35 G |
+
+An open costs by the length of its page, so what the saved opens give the
+longer pages take back.  0.85 % of `check` is under 0.2 s; the build would
+need the head's line beside each node (a sort and a join over all nodes),
+which costs about that.  Not built.
+
+**`pre` with the pages cut for each share.**  A sed of `pre` reads the
+whole kernel: 2.25 G instructions (the rules 0.62 G, the pages of nodes
+0.71 G, the environment 0.91 G), 48 times on Init.Prelude, which is more
+than half of what `pre` computes; twelve of them stand one behind the
+other.  The types tried are 332 for 127 types (205 rejections for now,
+all `unknown constant`).  An inductive type reaches a quarter of the
+nodes on average (the last node written before it: 12,794 of 55,960), so
+a share was given the pages up to its last type only, with all pages
+again if a cut share answered `unknown node`.  Same files; processor time
+the same (22.9 s both), time 9.6 and 10.7 s against 7.9 and 8.2 s on a
+loaded machine.  A share holds types from everywhere, the long chain is
+late types (their pages end at 55 to 67 %), and finding the cut is four
+passes for each share.  Taken out.  What would count is a `pre` that does
+not start a sed for each step of the chain (the entries of the types as
+data that a running sed is handed), or shares that wait for the constant
+they were rejected for; neither is built.
+
+**What is still asked of the environment.**  17,835 requests on every
+eighth declaration: 6,904 for a constant under `wh` (2,468 of them `Nat`),
+4,029 and 3,665 from the two comparisons of unfolding (`lc`, `la`), 878
+each for a type and an unfolding.  The trie alone costs 225,000
+instructions a request on lines of 950 characters (about 37 commands at 6
+instructions a character), 4 % of the sample.  None of these names comes
+from a node's record any more: they stand in the text of the
+environment's own answers (the types and rules of inductive types) and in
+results.  Under `nd` the answer for a constant that is not unfolded is
+only a turn (to `l2` or `l3`), but the turn needs to know whether the name
+is a definition.
+
+**The file `kernelf` before `check`.**  Its parts take 0.16 s (the trie
+0.04, the pages 0.04, the kernel 0.02, putting them together 0.02, the
+flags 0.05); it needs all three things that `pre` ends with, so `pre` has
+nothing to do beside it.
+
+**`bugs/str-lit-utf8-bad`.**  The literal is decoded in about 150 steps;
+that is not where the time goes.  In the first 64,000 steps `Char.ofNat
+233` against `Char.ofNat 195` fails 26 times, each time through
+`Char.val`, `UInt32.toNat`, `BitVec.toNat`, `Fin.val` with the values
+under new names (see above: the memory of failures does not see them).
+No verdict in four minutes of processor time.  A rule that calls two
+literals of different lists different would lean on what `String.ofList`
+is defined as; not built.
+
 ### Dead ends
 
 **Checking ahead while the inductive types are in their rounds.**  The later
