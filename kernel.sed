@@ -32,7 +32,7 @@
 
 # The input is two lines: the global environment (kept in the hold space),
 # then the task line FRAMES~@COUNTER~LOCAL.  Rules that look up the global
-# environment append it for that one rule (gate.sed arranges this).
+# environment append it for that one rule.
 x
 s/.*//
 x

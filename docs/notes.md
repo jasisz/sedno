@@ -2664,6 +2664,63 @@ with a made-up `/proc` in sh, dash, bash and ksh).  One thing stays as a
 rule: `$SED` is the sed itself or a script that ends in `exec` of it,
 since the process the worker starts is the one it watches and ends.
 
+### No gate for any sed; four steps the kernel stops taking
+
+**The gate is gone.**  Every sed now gets the kernel as `dispatch` wrote
+it: `sedno` and `sedno-export` no longer ask the engine for its name and
+`gate.sed` is removed.  The gate paid on BSD sed only (see the section
+above) and costs that sed 2.6 % alone; the four steps below give it back
+there and more, and no engine needs a switch of its own.
+
+**Four steps that were work for nothing** (chosen by the per-command
+profile of sedes on `_proof_1_3`; tried first on the built kernel of a
+16th of Init, then written into `fast.parts` and `dispatch`):
+
+1. The gc's cut of the hold space (`s/^P\n[^^B]*\(^B[^^B]*\)\n{U .*$/^P\1/`,
+   2.3 % of `_proof_1_3` on sedes) is two deletions without a group: what
+   stands between `^P` and `^B`, then the line at the end
+   (`\n{U ` with no `^B` or `^P` behind it).  The text after the cut was
+   written out at every cut on three declarations, both ways: the same
+   bytes (907, 6,820 and the cuts of `toArray_eq_match_step`).
+2. The counter's step after a name (`:nci`) searched the whole line once
+   for each digit it was not, 13 unanchored substitutions.  Now addresses
+   that read only the head of the line (`/^[^~]*[0-7]i~/`, a tree of three
+   levels) choose the one substitution that does it; a 9, or an 8 that
+   makes the number longer, goes to the old routine.
+3. `:top` no longer tests for too many frames (16).  A line with more
+   frames than that goes on as it is; the rules that add frames still test
+   for too many.  No rule reads more than four frames, and fewer frames than
+   a rule looks at is the one thing that can change what the kernel does
+   ("A rule goes straight to the list of the frame it leaves"); the test of
+   `dev/window.sh` is that lower bound.
+4. A node found on its page jumps past the test for an unknown node
+   (`/^S[0-9]/`, 3.1 million times on `_proof_1_3`); only a line that went
+   through the pages without a hit reaches it.
+
+One process, the same verdicts in every row (each step alone in the
+prototype: sedes `_proof_1_3` -2.6, -3.3, -1.2, -0.9 %):
+
+| | main (a8d72e8) | this |
+|---|---|---|
+| sedes n35, `_proof_1_3` | 818.4 G, 79.2 s, 160 MB | 752.0 G (-8.1 %), 72.0 s, 161 MB |
+| sedes n35, `Nat.two_pow_succ_sub_succ_div_two._proof_1_1` | 86.3 G, 8.6 s, 156 MB | 80.3 G (-6.9 %), 8.0 s, 156 MB |
+| sedes n35, `Std.Iter.toArray_eq_match_step` | 7.29 G | 6.95 G (-4.6 %) |
+| GNU sed, Init.Prelude `check` | 487.7 G, 43.8 s, 715 MB | 484.5 G (-0.7 %), 42.7 s, 716 MB |
+| GNU sed without the flag M, the same | 514.8 G, 47.7 s | 511.1 G (-0.7 %), 47.4 s |
+| BSD sed, Init.Prelude `check` (main with the gate; without it 2,888.1 G) | 2,813.6 G, 152.5 s, 100 MB | 2,773.5 G (-1.4 %), 148.2 s, 99 MB |
+| BSD sed, the 150 heaviest (main with the gate; without it 1,250.3 G) | 1,221.4 G, 66.3 s | 1,209.7 G (-1.0 %), 63.9 s |
+| a 16th of Init, sedes n35, `check`, 4 workers | 192.6 s, 494.3 s of CPU, 281 MB | 174.0 s (-9.7 %), 452.2 s (-8.5 %), 278 MB |
+
+The gates: the Arena's small tests 191 right, one declined, one without a
+verdict on GNU sed with and without `M` and on BSD sed; Init.Prelude 1,965
+of 1,965 (md5 of the sorted verdicts 50a5208e); `test.sh` 375 and
+`test-export.sh` 136 passed on both seds; the relative build the same
+files.  Codex read the diff: no way to another verdict found.
+
+GNU sed gains little: its matcher already fails an unanchored search fast,
+and it has no group to pay for in the cut.  sedes paid for each of the
+four.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
@@ -2816,7 +2873,6 @@ limited to 2 GB and 20 s. The whole suite takes about 40 s.
 | file | role |
 |---|---|
 | `kernel.sed` | the kernel: scanner, control (attempts), universe levels, Nat arithmetic, whnf, definitional equality, type inference, inductive types, declarations |
-| `gate.sed` | a speed-up applied to `kernel.sed` before a run (see below); it does not change what the rules do |
 | `gnum.sed` | GNU sed only, in `check`: the flag `M` on the addresses that are plain text (see the notes) |
 | `strings.sed` | reader, first pass: String literals become code points |
 | `parse.sed` | reader: one declaration in S-expression syntax to the kernel's input line |
@@ -2966,7 +3022,7 @@ before every such rule: the same pattern with each backreference replaced by
 `.*`. The fast matcher then rejects almost every line before the slow one
 runs. The global environment stays in the hold space; `gate.sed` wraps each
 rule that looks a constant up so that it appends the environment (`G`) for
-that one rule and cuts it off again. This halved the test suite's time. The
+that one rule and cuts it off again. This halved the test suite's time. (Removed since: the gate cost GNU sed and sedes more than it gave BSD sed, see "No gate for any sed".) The
 scanner and the arithmetic also move the rest of the line into the hold
 space while they work.
 

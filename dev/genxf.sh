@@ -8,11 +8,12 @@ two() { printf '%02d' "$1"; }
 cat <<'E1'
 :xi
 #@NODES@
-:yd
 /\x13[0-9]/{
 s/.*/REJECT: unknown node/
 b end
 }
+# (a page found jumps here)
+:yd
 E1
 for g in '0-4' '5-9'; do
   echo "/\\x14[$g]/{"
