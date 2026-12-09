@@ -17,18 +17,6 @@ export LC_ALL=C
 SED=${SED:-/usr/bin/sed}
 here=$(cd "$(dirname "$0")" && pwd)
 cmd=$1
-# gate.sed, on the kernel numbered a rule a line: its addresses are for a
-# sed that has only its slow matcher for a pattern with a back-reference.
-# GNU sed and sedes run their fast matcher over such a pattern first, the
-# back-reference read as any text, which is the address itself: there it
-# would be matched twice, and the kernel goes without (the same rules).
-# GATE=yes and GATE=no choose by hand.
-gated() {
-  case ${GATE:-$("$SED" --version 2>/dev/null | "$SED" -n -e '1s/.*GNU sed.*/no/p' -e '1s/^sedes .*/no/p')} in
-    no) "$SED" 's/^[0-9]* //' ;;
-    *) "$SED" -f "$here/gate.sed" ;;
-  esac
-}
 # the environment rules of env0 and env1 as a trie by the last characters of
 # the name (envkey.sed, trie.sed, envaddr.sed); rules whose name has no key
 # follow the trie
@@ -414,7 +402,7 @@ EOF
   ;;
 pre)
   d=$2; jobs=${3:-4}
-  $SED = "$here/${KERNEL:-kernel.run.sed}" | $SED 'N;s/\n/ /' | gated | $SED "/^#@NODES@\$/r $d/nodes" > "$d/kernel0"
+  $SED "/^#@NODES@\$/r $d/nodes" "$here/${KERNEL:-kernel.run.sed}" > "$d/kernel0"
   # the inductive types (and quot), in order: each sees those before it
   : > "$d/entries1"; : > "$d/env1"; : > "$d/pre.out"
   $SED -n -e '/^decl|inductive|/p' -e '/^decl|quot|/p' "$d/tasks" > "$d/pre.tasks"
@@ -628,7 +616,7 @@ check)
   # is the same without it, and GNUM=no leaves it out, for the tests)
   gm=p
   if [ "${GNUM:-}" != no ] && [ -n "$($SED --version 2>/dev/null | $SED -n '1s/.*GNU sed.*/gnu/p')" ]; then gm="$here/gnum.sed"; fi
-  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | gated | $SED -e "$memo" -e "$ord" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" | if [ "$gm" = p ]; then cat; else $SED -f "$gm"; fi > "$d/kernelf"
+  $SED -e "$memo" -e "$ord" "$here/kernel.fast.sed" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" | if [ "$gm" = p ]; then cat; else $SED -f "$gm"; fi > "$d/kernelf"
   # (the names of variables are numbers of four digits there at first: half
   # of such a line is names.  The counter makes them longer when it runs out;
   # NAMEW=01 starts with two digits, for the tests)

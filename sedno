@@ -1,7 +1,7 @@
 #!/bin/sh
 # Sedno driver: shell glue only.  For each declaration in the given files:
 # parse it with parse.sed and run the kernel on the task line "task~@0000001~".
-# The kernel as run is kernel.sed (through gate.sed) with the environment so
+# The kernel as run is kernel.sed with the environment so
 # far put in as rules (genenv.sed); on ACCEPT the new entries are added.
 # All checking is in sed.
 #
@@ -15,16 +15,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 # SEDNO_TMP: keep the generated scripts there (for looking at them)
 if [ -n "$SEDNO_TMP" ]; then tmp=$SEDNO_TMP; mkdir -p "$tmp"
 else tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT; fi
-# (gate.sed is for a sed that has only its slow matcher for a pattern with a
-# back-reference; GNU sed and sedes go without, sedno-export; GATE=yes,
-# GATE=no choose by hand)
-gated() {
-  case ${GATE:-$("$SED" --version 2>/dev/null | "$SED" -n -e '1s/.*GNU sed.*/no/p' -e '1s/^sedes .*/no/p')} in
-    no) "$SED" 's/^[0-9]* //' ;;
-    *) "$SED" -f "$here/gate.sed" ;;
-  esac
-}
-$SED = "$here/${KERNEL:-kernel.run.sed}" | $SED 'N;s/\n/ /' | gated > "$tmp/kernel0"
+cp "$here/${KERNEL:-kernel.run.sed}" "$tmp/kernel0"
 : > "$tmp/entries"
 : > "$tmp/envrules"
 expect=''
