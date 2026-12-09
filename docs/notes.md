@@ -2196,6 +2196,81 @@ gc only deletes, an entry not written is a look-up that misses); its one
 finding, a sum that outgrew the counter and was cut to its width, is the
 `{g x}` above.
 
+### The first gc waits for the thousandth name; the gc empties the memo of values
+
+The commit before this one cost GNU sed 1.9 % of the instructions of
+Init.Prelude's check, and the Arena runs Init.Prelude on GNU sed.  Where it
+went (counted over all of the check, 785 gcs):
+
+- 740 of the 785 fall in declarations that never reach a thousand names, 410
+  of them are a declaration's first.  Such a gc reads 15 mentions, keeps 8
+  values and frees 20, in 1.3 KB of names: it does find garbage (seven tenths
+  of the entries), so a rule that skips a gc which "found little" would not
+  have skipped these.  On GNU sed it costs about 40 M instructions, fifteen
+  searches with a backreference, and what it frees saves less than that in
+  a hundred names; on sedes, where a search costs what a pass does, the same
+  gc is free.  Nothing the kernel can see tells the two engines apart.
+- The rest, 0.7 %, was the memo: a type that mentions a value was not
+  written, and the declarations that never have a gc lost its hits for
+  nothing.
+
+Two changes.  The memo is written as before, and the gc drops its entries
+whose type mentions a value: they are not roots and are not written back
+(they are answers that can be found again; the entries without a mention
+stay).  Between two gcs the memo has all its hits, and it holds no value
+past a gc.  And while a declaration has had no gc, the gc runs only at
+counters that end in three zeros, the pace of the kernel before; after the
+first one the number in `{g N}` decides as above.
+
+| | 853c6cc | 9339a90 | this |
+|---|---|---|---|
+| Init.Prelude, check, GNU sed, one process | 1,654.1 G | 1,684.3 G | 1,656.6 G |
+| `Nat.two_pow_succ_sub_succ_div_two._proof_1_1`, sedes | 438 G | 211.2 G | 213.4 G |
+| `BitVec.extractLsb'_append_eq_ite._proof_1_6` | 445 G | 281 G | 282.1 G |
+| `Array.extract_append_extract._proof_1_2` | 1,055 G | 533 G | 535.7 G |
+| `Std.PRange.instLawfulHasSizeNat._proof_2` | 114 G | 71.4 G | 72.0 G |
+| `Std.Iter.toArray_eq_match_step` | 49.7 G | 31.1 G | 30.7 G |
+| `Rxc.Iterator.instFinitenessRelation._proof_1` | 27.3 G | 26.6 G | 20.8 G |
+
+(The first row measured twice gives 1,653.0 and 1,654.1 G for 853c6cc, and
+1,654.8 and 1,656.6 G for two builds of this rule: what is left is 0.1 %,
+about the size of the scatter.  Memory per process is the same in all three
+columns, 146 to 170 MB on sedes and 763 MB for all of Init.Prelude in one
+GNU process.)
+
+Both numbers at a quarter and at four times, each alone:
+
+| | two_pow | _1_6 | HasSizeNat | toArray | Finiteness | Init.Prelude, GNU |
+|---|---|---|---|---|---|---|
+| as it is (first at 1,000, plus 100) | 213.3 G | 282.1 G | 72.0 G | 30.6 G | 20.7 G | 1,654.8 G |
+| first gc at 300 | 213.2 | 281.6 | 71.8 | 30.5 | 20.6 | 1,668.5 (+0.8 %) |
+| first gc at 4,000 | 216.8 | 284.7 | 75.3 | 32.6 | 20.7 | 1,655.6 |
+| plus 25 (cut to tens) | 218.1 | 289.0 | 74.1 | 30.9 | 21.2 | 1,660.5 (+0.3 %) |
+| plus 400 | 210.6 | 279.3 | 74.2 | 30.0 | 20.0 | 1,649.9 (-0.3 %) |
+
+Nothing moves by more than 7 % on sedes or 0.8 % on GNU sed.  Both stay
+fixed numbers, and what they stand for is an engine's property, not the
+declaration's: how many passes a search with a backreference is worth (one
+on sedes, about 185 on GNU sed).  The thousand is the side of GNU sed, the
+hundred the side of sedes.
+
+Tried on the way and dropped:
+
+- The pause as a power of ten carried in the line, ten times longer when a
+  gc freed less than a thirtieth of it, ten times shorter when it freed more
+  than a third.  GNU sed 1,661.2 G; on sedes one declaration grew to a pause
+  of 10,000 after a first gc that freed little and paid 37.1 G for 26.6 G:
+  the garbage comes in bursts, and a pause set by the last gc is late for
+  them.
+- The memo's rule of 9339a90 only once a declaration has had a gc: GNU sed
+  1,661.0 G, sedes 8 to 25 % worse (the entries written before the first gc
+  stayed roots for good).
+- A cheaper cut in the look-up of a named value (everything between the
+  marked entries goes in runs, four commands for one that matched once for
+  every entry): sedes 211.2 G -> 175.1 G and 31.1 -> 25.8 G, but GNU sed
+  +2.0 % on Init.Prelude, where the names are few and three more commands a
+  look-up cost more than they save.  Not built, for that loss.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the

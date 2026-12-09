@@ -5304,10 +5304,6 @@ b end
 s/\(~=[^;]*;\)tM|[^;]*;/\1/
 b top
 }
-/~=[^;]*-[^;]*;tM|/{
-s/\(~=[^;]*;\)tM|[^;]*;/\1/
-b top
-}
 s/~=\([^;]*\);tM|[0-9]*|\([^;]*\);/~{T \2|\1}=\1;/
 H
 x
@@ -6466,16 +6462,21 @@ t cz
 :cz
 /^[^~]*@[0-9]*00~/{
 /^[^~]*@99*0000*~/b ggc
-/^{U [^}]*}{g /!b ggc
+/^{U [^}]*}{g /!{
+/^[^~]*@[0-9]*000~/b ggc
+}
 /^{U [^}]*}{g \([0-9]*\)}[^~]*@\1~/b ggc
 }
 b top
 # the gc of named values.  It runs when the counter of names reaches the
 # number in {g N} behind the universe parameters (a whole number of hundreds:
-# the test is made only at counters that end in 00), when there is no such
-# number yet, and when the counter has grown longer (nines, then zeros).  It
-# keeps the values reached from the stack, the line and the names without
-# their values; every mention it reads leaves an "a" behind the mark, and
+# the test is made only at counters that end in 00), at the thousandth name
+# while there is no such number yet, and when the counter has grown longer
+# (nines, then zeros).  It keeps the values reached from the stack, the
+# line and the names without their values.  The memo of types is not a
+# root: its entries that mention a value are dropped by every gc
+# (they are answers that can be found again), the others stay.  Every
+# mention the gc reads leaves an "a" behind the mark, and
 # the next gc falls at the counter plus the mentions read plus a hundred,
 # cut to hundreds: a name pays for at most one search.  (A sum too long for
 # the counter is written {g x}: the next gc is the one of the longer
@@ -6488,12 +6489,14 @@ s/^\({U [^}]*}\){g [0-9x]*}/\1/
 H
 g
 s/{v [^}]*}//g
+s/{T [^}]*-[^}]*}//g
 s/\n/ /
 s/\n/ /
 s/[^-]*\(-[0-9]*\)/\1/g
 s/$/ /
 G
 s/\n[^]*\([^]*\)\n{U .*$/\1/
+s/{T [^}]*-[^}]*}//g
 :gm
 s/^[^-]*//
 t gm1
@@ -6676,7 +6679,9 @@ t ncz
 /^REJECT/b end
 /^[^~]*@[0-9]*00~/{
 /^[^~]*@99*0000*~/b ggn
-/^{U [^}]*}{g /!b ggn
+/^{U [^}]*}{g /!{
+/^[^~]*@[0-9]*000~/b ggn
+}
 /^{U [^}]*}{g \([0-9]*\)}[^~]*@\1~/b ggn
 }
 b nl

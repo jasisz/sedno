@@ -57,17 +57,18 @@ for k in 1234:P~=GOOD\; 1134:WHOLE 2234:WHOLE; do
 done
 rm -rf "$u"
 # the gc of named values (kernel.fast.sed, :ggc): a value mentioned by the
-# line, by the stack, by a variable's type, by the memo of types or by a
-# value that stays is kept; the others go; nothing else changes but the
-# number at which the next gc falls ({g N}: the counter, the mentions this
-# gc read, a hundred, cut to hundreds; a sum longer than the counter is
-# written x, which no counter equals)
+# line, by the stack, by a variable's type or by a value that stays is kept;
+# the others go, and with them the memo's types that mention a value (the
+# memo's other types stay); nothing else changes but the number at which
+# the next gc falls ({g N}: the counter, the mentions this gc read, a
+# hundred, cut to hundreds; a sum longer than the counter is written x,
+# which no counter equals)
 u=$(mktemp -d)
 { printf '1{\nN\nh\nd\n}\nb ggc\n'; $SED -n '/^:ggc$/,/^b nl$/p' kernel.fast.sed; printf ':top\n:nl\nG\n'; } > "$u/gc.sed"
-for k in '{U }@1000~%{U }{g 1100}@1000~' '{U :u:v}{g 0800}{O 000000012}{Q}{M}@8995~%{U :u:v}{g 9100}{O 000000012}{Q}{M}@8995~' '{U }{g 90}{m [:5=@01 }@95~%{U }{g x}{m [:5=@01 }@95~' '{U }{g x}{M}@99000~%{U }{g 99100}{M}@99000~'; do
-  want=$(printf '%sex|-0007 ;\nwh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0005|c }\016{v -0007|d }{T [:9=@0001 |-0008 }{v -0008|e }' "${k#*%}")
-  got=$(printf 'wh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0004|b }{v -0005|c }\016{v -0006|[:2=-0005 }{v -0007|d }{T [:9=@0001 |-0008 }{v -0008|e }{v -0009|[:3=-0007=-0003 }\n%sex|-0007 ;\n' "${k%%\%*}" | $SED -n -f "$u/gc.sed" -e p)
-  if [ "$got" = "$want" ]; then echo "PASS  gc of named values: 5 of 8 kept, the next at $(printf '%s' "${k#*%}" | $SED 's/.*{g \([0-9x]*\)}.*/\1/')"; p=$((p+1))
+for k in '{U }@1000~%{U }{g 1100}@1000~' '{U :u:v}{g 0800}{O 000000012}{Q}{M}@8997~%{U :u:v}{g 9100}{O 000000012}{Q}{M}@8997~' '{U }{g 90}{m [:5=@01 }@95~%{U }{g x}{m [:5=@01 }@95~' '{U }{g x}{M}@99000~%{U }{g 99100}{M}@99000~'; do
+  want=$(printf '%sex|-0007 ;\nwh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0005|c }\016{v -0007|d }{T [:8=@0001 |Nat }' "${k#*%}")
+  got=$(printf 'wh|[:5=-0003=@0001 ;\n\002\016{x @0001|-0002 }{v -0002|a }{v -0003|[:1=-0005 }{v -0004|b }{v -0005|c }\016{v -0006|[:2=-0005 }{v -0007|d }{T [:9=@0001 |-0008 }{T [:8=@0001 |Nat }{v -0008|e }{v -0009|[:3=-0007=-0003 }\n%sex|-0007 ;\n' "${k%%\%*}" | $SED -n -f "$u/gc.sed" -e p)
+  if [ "$got" = "$want" ]; then echo "PASS  gc of named values: 4 of 8 kept, 1 of 2 of the memo, the next at $(printf '%s' "${k#*%}" | $SED 's/.*{g \([0-9x]*\)}.*/\1/')"; p=$((p+1))
   else echo "FAIL  gc of named values: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-150)"; f=$((f+1)); fi
 done
 # (a line without its counter cannot come to the gc; if one did, the gc
