@@ -2271,6 +2271,67 @@ Tried on the way and dropped:
   +2.0 % on Init.Prelude, where the names are few and three more commands a
   look-up cost more than they save.  Not built, for that loss.
 
+### A 16th of Init on sedes after the two gc commits, and what the two heaviest spend
+
+The first 405,441 lines of Init's export (4,392 declarations), sedes n24,
+four workers, a limit of 900 s for a declaration, load 6 to 17:
+
+| stage | wall | CPU (user + system) | peak memory of the tree |
+|---|---|---|---|
+| build | 19.5 s | 32.2 + 19.4 s | 132 MB |
+| pre | 3.5 s | 1.7 + 2.3 s | 663 MB |
+| check | 1,068 s | 2,120 + 23 s | 1,154 MB (one process at most 464 MB) |
+
+4,391 accepted, none rejected, one without a verdict in 900 s
+(`Nat.Internal.Linear.ExprCnstr.denote_toNormPoly`).  The kernel of the
+scout's run (limit 120 s) left six without a verdict.  Without the one that
+runs into the limit the check is about 1,220 s of CPU, and three
+declarations are two thirds of it:
+
+| declaration | worker seconds |
+|---|---|
+| `Array.extract_append_extract._proof_1_1` | 529 |
+| `Array.extract_append_extract._proof_1_3` | 233 |
+| `Array.extract_append_extract._proof_1_2` | 51 |
+| `BitVec.extractLsb'_append_eq_ite._proof_1_6` | 27 |
+| `Nat.two_pow_succ_sub_succ_div_two._proof_1_1` | 21 |
+| `Nat.testBit_two_pow_sub_succ._proof_1_3`, `BitVec.getMsbD_ushiftRight._proof_1_4` | 12 each |
+| `BitVec.append_assoc` | 10 |
+| all 227 that take a second or more | 1,211 |
+
+Sixteen times this slice is some 19,500 s of CPU, against the 1,480 s that
+four threads have in the Arena's 370 s: a factor of thirteen, and the
+slice is the first sixteenth of the file, not a sample.
+
+The profile of sedes (its build that counts, 200 s of each of the two):
+
+- `_proof_1_1`: 7,929 gcs in 200 s.  The search of the mark is one regex,
+  1.29 M calls, 24 % of all the time in regexes; 44 % of the calls are for a
+  value already marked and find nothing.  The three commands that take the
+  names apart and put them back are another 4.5 %.  The marks and cuts of
+  the look-up (regexes without groups, 912 M calls) are 25 %.
+- `denote_toNormPoly`: four gcs in 200 s, and the search of the mark is 78 %
+  of the time in regexes: 222,164 calls, 73 % of them for a value already
+  marked.  The stack is 717 comparisons deep, each level with the same
+  mentions again, about 55,000 mentions for a gc to read, in a hold space
+  of 2.2 MB.  The gc is not why it has no verdict.  The comparison is of
+  two applications of `Poly.cancelAux._f` whose first argument is a
+  literal near 1,000,000 that goes down by one a level: both sides are
+  unfolded level after level, and the arguments, which differ only in the
+  names of values with the same text, are never found equal first.  Lean's
+  kernel compares the arguments of two applications of the same constant
+  before it unfolds them.  40 % of this declaration's named values have the
+  text of another one (24 to 38 % in the other heavy ones).
+
+Two things follow, neither built.  A mention that was read once should not
+be searched again: the dedup measured before lost because its own look
+through a list is a search with a backreference, and the failing search is
+the dear one (it passes over all the names).  And in sedes the search of
+the mark runs in the slow class of regexes with a backreference (621 and
+15,310 ticks a call, where the anchored ones of the fast class take 16):
+once the digits behind the leading `-` are captured, the rest is a search
+for a fixed text, `{v -N|`.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
