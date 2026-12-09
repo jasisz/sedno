@@ -388,14 +388,71 @@ pre)
   # pjob.N: a share that runs, pjob.N.gen: how often something had been
   # accepted when it began.  A share that has ended writes its number to a
   # pipe (5), which is where pre waits.
+  # The kernel is read once by each process, not once by each share.  A
+  # process W is one sed that stays (its number in pk.W): it reads the
+  # kernel with the trie of the definitions, takes a share's lines from a
+  # pipe (in.W) and writes the verdicts to another (res.W).  The rules of
+  # the inductive types accepted when a share began (pjob.N.env) are read
+  # by a small sed of the share's own, which is what changes from share to
+  # share: where those rules stood in the kernel, the kernel's sed writes
+  # the request it has not answered to a third pipe (req.W, ask.W) and
+  # takes the next line it is given in its place; the share's sed puts the
+  # request through the rules as they stand in pjob.N.env and writes the
+  # line that comes out to in.W, an empty line when no rule fits (ans.W),
+  # after which the kernel goes on as if no rule of its own had fitted.
+  # The same rules meet the same line in the same order as when the kernel
+  # read them itself.  (The kernel's sed opens its own input and the pipe
+  # of its requests for reading and writing, so that neither is closed
+  # between two shares and a request may be written before the share's sed
+  # has opened the pipe.  If the share's sed ends before the share does,
+  # the kernel's sed would wait for an answer for ever: the share looks
+  # once a second, while pjob.N.pid is there, and ends the kernel's sed;
+  # the lines left get no verdict, which is no ACCEPT, and the next share
+  # starts it again.)
+  startk() {
+    "$SED" -u -f "$d/kernel.a" -f "$d/envtrie0" -f "$d/ask.$1" -f "$d/kernel.b" 3<> "$d/req.$1" <> "$d/in.$1" > "$d/res.$1" 5>&- &
+    echo $! > "$d/pk.$1"
+  }
+  # share N W: the lines of pjob.N through the sed of process W, one when
+  # the verdict of the one before has come; a sed that has ended is
+  # started again, and one that ends before its verdict leaves the rest of
+  # the share without one (which is no ACCEPT)
+  share() {
+    j="$d/pjob.$1"
+    trap "" PIPE
+    # (the kernel's sed is started by the first share of its process: an
+    # export without inductive types starts none)
+    p=; [ ! -f "$d/pk.$2" ] || IFS= read -r p < "$d/pk.$2"
+    [ -n "$p" ] && kill -0 "$p" 2>/dev/null || startk "$2"
+    "$SED" -u -n -f "$j.env" -f "$d/ans.$2" < "$d/req.$2" > /dev/null 5>&- &
+    e=$!; echo $e > "$j.pid"
+    IFS= read -r p < "$d/pk.$2"
+    ( while sleep 1 && [ -e "$j.pid" ]; do kill -0 $e 2>/dev/null || { [ ! -e "$j.pid" ] || kill "$p" 2>/dev/null; break; }; done ) > /dev/null 2>&1 5>&- &
+    exec 6> "$d/in.$2" 7< "$d/res.$2" 8> "$j.v"
+    while IFS= read -r l <&9; do
+      printf '%s\n' "${l#*"$a"}" >&6
+      if IFS= read -r v <&7; then printf '%s\n' "$v" >&8; else break; fi
+    done 9< "$j"
+    exec 6>&- 7<&- 8>&-
+    rm -f "$j.pid"; kill $e 2>/dev/null; wait $e 2>/dev/null
+    echo "$1" >&5
+  }
   rm -f "$d/ordered"
   a=$(printf '\001')
   $SED 's/.*{O \([0-9]*\)}.*/\1/' "$d/pre.tasks" | paste -d "$a" - "$d/pre.tasks" > "$d/pre.new"
   : > "$d/pre.done"; : > "$d/pre.rounds"; : > "$d/pre.wait"
-  rm -f "$d/pre.fin" "$d"/pjob.*; mkfifo "$d/pre.fin"; exec 5<> "$d/pre.fin"
-  # (pre ended from outside ends the seds of its shares)
-  trap 'kill $(cat "$d"/pjob.*.pid 2>/dev/null) 2>/dev/null; exit 143' INT TERM HUP
+  rm -f "$d/pre.fin" "$d"/pjob.* "$d"/pk.*; mkfifo "$d/pre.fin"; exec 5<> "$d/pre.fin"
+  # (pre ended from outside ends its shares and its seds: those of the
+  # processes and those of the shares)
+  trap 'kill $(cat "$d"/pjob.*.sh "$d"/pk.* "$d"/pjob.*.pid 2>/dev/null) 2>/dev/null; exit 143' INT TERM HUP
   n=0; running=0; gen=0
+  free=; w=0
+  while [ $w -lt "$jobs" ]; do
+    rm -f "$d/in.$w" "$d/res.$w" "$d/req.$w"; mkfifo "$d/in.$w" "$d/res.$w" "$d/req.$w"
+    printf '%s\n' '/^en|/{' "w $d/req.$w" 'N' '/\n$/!{' 's/^.*\n//' 't nd' '}' 's/\n$//' 't asked' ':asked' '}' > "$d/ask.$w"
+    printf '%s\n' 's/.*//' ':nd' "w $d/in.$w" > "$d/ans.$w"
+    free="$free $w"; w=$((w+1))
+  done
   while :; do
     if [ -s "$d/pre.new" ] && [ $running -lt "$jobs" ]; then
       rm -f "$d"/pshare.*
@@ -403,13 +460,15 @@ pre)
       : > "$d/pre.new"
       for s in "$d"/pshare.??; do
         n=$((n+1)); j="$d/pjob.$n"; mv "$s" "$j"; cp "$d/env1" "$j.env"; echo $gen > "$j.gen"
-        ( $SED "s/^[^$a]*$a//" "$j" | $SED -f "$d/kernel.a" -f "$d/envtrie0" -f "$j.env" -f "$d/kernel.b" > "$j.v" &
-          echo $! > "$j.pid"; wait; echo $n >&5 ) &
+        set -- $free; w=$1; shift; free="$*"; echo $w > "$j.w"
+        ( share $n $w ) &
+        echo $! > "$j.sh"
         running=$((running+1))
       done
     fi
     [ $running -gt 0 ] || break
     read -r k <&5; running=$((running-1)); j="$d/pjob.$k"
+    IFS= read -r w < "$j.w"; free="$free $w"
     # (one sed reads the share's verdicts beside its lines: what was not
     # accepted goes to pre.rej, the entries of what was to entry, its
     # verdicts with their places to pre.done)
@@ -422,9 +481,11 @@ pre)
       $SED "s/^[^$a]*$a//" "$d/pre.wait" "$d/pre.rej" >> "$d/pre.new"; : > "$d/pre.wait"
     elif IFS= read -r g < "$j.gen" && [ "$g" -lt $gen ]; then $SED "s/^[^$a]*$a//" "$d/pre.rej" >> "$d/pre.new"
     else cat "$d/pre.rej" >> "$d/pre.wait"; fi
-    rm -f "$j" "$j.v" "$j.env" "$j.gen" "$j.pid"
+    rm -f "$j" "$j.v" "$j.env" "$j.gen" "$j.pid" "$j.w" "$j.sh"
   done
   exec 5>&-
+  kill $(cat "$d"/pk.* 2>/dev/null) 2>/dev/null
+  rm -f "$d"/in.[0-9]* "$d"/res.[0-9]* "$d"/req.[0-9]* "$d"/ask.[0-9]* "$d"/ans.[0-9]* "$d"/pk.[0-9]*
   $SED -n "s/^\([^$a]*\)$a\([0-9]*\)$a.*/\2 \1/p" "$d/pre.wait" >> "$d/pre.done"
   sort -n "$d/pre.done" | cut -c1-310 | $SED 's/^[0-9]* //' > "$d/pre.out"
   # the rules in the order of the declarations, whatever the shares were

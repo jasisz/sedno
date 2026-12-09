@@ -1540,6 +1540,87 @@ The same verdicts everywhere (the gates of every change), and on the first
 130,000 lines of Init (30 s a declaration, 4 GNU processes): 1,856
 accepted and 3 without a verdict with either window, the same lines.
 
+### `pre`: the kernel is read once by each process
+
+Every share of `pre` was a new sed, and a sed reads the whole kernel: 2.25
+G instructions, 48 times on Init.Prelude, more than `pre` computes (see
+"Measured and not built").  What changes from share to share is only the
+rules of the inductive types accepted so far.  So the kernel's sed now
+stays, one for each process, with the trie of the definitions, and the
+rules of the types are read by a small sed that is started for the share
+(569 plain rules at the end of Init.Prelude: 0.09 G to read, 0.5 M
+instructions a request).  Where those rules stood in the kernel there are
+three commands: the request that the trie did not answer is written to a
+pipe (`w`), the next line of input is taken (`N`), and that line, when it
+is not empty, stands in the request's place.  The small sed reads the
+request from the pipe, puts it through the share's rules as they are, and
+writes what comes out, or an empty line when no rule fitted, into the
+kernel's input.  The same rules meet the same line in the same order as
+when the kernel read them; the shares, their snapshots of the rules and
+the order of the retries are as they were.  All of `pre` asks the
+environment 938 times on Init.Prelude, so the two changes of process for
+a request do not count.
+
+Tried first and dropped: the rules of the types as data in the hold space
+of the kernel's sed.  A look-up by a back-reference in the 111 KB of data
+is 204 M instructions in GNU sed (1 G in BSD sed), and the routines of the
+kernel pass over the first line of the hold space at every return.
+
+| the Arena's `init-prelude`, `pre`, 4 processes, in turn | before | after |
+|---|---|---|
+| GNU sed, load 6 | 6.97 s, 7.12 s (processor 20.1 s, 20.5 s) | 5.15 s (12.7 s) |
+| GNU sed, load 13 to 14 | 8.70 s, 9.53 s (22.8 s, 22.6 s) | 6.74 s, 7.17 s (15.1 s, 15.9 s) |
+| sedes, load 13 | 4.35 s (8.1 s) | 3.80 s (4.8 s) |
+| seds that read the kernel | 48 to 50 | 4 |
+
+`pre.out`, the entries, the rules, the trie and `nodes.k` are the same
+byte for byte.  A review (Codex) went through the three paths of a
+request (answered, not answered, and the recursor asked again when its
+rule is missing) with the flag of `t` on each, the keys with `|`, the
+rules of unfolding that an entry can bring, and both seds' `N` and `w` on
+a pipe, and found the look-up the same.  It found three things in what
+happens when a sed ends that should not: a small sed that ends leaves the
+kernel's sed waiting for an answer, a kernel's sed that ends between the
+test and the share's first write leaves the share waiting, and `pre` ended
+from outside did not end the shares.  Now a share looks at its small sed once a second and ends the kernel's sed
+when the small one is gone before the share is, a kernel's sed that has
+ended is started again by the next share, and the shares are ended with
+`pre`.  (A first repair let the kernel's sed be ended by its own request
+when nobody read the pipe.  On a machine with a load of 37 a share's first
+request was often written before the small sed had opened the pipe: 4
+of 178 tests of the Arena without a verdict and 2 that stood still.  The
+kernel's sed holds that pipe open itself again.)  An export without inductive types starts no kernel's sed
+(the first share of a process starts it): started ahead and ended at
+once, a sed whose shell had not yet become a sed missed the signal and
+`pre` waited for it for ever, which the tests of BSD sed met.  Left open: a kernel's
+sed that ends in the instant between a share's test and its opening of
+the pipes, and `pre` ended from outside in the instant before a share's
+number is written, and a small sed that
+ends by itself just as its share ends (the watcher may then end the
+kernel's sed of the next share).  Each of these stands still or leaves a
+process; the second review found no way to a wrong verdict.
+
+What stands in the way of the next step.  With the load gone, the two long
+types (`Lean.Syntax` 1.1 s, `Lean.ParserDescr` 1.9 s) still begin late,
+at 2.6 to 2.9 s, because the chain before them is resolved one link a
+retry: `Array` needs `List`, `ByteArray` needs `Array`,
+`ByteArray.IsValidUTF8` needs `ByteArray`, `String` needs that, `Lean.Name`
+and `Substring.Raw` need `String`, `Lean.SourceInfo` needs
+`Substring.Raw`, `Lean.Syntax` needs `Lean.SourceInfo`.  Tried outside
+the repository: the lines handed out one at a time in the order of the
+declarations, each accepted type joining the environment at once, the
+small sed started again only for a line that was rejected while newer
+rules existed (its rules are then those since the kernel's sed began, and
+the kernel is read again when they add up to its own size), the waiting
+lines going back when the queue is empty.  Same files; 278 to 353 tries
+where there were 332, but `pre` 4.6 to 5.0 s against 5.15 s for the shares
+above, no better: a line costs about 45 ms beside its check on a loaded
+machine (the turn, a process for the rules of each accepted type, a small
+sed for each second try), and the chain still waits for the first pass to
+end.  What would start the long types at about 1 s is a line that goes
+back the moment the constant it lacked is declared, which is the schedule
+that is parked (see "Measured and not built").  Not built.
+
 ### Measured and not built (the night of 12-09)
 
 **A page with the head of an application opened in place.**  A third of
@@ -1685,6 +1766,234 @@ start, cost 7.5 %.  Not built.  What opening a node costs is better taken
 away where the pages are written: a page that holds a node with its head
 already opened (a third of the opens are followed at once by another), a
 constant that is known not to unfold.
+
+### Idea round 12-09
+
+The cuts of instructions in `check` had run dry (nothing left that was
+measured above 1 % of the time of a run), so the whole run was measured
+again and two lists of ideas were written, one here and one by a second
+reader (Codex) who was given the numbers and not the first list.
+
+What a run of the Arena's `init-prelude` is made of (4 GNU processes, load
+8 to 11): `build` 6.7 to 7.6 s (25.5 s of processor time), `pre` 6.8 to
+7.1 s (20 s), `check` 18.8 to 19.5 s (76 s: four processes busy to the
+end, 76 / 4 = 19.0).
+
+- `build`: `raw.sed` to 0.51 s, the two tables to 0.72, the parsed nodes
+  and the weights to 1.8, `lbr` 1.93 to 4.65, the pages 4.65 to 6.19, the
+  rules of the definitions to 6.7.
+- `pre`: 48 seds, each reading the whole kernel (2.25 to 2.32 G
+  instructions, 0.16 s on a quiet machine: 85 % of it is compiling
+  regexes, each twice, for the matcher and for the fast matcher; the
+  compiled rules of unfolding are 0.56 G of it).  All 131 lines through
+  one sed that has the whole environment take 4.1 s (the seven types that
+  name themselves are rejected at once there; `Lean.Syntax` and
+  `Lean.ParserDescr` are 1.4 and 1.9 s more), and all of `pre` asks the
+  environment 938 times.  So `pre` computes for about 7.5 s and loaded
+  kernels for about 8, and the two long types, which need little before
+  them, began at 4.0 and 4.4 s.
+- `check`: the longest declaration is 3.3 s and the lines are handed out
+  heaviest first; nothing waits at the end.
+
+The two lists put together, by the time a run would gain for an hour of
+work (the ceiling is what the numbers above allow, not what was reached):
+
+| | idea | ceiling | verdict |
+|---|---|---|---|
+| 1 | `pre`: the kernel's sed stays, the rules of the inductive types are asked of a small sed (both lists; the second list wanted them as data in the hold space) | 1.9 s | built, see "`pre`: the kernel is read once by each process" |
+| 2 | `pre`: a verdict is known when it is reached, not when its share ends; lines handed out one at a time in the order of the declarations (both lists) | 1.5 to 1.8 s after 1: the long types could begin at about 1 s | measured outside the repository: 4.6 to 5.0 s against 5.15 s, not built (see "`pre`: the kernel is read once by each process") |
+| 3 | `lbr`: the unions and choices of masks without groups for the common shapes (second list) | 1.4 s if all of it went (700 of 1,304 M instructions of a run), a third of that is likelier | open |
+| 4 | the files of `check` (`kernelf`) written beside the end of `pre`; `kernel0` and the first trie beside the end of `build` (both lists) | 0.2 to 0.4 s | open |
+| 5 | a cheaper trie of the environment, or what the environment answers carried in the terms it writes (both lists) | 0.13 s measured for the trie, 0.76 s if every request were free | open |
+| 6 | a page with the head of an application opened | 0.16 s (0.85 % of `check`, measured) | not built, see below |
+| 7 | one check for declarations with the same type and value (26 of them, 1.8 %) | 0.35 s | open; needs one line for two verdicts |
+| 8 | the weights of `build` by a cheaper count (second list) | under 0.1 s: they are written beside the parsed nodes, which end no sooner | measured, not built |
+| 9 | the end of `check` | under 0.3 s, inside the noise | nothing to do |
+| 10 | a memory of failures that looks through names, within a declaration | no time on `init-prelude`; one more verdict of the Arena (`bugs/str-lit-utf8-bad`) | open; it cannot accept wrongly, it can reject wrongly |
+| 11 | closures that hold a handle and not their values (second list) | all of `check` is in its reach, nothing measured | days; the lifetime of a handle can accept wrongly |
+| 12 | `pre` without the compiled rules of unfolding (second list, first place there), a kernel for `pre` without the lists it does not reach | 0.5 s before 1, 0.04 s after it (four loads) | overtaken by 1 |
+| 13 | the rules of the inductive types as data in the hold space, found by a back-reference | | dead: 204 M instructions a look-up in 111 KB (GNU), 1 G (BSD); and whatever stands in the first line of the hold space is passed over at every return of a routine |
+| 14 | checking ahead on the processors that `pre` leaves idle, for declarations whose every name is settled | 1.5 s | dead as it was (see "Dead ends"); the names a declaration can reach are not known without doing the check |
+| 15 | `build` in fewer and larger seds: a run of the Arena's `init-prelude` starts 1,069 seds (`build` 743, `pre` 312, `check` 14; counted by the measurements of sedes), and half of the processor time of `build` is the system's | on GNU sed under 1 s of `build` (25.5 s of processor time, of which the starts are about 3); on sedes, where a sed costs little, the starts are most of `build` | open; first the 351 small scripts (`trie.sed` 100 times, `lbr` 65 times) |
+
+Still parked for a decision: `pre` where a type waits for the constant it
+was rejected for.
+
+**What of this exists because sed reads the whole line for every
+command.**  GNU sed pays for a command by the length of the pattern space
+whether it matches or not: about 5 instructions a byte for an address
+that fails and about 40 for a substitution that passes over text.  A step
+of `check` is 27 addresses and about 0.18 M instructions on a line of
+some 950 bytes (98.5 G for 550,000 arrivals at a list on every eighth
+declaration), so about 0.13 M of a step, near three quarters, is
+addresses reading the line to say no; addresses alone are 39.9 % of the
+time and the rules that fail most of the 56.5 % that the lists take.
+Suppose an engine in which a test on a long buffer that was edited in one
+place costs the edit and a logarithm, not the length.  Then:
+
+- a step would cost its 27 tests and one edit, a few thousand
+  instructions and not 180,000: `check` would be 10 to 30 times cheaper in
+  instructions, and what is left would be the number of steps (5.0 M for
+  `init-prelude`) and the walk down the list of rules;
+- the window (four to sixteen frames in the line, the rest in the hold
+  space, `split`, `rst`: 10.6 % in the tests of the window, 6 % in the
+  return of a look-up, about 10 % in the look-ups of names and types that
+  fetch the hold space) would not be needed: the whole stack and the named
+  values could stand in the line.  So would the routines that put the line
+  aside to work on a short one (the scanner, the arithmetic, the
+  environment) and, in `lbr`, the tens and hundreds (a look-up that
+  fetched the table was 728,000 instructions, half of a run);
+- the pages and the trie are there for another reason too: sed has no
+  table, so a node and a constant are rules, and reading them is what a
+  kernel costs to load (2.25 G, 85 % compiling regexes).  With cheap tests
+  on a long buffer the nodes and the environment could be data in the
+  buffer, found by a back-reference or a marked key: no pages to write in
+  `build` (1.5 s), no trie (0.3 s twice), no load, and `pre` would need
+  neither a new sed for a share nor a second sed to ask.  That holds only
+  if the search for a key is cheap as well, which a logarithm for an edit
+  does not give by itself: a look-up by back-reference in 111 KB is 204 M
+  instructions today because the matcher tries the key at every place, and
+  an engine that only stops re-reading text it has not touched would still
+  pay the length once for each search.  It needs an index of the places
+  where a marked key begins;
+- what would not change: the number of steps, the 2,200 rules that must be
+  told apart at every step (the skips and jumps between lists stay worth
+  having unless the engine also finds the rule by the first bytes of the
+  line), the copying when a closure's values are handed to a child, and
+  the cost of a rule that matches (3 us).
+
+So by these numbers about three quarters of the instructions of `check`,
+the 2 G of every load, and most of what is intricate in the layout (the
+window, the hold space as a second stack, pages of ten, rules written by
+the run for its own thousands) answer to that one property of the engine;
+the kernel's rules themselves, one list for each kind of frame, do not.
+
+**The same list for a large export on a fast engine.**  The owner's next
+aim is all of Init (6.5 million lines, about 100 times Init.Prelude) on
+sedes, a sed written for these scripts, inside the Arena's 370 s.  There
+the order changes: what is paid once for each sed, each share or each
+process grows with the export, and what a step costs does not.
+
+- Measured by a scout on a 64th of Init (101,000 lines, 1,688
+  declarations, sedes, 4 processes; processor time and time): `build`
+  15.6 and 7.3 s, `pre` 6.2 and 3.6 s, `check` 75.4 and 36.3 s, where
+  Init.Prelude's `check` is 10.1 and 2.7 s for 65,000 lines.  All of Init
+  by that line is about 50 minutes.
+- Why a declaration of Init costs five times one of Init.Prelude.  Nothing
+  in a step reads the environment by its length: a constant is found
+  through nested addresses on the end of its name (about 37 commands for the 2,400 names of Init.Prelude; by how the trie
+  is written a level more for ten times the names, which is not measured),
+  a node through one address for each digit of its number.  What grows is
+  the declarations: Init.Prelude is structures, instances and short
+  lemmas, and behind it come proofs.  On the first 130,000 lines of Init
+  (see "Init beyond Init.Prelude") one declaration in a hundred is most of
+  the time, and the heavy ones ask the same `ty`, `wh`
+  and `eq` again and again with only `ty` remembered; their lines are
+  longer too, and every command is paid by the length of the line.  So
+  the first measurement there is the steps of each declaration and the
+  mean length of its line on the scout's slice (`dev/rules.sh`), not the
+  environment; and the levers are the ones this list has for `check`: a
+  memory of `wh` and of `eq` within a declaration (10, and the two memos
+  of "Not there yet"), closures that do not carry their values (11).
+- Memory.  The environment and the nodes are not in the pattern space;
+  they are rules of the script, and each process compiles them: 237 MB in
+  GNU sed for Init.Prelude's 54,799 nodes and about 140 bytes more for
+  each further node, 54 MB in sedes for the 3 MB of `kernelf`.  All of
+  Init is about 300 MB of script: gigabytes for each of four processes.
+  Three ways out, by what they cost:
+  - a share of `check` that reads only what it can reach.  `build` knows
+    for every run of 1,000 nodes the runs it refers to (`lbr` is given the
+    pages a run refers to), and in an export that is in order a
+    declaration reaches only nodes and names written before it.  The
+    closure over runs is a table of a few thousand lines for all of Init;
+    a share of declarations would load the pages of its runs and the rules
+    of the names those runs can ask for, and a share that answers `unknown
+    node` or `unknown constant` is done again with everything, so a
+    missing page can only cost time.  This bounds both the memory and the
+    time of a load, and is the one I would build first;
+  - the environment asked of another sed, as `pre` now does for the
+    inductive types: one process holds the rules for all four and answers
+    by a pipe for each asker.  That fits the environment (143,000 requests
+    in all of Init.Prelude's `check`, two changes of process each) and not
+    the nodes (a third of 5 million steps open one);
+  - nodes and environment as data in one long buffer needs the engine of
+    the paragraph above this one, with an index of keys.
+- `pre`: before this night a share of all of Init would have read 300 MB
+  of kernel for every step of every chain.  Now each process reads it
+  once, and a share reads the rules of the types accepted so far (for
+  Init a few MB, a share).  If that grows too heavy, the rules since the
+  kernel's sed began, with the kernel read again when they add up to its
+  size, is the scheme that was tried above.
+- `build`: per node there must be nothing in the shell and no process: of
+  the 743 seds of `build` for Init.Prelude, 65 are runs of `lbr` (seven
+  processes a run of 1,000 nodes: 6,000 runs and 42,000 processes for
+  Init) and 100 are `trie.sed` over pieces.  Runs that grow with the
+  export (a fixed number of runs for each share, not 1,000 nodes a run)
+  would need `lbr` to find a node by more than three digits.
+
+The scout's build of all of Init on sedes (6.49 million lines, 58,784
+declarations, 6.13 million nodes), which came after this list, sets the
+order: 2,108 s of processor time and 1,206 s at a load of 30, 16 times
+the nodes of the 16th for 40 times its processor time; 81 % of the time
+is the shares of `lbr` and 16 % the references of the runs
+(`lbredges.sed`); the peak of 4.66 GB is four `gendelta.sed` at once, each
+with the 267 MB of pages as its script, and a kernel of `pre` would be
+255 MB of script, about 3 GB for one process.  The same 198 declarations
+cost 31.1 G instructions under the kernel of the 64th and 32.7 G under
+that of the 16th, so `check` pays nothing for the size of the export; its
+growth is the heavy declarations alone (2.6 to 7.7 T instructions each).
+So for all of Init: (1) `lbr` and the references of its runs, which grow
+faster than the export, (2) what is data and is read as a script
+(`gendelta.sed` with the pages, the kernel with the pages and the
+environment: shares that load what they reach, as above, in `pre` and in
+`gendelta` as well as in `check`), (3) the heavy proofs, then the rest of
+the table.
+
+**What a heavy declaration of Init does** (measured after the list above, and not to its end).
+`Nat.two_pow_succ_sub_succ_div_two._proof_1_1`, one of the six without a
+verdict in 120 s on a 16th of Init, traced for 25 to 40 s on sedes.  It
+is a proof by `omega`: the kernel reduces `Lean.Omega.LinearCombo.eval`,
+`Int.rec`, `Int.add.match_1`, `List.rec`; no literal in it is longer than
+two digits, so it is not arithmetic.  The line stays short (median 813
+bytes, at most 2,481), with `wh` in front 15 % of the passes through
+`:top`, the scanner that puts values in place 13 %, the levels of a
+constant put in 11 %.  What grows is the hold space: its part of names is
+0.1 to 1.5 MB, 2,300 to 21,800 named values alive at once (a few KB in
+Init.Prelude), and every look-up of a named value or of a variable's type
+fetches all of it.  A pass through `:top` costs about 120 us of processor
+time there (86,000 passes in 12.4 s, of which 2 s are the load).  A
+newer sedes, in which a look-up by a backreference on 1 MB went from 7.3 ms
+to 55 us by its author's measurement, does the same passes in the same
+time (86,318 against 85,873 in 12.4 s): the kernel's look-up is not of
+that form.  The time by command (the sedes author's profile of
+`Array.extract_append_extract._proof_1_3`, another of the six): 49 % of the
+time in regexes is the one `s/{[vxT] [^}]*}//g` of the look-up, which cuts
+every entry that was not marked, and about 40 % the rules that mark the
+entries whose number ends in the key's two digits; all else is under
+12 %.  Both run over all the names once for every look-up.  What the
+names hold at a look-up, every 2,100th look-up of the first 45 s:
+
+| look-ups so far | `Nat.two_pow_succ_sub_succ_div_two._proof_1_1`: bytes, values, variables' types, memo of types | `Array.extract_append_extract._proof_1_3` |
+|---|---|---|
+| 2,100 | 147 KB, 3,363, 6, 315 | 176 KB, 3,617, 20, 531 |
+| 6,300 | 422 KB, 9,947, 6, 503 | 454 KB, 10,205, 20, 532 |
+| 10,500 | 715 KB, 16,297, 6, 614 | 781 KB, 16,837, 20, 695 |
+| 14,700 | 1,013 KB, 22,767, 6, 652 | 1,101 KB, 23,470, 20, 788 |
+| 18,900 | 1,330 KB, 29,279, 6, 773 | 1,438 KB, 30,205, 20, 938 |
+
+The named values grow by 1.55 to 1.6 for each look-up and none is dropped
+in that time; the memo of types is a thirtieth of the entries.  So the time
+of such a declaration grows with the square of its look-ups: this, and not
+the size of the export, is the heavy tail.  Not measured: which of these
+values are still referred to (the line is short and there are 6 to 20
+variables, so most are likely dead), and why the gc that runs when a binder
+closes does not reach them.  The ways out, in the order to try them: (1)
+drop the values nothing refers to while a long reduction runs (the gain is
+the whole square; it can change a verdict only by dropping a live value,
+which the look-up then rejects as unknown, never accepts); (2) one cut for
+a run of entries instead of one for each, and the mark and the cut in one
+rule (at most half, and on GNU sed a rule with a group costs more for each
+byte: to be measured there first).
 
 ### Not there yet (honest list)
 
