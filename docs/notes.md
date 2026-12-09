@@ -2625,10 +2625,31 @@ address can only be weaker than its rule.
 | the same, sedes n29 | 8.5, 8.5, 8.7 s; 23.1 to 23.6 s of CPU; 103 to 106 MB | 8.6, 8.5, 8.5 s; 23.2 to 23.6 s; 104 to 105 MB |
 | a 16th of Init, sedes n29, `check` (the quiet pair) | 245.9 s, 621.6 s of CPU, 293 MB the largest | 236.7 s (-3.7 %), 603.4 s (-2.9 %), 293 MB |
 
-(Init.Prelude's `check` on one GNU sed is 499.3 G by `gsed -f kernelf
-par.tasks` on main, kernel and lines the same files as in the section
-above, md5 for md5; the 1,095.6 G written there was not got again, 730.1 G
-for the kernel before it.  The ratios agree, -32 % here and -34 % there.)
+**Which number is Init.Prelude's `check` on one GNU sed.**  The figures
+of 1,653.0 to 1,843.8 G in the sections on the gc and 1,664.0 and
+1,095.6 G in the section above were measured by a script that did not set
+`LC_ALL`: GNU sed ran in the shell's locale, `pl_PL.UTF-8`, where its
+matcher reads the line as multibyte text.  `sedno` and `sedno-export` set
+`LC_ALL=C`, and so did the measurement of 499.3 G first written here.  The
+same kernel and the same lines, both ways, measured again (one GNU sed
+4.10, `-f kernelf par.tasks`, the same verdicts, md5 893027b0, in all
+rows):
+
+| the kernel | `LC_ALL=C` | `pl_PL.UTF-8` |
+|---|---|---|
+| f5ca9a6, with the gate (`kernelf` of the section above, md5 8738b0fd) | 526.1 to 527.1 G, 46 to 49 s, 737 MB (three runs) | 1,118.2 G, 85 s, 775 MB |
+| this commit, without the gate | 487.6 G, 45 s, 715 MB (twice the same) | 1,003.1 G, 80 s, 752 MB |
+
+So the 1,095.6 G was this locale, not the kernel; the ratios between the
+columns of those tables stand, since both sides were measured the same
+way, but every absolute GNU figure there is about twice what a run of
+Sedno costs.  The baseline from here on: **487.6 G, 45 s, 715 MB** for
+Init.Prelude's `check` on one GNU sed at 8acad29.  The 499.3 G (and the
+500.2 G with the gate in the table) was not got again: the same file gives
+526 to 527 G now, so with the gate GNU sed pays 8 %, not 2.4 %; the
+decision above only gains by it.  sedes does not depend on the locale
+(`Std.Iter.toArray_eq_match_step`: 8.15 and 8.16 G), so no sedes figure
+moves.
 
 Codex read the change twice: no way to a wrong verdict or to a verdict on
 the wrong line.  What it found and what was done: with both limits at
