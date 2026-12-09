@@ -1536,7 +1536,9 @@ What stands behind it:
   It found none that reads a fifth frame.  Not gone through there: the
   pages and rules of a given export, only what writes them.
 
-The same verdicts everywhere (the gates of every change).
+The same verdicts everywhere (the gates of every change), and on the first
+130,000 lines of Init (30 s a declaration, 4 GNU processes): 1,856
+accepted and 3 without a verdict with either window, the same lines.
 
 ### Measured and not built (the night of 12-09)
 
