@@ -1577,6 +1577,13 @@ t bind
 s/~ld|[0-9]*|[0-9]*|\([^|;]*\)|\([^|;]*\);/~X|`\1` and `\2` are not definitionally equal;/
 b top
 }
+# (two applications of one constant whose texts part at the name of a
+# value: sy first, kernel.sed.  The test costs one search; where it fails
+# sy would fail too, and the rule below is what its failure leads to.)
+/~ld|[0-9]*|[0-9]*|\([^|;]*-\)[0-9][0-9]*[^0-9|;][^|;]*|\1[0-9][0-9]*[^0-9|;][^|;]*;/{
+s/~ld|[0-9]*|[0-9]*|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^|;]*\)|\(\((A \)*\3[: ][^|;]*\);/~sy|\1|\1|\4|;!K|ls|\1|\4;!K|lF|\1|\4;/
+t top
+}
 s/~ld|[0-9]*|[0-9]*|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^|;]*\)|\(\((A \)*\3[: ][^|;]*\);/~ls|\1|\4;!K|lF|\1|\4;/
 t top
 #@ s\/\^lG|

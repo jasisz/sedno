@@ -2332,6 +2332,61 @@ the mark runs in the slow class of regexes with a backreference (621 and
 once the digits behind the leading `-` are captured, the rest is a search
 for a fixed text, `{v -N|`.
 
+### Two texts that differ only in the names of equal values are one term
+
+`Nat.Internal.Linear.ExprCnstr.denote_toNormPoly` had no verdict in 900 s.
+Its proof compares `Poly.cancelAux._f FUEL x` with `Poly.cancelAux._f FUEL y`,
+FUEL a literal near 1,000,000, where `x` and `y` are two named values with
+the same text but for the names in it, and those names again stand for
+values with one text: one term, built twice.  The kernel compared the
+arguments by reducing them, found the same pair one level down, and went
+down a million levels.  Lean's kernel sees at once that the two terms are
+the same.
+
+Now, where two applications of one constant are about to be compared
+argument by argument, the texts are compared first (`sy`): they are equal
+if they are one text, or part only at the names of two values whose texts
+are equal in the same sense.  Nothing is reduced.  If it fails the
+comparison goes on as before.  A value is written once and never changed,
+and one text means one term, so this is sound; the rule is general, it
+names no definition.  Two terms built apart with much sharing are walked
+as trees, which can be far longer than they are: the attempt carries a
+credit, the first text once more, and every pair of values it fetches takes
+a character of it.  In the fast layout the attempt is one frame (credit,
+texts, pairs still to do), because only a window of frames is in the
+pattern space, and it is made only when one test says the texts do part at
+a name.
+
+| | e591640 | this |
+|---|---|---|
+| `denote_toNormPoly`, sedes | no verdict in 900 s | accepted, 0.35 s, 3.4 G, 146 MB |
+| the same, GNU sed / BSD sed | | accepted (85 G / 221 G with an earlier form) |
+| `Std.Iter.toArray_eq_match_step`, sedes | 30.7 G | 11.8 G |
+| the other heavy declarations of the 16th of Init | 213.4, 282.1, 535.7, 72.0, 20.8 G | 213.5, 282.1, 535.8, 72.1, 20.7 G |
+| Init.Prelude, check, GNU sed, one process | 1,654.0 G | 1,664.7 G (+0.65 %) |
+| a 16th of Init, sedes, four workers | 4,391 accepted, one without a verdict | 4,392 accepted; check 603 s wall, 1,319 s CPU, peak 920 MB |
+
+The loss on GNU sed is known and taken: on Init.Prelude the attempt is made
+1,160 times and fails 564 times, and every step is two or three searches
+with a backreference, half a million instructions each there.  Tried and
+dropped for it: the comparison on a pattern space cut down to the two
+texts (+2.0 %, the cutting costs more than the searches), and the attempt
+only in declarations that have had a gc (the long descent then begins
+before the first gc and is never caught; with a second hook at `eq`,
++1.0 %).
+
+The credit at other sizes (as built it is the first text; the two texts
+together a quarter and four times were measured):
+
+| credit | `denote_toNormPoly` | `toArray_eq_match_step` | Init.Prelude, GNU sed | a 16th of Init, check CPU |
+|---|---|---|---|---|
+| half of it | 3.4 G | 11.8 G | 1,665.2 G | 1,331 s, 4,392 accepted |
+| as it is | 3.4 G | 11.8 G | 1,664.7 G | 1,319 s, 4,392 accepted |
+| eight times | 3.4 G | 12.4 G | 1,670.5 G | 1,333 s, 4,392 accepted |
+
+The heaviest two of the slice do not gain: `Array.extract_append_extract`'s
+`_proof_1_1` and `_proof_1_3` are about 530 s and 230 s as before.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the

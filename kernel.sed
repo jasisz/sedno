@@ -2880,7 +2880,7 @@ s/^ld|\([0-9]*\)7[0-9]*|\1[89][0-9]*|\([^|;]*\)|\([^|;]*\);/du|\3;nd;l2|\2;/
 t top
 s/^ld|\([0-9]*\)8[0-9]*|\1[9][0-9]*|\([^|;]*\)|\([^|;]*\);/du|\3;nd;l2|\2;/
 t top
-s/^ld|[0-9]*|[0-9]*|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^|;]*\)|\(\((A \)*\3[: ][^|;]*\);/ls|\1|\4;!K|lF|\1|\4;/
+s/^ld|[0-9]*|[0-9]*|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^|;]*\)|\(\((A \)*\3[: ][^|;]*\);/sy|\1|\1|\4|;!K|ls|\1|\4;!K|lF|\1|\4;/
 t top
 # (lF: the arguments are not equal: both are unfolded as below, and if
 # S and T are not equal then either, lG says so.  The fast layout remembers
@@ -2899,6 +2899,34 @@ t top
 s/^du|\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\([: ]\)/en|\3;du|\1\3\4/
 t top
 s/^F[^;]*{d \([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)}[^;]*;du|\(\((A \)*\)\1\(:[^ |;]*\)* \([^;]*\);/ui|\2|\6|\3;dw|\4|\7;/
+t top
+# sy|CREDIT|S|T|PAIRS;  S and T are one text, or differ only in the names
+# of values that are one text in the same sense: then they are one term
+# written twice, and equal without a step of reduction.  (A named value is
+# written once and never changed, and one text means one term wherever it
+# stands.)  Where the texts part at two names the pair goes to PAIRS
+# (M,N:) and the rest is compared; when the texts are one, the first pair's
+# values are fetched and compared in their turn.  Anything else ends the
+# attempt, and the comparison goes on as it would have (ls, then lF).
+# CREDIT is the first text once more, and every pair whose values are
+# fetched takes a character of it: two terms built apart with much sharing
+# are walked as trees, which can be far longer than they are, and sy opens
+# no more pairs than the text it was given is long.
+s/^\(sy|[^|;]*|[^|;]*|[^|;]*|\)\([0-9][0-9]*\),\2:/\1/
+t top
+s/^sy|[^|;]*|\([^|;]*\)|\1|;//
+t top
+s/^sy|[^|;]\([^|;]*\)|\([^|;]*\)|\2|\([0-9][0-9]*\),\([0-9][0-9]*\):\([^|;]*\);/ex|-\3 ;sJ|\4|\1|\5;/
+t top
+s/^sy|\([^|;]*\)|\([^|;]*-\)\([0-9][0-9]*\)\([^0-9|;][^|;]*\)|\2\([0-9][0-9]*\)\([^0-9|;][^|;]*\)|/sy|\1|\4|\6|\3,\5:/
+t top
+s/^sy|[^;]*;!K|//
+t top
+s/^sy|[^;]*;/X|two texts;/
+t top
+s/^=\([^|;]*\);sJ|\([0-9]*\)|/ex|-\2 ;sQ|\1|/
+t top
+s/^=\([^|;]*\);sQ|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/sy|\3|\2|\1|\4;/
 t top
 # ls|S|T;  one head, argument by argument
 s/^ls|\([^|;]*\)|\1;//
