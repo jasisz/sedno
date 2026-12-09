@@ -18,8 +18,56 @@
 # the table stays small.
 # (The kernel does not rely on this: a child that got too few values is a
 # bound variable without a binder.)
+# The entries of the node's own ten are not looked up in the table: they are
+# the end of the hold space, behind its first newline (the line 1 below puts
+# it there, and the end of this file again when a ten is full), and a node
+# ends with g, N, D: the table, the next line behind it, and all up to that
+# first newline dropped.  So a line arrives as  ^D \n ENTRY ^C .. \n LINE
+# with the entries of the nodes of its ten before it.  The rules at the mark
+# TEN (sedno-export writes them for the thousands of the run) mark the
+# children of that ten with ^E, and the rules at w put the entry of the
+# child's last digit after it.  A child that stays marked (no such entry) is
+# looked up in the table like the others.
 # (a line  E17  stands for a node of an earlier run that this process does not
 # need: an entry in the table that is never read)
+1{
+x
+s/^/\
+/
+x
+s/^/\
+/
+}
+t z0
+:z0
+/\ndecl|axiom|E[0-9]*||(/{
+#@TEN@
+b nw
+:w
+s/^\(\n\)\([oi]*\)\(.*\$:[0-9]*0\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*1\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*2\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n[oi]*\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*3\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*4\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*5\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*6\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*7\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*8\) /\1\2\3{\2} /
+t w
+s/^\(\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n[oi]*\n\)\([oi]*\)\(.*\$:[0-9]*9\) /\1\2\3{\2} /
+t w
+s/ / /g
+}
+:nw
+s/^.*\n//
 /^E/{
 s/^E\([0-9]*\)$/\1=;/
 b rec
@@ -58,25 +106,65 @@ t l1
 b l9
 :l1
 s/$//
+/[1-9][0-9][0-9] /{
+/1[0-9][0-9] /{
 G
-/1[0-9][0-9] /s/\n[^]*/\
+s/\n[^]*/\
 /
-/2[0-9][0-9] /s/\n[^]*[^]*/\
+b l2
+}
+/2[0-9][0-9] /{
+G
+s/\n[^]*[^]*/\
 /
-/3[0-9][0-9] /s/\n[^]*[^]*[^]*/\
+b l2
+}
+/3[0-9][0-9] /{
+G
+s/\n[^]*[^]*[^]*/\
 /
-/4[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*/\
+b l2
+}
+/4[0-9][0-9] /{
+G
+s/\n[^]*[^]*[^]*[^]*/\
 /
-/5[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*/\
+b l2
+}
+/5[0-9][0-9] /{
+G
+s/\n[^]*[^]*[^]*[^]*[^]*/\
 /
-/6[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*/\
+b l2
+}
+/6[0-9][0-9] /{
+G
+s/\n[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
-/7[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+b l2
+}
+/7[0-9][0-9] /{
+G
+s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
-/8[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+b l2
+}
+/8[0-9][0-9] /{
+G
+s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
-/9[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+b l2
+}
+/9[0-9][0-9] /{
+G
+s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
+b l2
+}
+}
+G
+:l2
+s/.*//
 /1[0-9] /s/\n[^]*/\
 /
 /2[0-9] /s/\n[^]*[^]*/\
@@ -95,6 +183,7 @@ G
 /
 /9[0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
+s/.*//
 /1 /s/\n[^]*/\
 /
 /2 /s/\n[^]*[^]*/\
@@ -223,4 +312,13 @@ s/^[0-9]*99=\([oi]*\);$/\1/
 s/^[0-9]*9=\([oi]*\);$/\1/
 s/^[0-9]*=\([oi]*\);$/\1/
 H
-d
+/[]$/{
+x
+y/\n//
+s/$/\
+/
+x
+}
+g
+N
+D

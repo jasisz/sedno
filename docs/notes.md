@@ -1410,6 +1410,58 @@ and 2).
 after.  The files that `build` leaves are the same byte for byte,
 `init-prelude` and the 37 exports of the tests, GNU and BSD.
 
+### `lbr`: the nodes of the current ten ride with the line
+
+GNU sed pays for every command by the length of the pattern space, whether
+the command matches or not: an address that fails costs about 5
+instructions a byte, a substitution that skips text about 40 (BSD sed about
+ten times that).  A look-up in the table of a run fetched the whole table
+(15,000 bytes at the end of a run of deep terms) and then tried up to 27
+addresses and three cuts on it: 728,000 instructions a look-up, half of a
+run.  (This is what a tracer showed as a constant 436,000 at every cut of
+the hundreds: the addresses that fail before it, not the cut.)
+
+Where the children are: of the references inside a run 73 % are to a node
+of the same ten as the node itself, 91 % of the same hundred, 85 % within
+ten nodes back.
+
+- The entries of the current ten are the end of the hold space, behind its
+  first newline (when a ten is full, `y` turns the newlines of the table
+  into another character and a new first newline is put at its end).  A
+  node ends with `g`, `N`, `D`: the table, the next line behind it, and all
+  up to the first newline dropped, so the next line begins with at most
+  nine entries before it and the table was never matched.  Rules written
+  for the run (`ten`, from the run's thousands: one block a ten, the blocks
+  of a hundred inside one address) mark the children of the node's own
+  ten, and one rule for each last digit puts the entry at that place after
+  the child.  The few bytes are then cut off and the line goes on as before.
+- A child that is not of the node's ten is looked up in the whole table as
+  before, but the hundreds are told apart before the table is fetched, and
+  what stands behind the hundred and behind the ten that hold the entry is
+  cut off before the next addresses are tried.
+
+A run of 1,000 nodes (the twentieth of `init-prelude`, deep terms): 1,800 M
+instructions before, 1,304 M after; BSD sed 7,722 M and 4,161 M.  Ten such
+runs one after another: 1.45 s and 1.11 s of processor time.  In `build`
+the gain is smaller, the average run has shorter sets: the first share's
+20 runs 2.43, 2.45 s before and 2.30, 2.18 s after, `build` of
+`init-prelude` 25.2 s of processor time before and 24.3 s after, 0.1 to 0.2
+s sooner (load 12 to 13, three runs each in turn: 6.99, 6.70, 6.94 s and
+6.82, 6.69, 6.67 s).  The files that `build` leaves are the same byte for
+byte: `init-prelude` (GNU, BSD, and with the runs before a share done the
+long way), the 37 exports of the tests (GNU and BSD) and the first 130,000
+lines of Init (GNU; 16.6 s before, 14.5 s after).
+
+What is left of a run, by the same tracer: the union of the children's
+sets and each child's choice among the node's values, a place or four a
+step with nine groups a rule, 700 M of the 1,304 M; the 400 look-ups in the
+whole table 120 M; the pages of earlier runs 118 M.  Looked at and not
+built: a window of the hundred (a rule with groups over 1,000 bytes costs
+more than the look-up it replaces; two first newlines cannot be kept
+without a substitution on the whole table for every ten), the table with
+its newest entry first (the tail must then be cut, which costs what the
+skip costs).
+
 ### `build` into a directory given by a relative path
 
 Since "The masks in four shares" (c4970cb, 8 December) a share of `lbr`
