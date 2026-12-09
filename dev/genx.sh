@@ -95,6 +95,16 @@ done
 cat <<'E3'
 :xj
 /\x18[0-9]/s/.*/REJECT: a bound variable without a binder/
+# a child that is a bound variable (\x19 before its place, gennodes.sed) has
+# its one value now: the value itself stands there and no closure of it,
+# unless it is a variable still bound (#), which keeps the closure
+/\x19/{
+s/\[:[0-9]*\x06\{0,1\}\x19=\([^#= ][^= ]*\)/\1/g
+t xw
+:xw
+s/\x19\(=#.*\x16\)\(\\[^=]*\)\{0,1\}/\2\1\2/
+t xw
+}
 }
 # the body of a binder: the bound variables among its values move up
 /^[^\x16]*\x06/{

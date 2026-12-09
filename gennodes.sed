@@ -25,13 +25,24 @@ b dec
 }
 /^[0-9]* (/{
 /^[0-9]* ([LPZ] /{
+# (a body that is a bound variable, marked  by the rules sedno-export
+# writes before these: its own variable is #, as before; another is a
+# child like the others,  in front)
+# (a mask of a hundred places or more is not folded: the general form, below)
+s/\(\[:[0-9]*\)\({[oi]\{100,\}} \)$/\1\2/
+s/\(\[:[0-9]*\){i} $/\1{i} /
+s/\(\[:[0-9]*\){o\([oi]*\)} $/\1{\2} /
 s/\$:\([0-9]*\)\({}\) $/$:\1\2 /
 s/\$:\([0-9]*\)\({[oi]*}\) $/[:\1\2 /
 }
 s/\$:\([0-9]*\)\({}\) /$:\1\2 /g
 s/\$:\([0-9]*\)\({[oi]*}\) /[:\1\2 /g
 s/^\([0-9]*\) \(.*\)$/\1 =\2;/
-/{[oi]\{100\}/b out
+/{[oi]\{100\}/{
+s/{/{o/
+s/{/{/g
+b out
+}
 # a child that does not take the first values only: the first ones by their
 # count as before, each of the others by its place among the node's values
 # ( and the place).  A body that does not use its own variable is a child
@@ -50,14 +61,19 @@ s/[oi]*[]}/}/g
 :pn
 s/\({i*\)o/\1i/
 t pn
+# a child that is a bound variable takes one value: its place alone (
+# before it: the kernel writes the value there, not a closure)
+:py
+s/\({i*\)o/\1i/
+t py
 b dec
 }
 s/^\([0-9]*\) \(.*\)$/\1 pl|\2;/
 b out
 # the counts in decimal: {iii} -> 03 (after ,  or B)
 :dec
-/[B]{i\{100\}/b out
-s/\([B]\){\(i*\)}/\10\2/g
+/[B]{i\{100\}/b out
+s/\([B]\){\(i*\)}/\10\2/g
 s/0iiiiiiiiii/1/g
 s/1iiiiiiiiii/2/g
 s/2iiiiiiiiii/3/g
@@ -80,5 +96,6 @@ s//0/g
 s///g
 # (a body with its own variable alone among the first: the mark for the others)
 s/01/01/
+s///g
 :out
 s/^\([0-9]*\)\([0-9]\) \(.*\)$/\1\2 \2=\3\\/

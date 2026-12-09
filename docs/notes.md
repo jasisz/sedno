@@ -2486,6 +2486,71 @@ again.  With the closures of variables gone the texts of values are nearer
 to canonical (the commonest repeated texts are those closures), which is
 the first thing to measure again.
 
+### A child that is a bound variable is written as its value
+
+Built from the finding above.  A node that is a bound variable opens to
+its one value, so a closure of it says nothing its value does not.  Now
+the page of the parent says so: `build` notes the nodes that are a bound
+variable (one for each index met: 48 in Init.Prelude, 60 in the 16th of
+Init; `sedno-export` writes one rule for each, read before `gennodes.sed`),
+and a child that is one of them is written `[:7^Y^X02` in place of
+`[:7^Q00^X02` (`^Y`: 0x19).  When the page is opened the rule of the place
+(`^X02`, as before) puts the value there, and two rules that know no count
+finish it: a value that is not `#` stands there by itself, token and all
+(`[:7^Y=-55 ` becomes `-55 `); a value that is `#`, a variable still bound,
+keeps its closure and gets the levels (`[:7\:u=#`), which is what was
+there before.  So the scanner and the lifting of loose variables (`^F`)
+see what they saw: only a value that needs neither is written bare, and
+the body of a binder that is a variable from outside (`fun _ => y`) is
+folded the same way, `^F` going with it.  A body that is its own variable
+(`^R01`), a mask of a hundred places or more and the general loop of the
+run layout are as they were.  Both layouts have the two rules (the run
+layout for `pre`), there is no new rule by count, and no threshold.
+
+What it is not: no value is looked at, no definition is named, and nothing
+is decided by it.  The kernel wrote the same value in the same place one
+step later, when it opened the closure; 21,096 children in the pages of
+Init.Prelude are folded so (643 of them bodies).  The
+verdicts are the same line for line (Init.Prelude, md5 of the sorted
+verdicts as before; the 16th of Init, 4,392 accepted).
+
+| one process | main (dad9da6) | this | the prototype |
+|---|---|---|---|
+| Init.Prelude, check, GNU sed | 1,664.0 G, 129 to 134 s | 1,095.6 G (-34.2 %), 85 to 88 s | |
+| `Array.extract_append_extract._proof_1_1`, sedes n28 | 4,586 G, 424.7 s, 163 MB | 2,516 G (-45 %), 243.7 s, 164 MB | 2,688 G |
+| `Array.extract_append_extract._proof_1_3` | 1,995 G, 185.8 s, 164 MB | 1,053 G (-47 %), 102.6 s, 169 MB | 1,120 G |
+| `Array.extract_append_extract._proof_1_2` | 42 s | 236.9 G, 23.5 s, 166 MB | 252.5 G |
+| `BitVec.extractLsb'_append_eq_ite._proof_1_6` | 227.8 G, 21.8 s | 131.2 G (-42 %), 13.6 s, 163 MB | 141.5 G |
+| `Nat.two_pow_succ_sub_succ_div_two._proof_1_1` | 176.8 G, 17.7 s | 105.7 G (-40 %), 11.3 s, 162 MB | 113.0 G |
+| `Std.Iter.toArray_eq_match_step` | 11.0 G | 8.3 G, 145 MB | 9.0 G |
+| `ExprCnstr.denote_toNormPoly` | 3.4 G | 2.9 G, 146 MB | |
+
+| four workers | main | this |
+|---|---|---|
+| a 16th of Init, sedes n28, `check` (the same hour, load 4 to 7) | 418.7 s, 986.1 s of CPU, 1,069 MB at the peak of the four, 325 MB the largest | 255.9 s, 636.7 s of CPU (-35 %), 1,063 MB, 308 MB |
+| `bin/arena-run` of Init.Prelude, GNU sed (three runs each, in turn, load 10) | 32.6, 33.5, 33.1 s; 110 to 113 s of CPU; 578 to 590 MB the largest process | 27.0, 26.9, 27.2 s; 88 s of CPU; 562 to 567 MB |
+
+The cost in `build`: the pass of `gennodes.sed` over Init.Prelude's nodes
+is 16.0 G with the 48 rules before it and 15.4 G without (GNU sed), of a
+`build` of about 28 s of CPU; the pages are 0.4 % longer (`^Y^X01` for
+`^Q01`).
+
+Tried first and dropped: a rule for each place 01 to 99 that does the
+place and the folding in one substitution.  1,092.5 G on Init.Prelude
+against 1,095.6 G, for 800 lines more of kernel in every process.
+
+Codex read the change before it was pushed: no way to a wrong verdict, and
+one case where the set of exports taken had changed.  The body of a binder
+with a mask of exactly a hundred places lost its first place before the
+places were counted, and was folded where it had stayed in the general
+form (which the fast layout declines).  Now a marked body of a hundred
+places or more is given back to the old form before anything else.
+
+One run of the 16th of Init stood still: a worker's sedes at 0 % of CPU on
+`Std.IterM.toArray.go_eq` (0.2 s by itself), every other verdict written.
+The same six lines given to one sedes from a file are accepted, the next
+whole run was complete, and so was main's; it was not found again.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the

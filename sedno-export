@@ -310,6 +310,7 @@ EOF
   # one file.)
   w="$d/pg"; rm -rf "$w"; mkdir "$w"
   { echo '/^decl|axiom|E[0-9]*||.* |;$/!b bad'
+    echo "/^decl|axiom|E[0-9]*||#/w $w/vars"
     echo '/^decl|axiom|E[0-9]\{1,3\}||/{'; echo "w $w/c.0"; echo d; echo '}'
     for n in 4 5 6 7 8; do
       echo "/^decl|axiom|E[1-9][0-9]\\{$((n-1))\\}||/{"
@@ -318,13 +319,21 @@ EOF
     done
     echo ':bad'; echo "w $w/bad"; } > "$w/deal.sed"
   $SED -n -f "$w/deal.sed" "$d/nodes.lbr"
+  # (the nodes that are a bound variable, one for each index met: a child that
+  # is one of them is marked for gennodes.sed, which writes it so that the
+  # kernel puts the variable's value there and not a closure of it)
+  y=$(printf '\031')
+  { echo '/\$:[0-9]*{o*i} /{'
+    $SED "s/^decl|axiom|E\\([0-9]*\\)||#.*/s\\/\\\\\$:\\1\\\\({o*i}\\\\) \\/[:\\1$y\\\\1 \\/g/" "$w/vars"
+    echo '}'
+    cat "$here/gennodes.sed"; } > "$w/gn.sed"
   if [ -s "$w/bad" ] || [ ! -s "$w/c.0" ]; then
     { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
-    { echo 'Q ex|'; $SED -f "$here/gennodes.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
+    { echo 'Q ex|'; $SED -f "$w/gn.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
     wait
   else
     (cd "$w" && for c in c.*; do if [ -s "$c" ]; then echo "$c"; fi; done > list &&
-      xargs -P 4 -n 1 sh -c 'for g in gennodes genwalk; do { echo "Q ex|"; "$0" -f "$1/$g.sed" "$2"; } | "$0" -n -f "$1/trie.sed" > "$2.$g"; done' "$SED" "$here" < list)
+      xargs -P 4 -n 1 sh -c '{ echo "Q ex|"; "$0" -f "$2" "$3"; } | "$0" -n -f "$1/trie.sed" > "$3.gennodes"; { echo "Q ex|"; "$0" -f "$1/genwalk.sed" "$3"; } | "$0" -n -f "$1/trie.sed" > "$3.genwalk"' "$SED" "$here" "$w/gn.sed" < list)
     for g in gennodes genwalk; do
       { cat "$w/c.0.$g"
         for n in 4 5 6 7 8; do

@@ -1434,6 +1434,16 @@ b xj
 }
 :xj
 /[0-9]/s/.*/REJECT: a bound variable without a binder/
+# a child that is a bound variable ( before its place, gennodes.sed) has
+# its one value now: the value itself stands there and no closure of it,
+# unless it is a variable still bound (#), which keeps the closure
+//{
+s/\[:[0-9]*\{0,1\}=\([^#= ][^= ]*\)/\1/g
+t xw
+:xw
+s/\(=#.*\)\(\\[^=]*\)\{0,1\}/\2\1\2/
+t xw
+}
 }
 # the body of a binder: the bound variables among its values move up
 /^[^]*/{
