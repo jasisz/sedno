@@ -1577,6 +1577,25 @@ not start a sed for each step of the chain (the entries of the types as
 data that a running sed is handed), or shares that wait for the constant
 they were rejected for; neither is built.
 
+**`pre`: a type waits for the constant it was rejected for.**  Of the 209
+rejections for now 160 repeat one that the same type had before (49
+different pairs of a type and the constant it lacks).  Tried: a type
+rejected with `unknown constant NAME` is held and tried when rules that
+declare NAME come, and, when nothing runs and nothing is left to try,
+with all there is.  Init.Prelude, three runs each: processor time 16.6 to
+16.8 s against 20.4 to 20.8 s, time the same (6.7 to 7.6 s against 6.7 to
+7.0 s: the chain of twelve is what it was); the same files.  A review
+(Codex) found the queue sound (no type lost, tried twice or held for
+ever) and one difference from the scheduler as it is: a constant that is
+not declared yet is only stuck under `wh`, so a type can be accepted
+while a name it meets there is missing and rejected once that name is
+there with a later place.  The scheduler as it is tries the type at every
+step and may accept it early; the one that waits tries it late and
+rejects it.  That needs a definition that names something declared after
+itself, which `check` rejects, so the export is rejected either way, but
+the line of that type differs.  Not pushed; the change is kept outside
+the repository.
+
 **What is still asked of the environment.**  17,835 requests on every
 eighth declaration: 6,904 for a constant under `wh` (2,468 of them `Nat`),
 4,029 and 3,665 from the two comparisons of unfolding (`lc`, `la`), 878
