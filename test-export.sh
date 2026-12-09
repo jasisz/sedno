@@ -103,5 +103,42 @@ rm -rf "$d/w" "$d/rel"
 ( cd "$d" && "$here/sedno-export" build "$here/$x" rel )
 if [ -s "$d/rel/nodes.lbr" ] && diff -r "$d/w" "$d/rel" > /dev/null; then echo "PASS  $x: build in a relative directory, the same files"; p=$((p+1))
 else echo "FAIL  $x: build in a relative directory: $(diff -rq "$d/w" "$d/rel" 2>&1 | head -2 | tr '\n' ' ' | cut -c1-150)"; f=$((f+1)); fi
+# a sed that stands still (sedno-export, worker): a sed that takes the line
+# of one declaration and gives no verdict, as one that waits for a line
+# that will not come.  Every sed of check does so until one has been
+# started again (stood.N is there): the line is given to a new one, which
+# answers, and every declaration is accepted; when every sed does so the
+# line gets TIMEOUT, the others their verdicts.  (The sed here is $SED with
+# one rule in front of the kernel; STILL=2: two seconds without any work.
+# Where neither /proc nor ps tells the time a process has used, no sed is
+# taken to stand still, and there is nothing to test.)
+x=tests/export/nat_le_refl.ndjson; u=$(mktemp -d); S=${SED:-/usr/bin/sed}
+rm -rf "$d/w"
+./sedno-export build "$x" "$d/w" && ./sedno-export pre "$d/w"
+./sedno-export check "$d/w" 2 > /dev/null
+t=$(wc -l < "$d/w/par.tasks" | tr -d ' ')
+n=$($S -n '$s/.*~decl|[a-z]*|\([^|]*\)|.*/\1/p' "$d/w/par.tasks" | $S 's/\./\\./g')
+cat > "$u/sed" <<'E'
+#!/bin/sh
+case "$1 $2 $3" in
+  '-u -f '*/kernelf)
+    if [ -n "$STAND_ALWAYS" ] || ! cat "${3%/kernelf}"/stood.* > /dev/null 2>&1; then
+      exec "$STAND_SED" -u -e "/~decl|[a-z]*|$STAND_NAME|/d" -f "$3"; fi ;;
+esac
+exec "$STAND_SED" "$@"
+E
+chmod +x "$u/sed"
+if [ -r "/proc/$$/stat" ] || [ -n "$(ps -o time= -p $$ 2>/dev/null)" ]; then
+for k in once always; do
+  a=; [ $k = always ] && a=1
+  STAND_ALWAYS=$a STAND_NAME=$n STAND_SED=$S SED="$u/sed" STILL=2 LIMIT=60 ./sedno-export check "$d/w" 2 > /dev/null
+  cat "$d"/w/out.* > "$d/all"
+  v=$(wc -l < "$d/all" | tr -d ' '); a=$(grep -c '^ACCEPT' "$d/all"); o=$(grep -c '^TIMEOUT: the sed stood still' "$d/all"); s=$(cat "$d"/w/stood.* 2>/dev/null | wc -l | tr -d ' ')
+  if [ $k = once ]; then want="$t $t 0 1"; else want="$t $((t-1)) 1 1"; fi
+  if [ "$t" -gt 1 ] && [ "$v $a $o $s" = "$want" ]; then echo "PASS  $x: a sed that stands still ($k): $a of $v accepted, $s started again"; p=$((p+1))
+  else echo "FAIL  $x: a sed that stands still ($k): $v verdicts, $a accepted, $o TIMEOUT, $s started again (of $t)"; f=$((f+1)); fi
+done
+fi
+rm -rf "$u"
 echo "$p passed, $f failed"
 [ "$f" -eq 0 ]

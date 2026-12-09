@@ -17,6 +17,18 @@ export LC_ALL=C
 SED=${SED:-/usr/bin/sed}
 here=$(cd "$(dirname "$0")" && pwd)
 cmd=$1
+# gate.sed, on the kernel numbered a rule a line: its addresses are for a
+# sed that has only its slow matcher for a pattern with a back-reference.
+# GNU sed and sedes run their fast matcher over such a pattern first, the
+# back-reference read as any text, which is the address itself: there it
+# would be matched twice, and the kernel goes without (the same rules).
+# GATE=yes and GATE=no choose by hand.
+gated() {
+  case ${GATE:-$("$SED" --version 2>/dev/null | "$SED" -n -e '1s/.*GNU sed.*/no/p' -e '1s/^sedes .*/no/p')} in
+    no) "$SED" 's/^[0-9]* //' ;;
+    *) "$SED" -f "$here/gate.sed" ;;
+  esac
+}
 # the environment rules of env0 and env1 as a trie by the last characters of
 # the name (envkey.sed, trie.sed, envaddr.sed); rules whose name has no key
 # follow the trie
@@ -51,39 +63,70 @@ mkenv() {
 # to out.N.  If no verdict comes for LIMIT seconds (default 30) the sed is
 # ended, the line gets "TIMEOUT" (which is not ACCEPT) and a new sed goes on
 # with the lines after it; a sed that ends by itself before its verdict is
-# treated the same.  When the worker is ended (INT, TERM, HUP) it ends its
+# treated the same.  A sed that stands still is another matter: one that
+# owes a verdict and has used no processor time at all for STILL seconds
+# (default 20; a LIMIT that is no longer comes first) is not working on it,
+# it waits for a line that will not come.  It is ended too, and its line is
+# given once more to a new sed (the same kernel on the same line: the
+# verdict is the one it would have been); stood.N keeps the line.  If the
+# new sed stands still on it as well, the line gets "TIMEOUT".  The watch
+# leaves the number of verdicts it saw in still.N: the standing still is
+# that of the line the worker waits for only if the worker has written as
+# many, and else (a verdict that came as the sed was ended) the line just
+# goes to a new sed.  (The time a process has used is read from /proc
+# where there is one, else from ps; where neither tells, no sed is taken to
+# stand still.  $SED is the sed itself, or a script that ends in exec of
+# it: the process started here is the one watched and ended.)  When the
+# worker is ended (INT, TERM, HUP) it ends its
 # sed first; the number of the sed's process stands in sed.N, so that check
 # can end it too (a shell may wait for a line it reads before it listens).
+# (/proc/N/stat: the number, the name in parentheses, then fields by
+# spaces; the 12th and 13th after the name are the time used)
+rpar=')'
+used() {
+  if [ -r "/proc/$1/stat" ]; then
+    IFS= read -r ut < "/proc/$1/stat" && { ut=${ut##*"$rpar" }; set -- $ut; echo "${12} ${13}"; }
+  else ps -o time= -p "$1"; fi 2>/dev/null
+}
 worker() {
   o="$d/out.$1"; fi="$d/in.$1"; fo="$d/res.$1"
   mkfifo "$fi" "$fo"
   p=; watch=
-  held=
+  held=; again=; wrote=0
   trap 'kill $p $watch 2>/dev/null; if [ -n "$held" ]; then echo >&3; fi; exit 143' INT TERM HUP
   trap '' PIPE
   exec 8> "$o"
   take() { IFS= read -r turn <&3; held=1; if IFS= read -r line <&4; then more=1; else more=; fi; echo >&3; held=; }
   take
   while [ -n "$more" ]; do
+    rm -f "$d/still.$1"
     "$SED" -u -f "$d/kernelf" < "$fi" > "$fo" 3<&- 4<&- 8>&- &
     p=$!; echo $p > "$d/sed.$1"
     # (a watch beside it counts the verdicts once a second and ends a sed
     # that stands still)
     (
       trap - INT TERM HUP
-      last=-1; idle=0
+      last=-1; idle=0; was=; still=0
       while sleep 1 && kill -0 $p 2>/dev/null; do
         n=$(wc -l < "$o" | tr -d ' ')
         if [ "$n" = "$last" ]; then idle=$((idle+1)); else idle=0; last=$n; fi
         if [ $idle -ge ${LIMIT:-30} ]; then kill $p; break; fi
+        if [ $idle -gt 0 ]; then
+          u=$(used $p)
+          if [ -n "$u" ] && [ "$u" = "$was" ]; then still=$((still+1)); else still=0; was=$u; fi
+          if [ $still -ge ${STILL:-20} ]; then echo "$n" > "$d/still.$1"; kill $p; break; fi
+        else still=0; was=; fi
       done
     ) > /dev/null 2>&1 < /dev/null 3<&- 4<&- 8>&- &
     watch=$!
     exec 6> "$fi" 7< "$fo"
     while [ -n "$more" ]; do
       printf '%s\n' "$line" >&6
-      if IFS= read -r v <&7; then printf '%s\n' "$v" >&8; take
-      else echo "TIMEOUT: no verdict in ${LIMIT:-30} s" >&8; take; break; fi
+      if IFS= read -r v <&7; then printf '%s\n' "$v" >&8; wrote=$((wrote+1)); again=; take
+      elif [ ! -f "$d/still.$1" ]; then echo "TIMEOUT: no verdict in ${LIMIT:-30} s" >&8; wrote=$((wrote+1)); again=; take; break
+      elif IFS= read -r v < "$d/still.$1" && [ "$v" != "$wrote" ]; then break
+      elif [ -z "$again" ]; then again=1; printf '%s\n' "$line" >> "$d/stood.$1"; break
+      else echo "TIMEOUT: the sed stood still" >&8; wrote=$((wrote+1)); again=; take; break; fi
     done
     exec 6>&- 7<&-
     wait $p 2>/dev/null
@@ -371,7 +414,7 @@ EOF
   ;;
 pre)
   d=$2; jobs=${3:-4}
-  $SED = "$here/${KERNEL:-kernel.run.sed}" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED "/^#@NODES@\$/r $d/nodes" > "$d/kernel0"
+  $SED = "$here/${KERNEL:-kernel.run.sed}" | $SED 'N;s/\n/ /' | gated | $SED "/^#@NODES@\$/r $d/nodes" > "$d/kernel0"
   # the inductive types (and quot), in order: each sees those before it
   : > "$d/entries1"; : > "$d/env1"; : > "$d/pre.out"
   $SED -n -e '/^decl|inductive|/p' -e '/^decl|quot|/p' "$d/tasks" > "$d/pre.tasks"
@@ -585,7 +628,7 @@ check)
   # is the same without it, and GNUM=no leaves it out, for the tests)
   gm=p
   if [ "${GNUM:-}" != no ] && [ -n "$($SED --version 2>/dev/null | $SED -n '1s/.*GNU sed.*/gnu/p')" ]; then gm="$here/gnum.sed"; fi
-  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | $SED -f "$here/gate.sed" | $SED -e "$memo" -e "$ord" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" | if [ "$gm" = p ]; then cat; else $SED -f "$gm"; fi > "$d/kernelf"
+  $SED = "$here/kernel.fast.sed" | $SED 'N;s/\n/ /' | gated | $SED -e "$memo" -e "$ord" | $SED -e "/^#@NODES@\$/r $d/nodesf" -e "/^#@ENV@\$/r $d/envtrief" | if [ "$gm" = p ]; then cat; else $SED -f "$gm"; fi > "$d/kernelf"
   # (the names of variables are numbers of four digits there at first: half
   # of such a line is names.  The counter makes them longer when it runs out;
   # NAMEW=01 starts with two digits, for the tests)
@@ -602,7 +645,7 @@ check)
   # at a time; they take turns by a pipe that holds one empty line (3): who
   # reads it may take a line, and puts it back.  (The pipe is opened for
   # reading and writing at once, which Linux, macOS and the BSDs allow.)
-  rm -f "$d/turn" "$d"/in.[0-9]* "$d"/res.[0-9]* "$d"/sed.[0-9]*
+  rm -f "$d/turn" "$d"/in.[0-9]* "$d"/res.[0-9]* "$d"/sed.[0-9]* "$d"/still.[0-9]* "$d"/stood.[0-9]*
   mkfifo "$d/turn"; exec 3<> "$d/turn" 4< "$d/par.tasks"; echo >&3
   pids=
   # (check ended from outside ends its workers and their seds: none is left
@@ -611,6 +654,6 @@ check)
   k=0
   while [ $k -lt "$jobs" ]; do worker "$k" & pids="$pids $!"; k=$((k+1)); done
   wait
-  rm -f "$d/turn" "$d"/in.[0-9]* "$d"/res.[0-9]* "$d"/sed.[0-9]*
+  rm -f "$d/turn" "$d"/in.[0-9]* "$d"/res.[0-9]* "$d"/sed.[0-9]* "$d"/still.[0-9]*
   ;;
 esac

@@ -47,12 +47,16 @@ else
 fi
 n=$(wc -l < "$d/all" | tr -d ' ')
 a=$(grep -c '^ACCEPT' "$d/all")
+# (a sed that stood still and was started again on its line, sedno-export:
+# said with the verdict, whatever it is)
+s=$(cat "$d"/w/stood.[0-9]* 2>/dev/null | wc -l | tr -d ' ')
+if [ "$s" -gt 0 ]; then s=" (a sed stood still and was started again: $s)"; else s=; fi
 # what Sedno cannot tell
 grep -v -e '^ACCEPT' -e '^REJECT' "$d/all" > "$d/decl"
 grep -e '^REJECT: .*not supported' -e '^REJECT: too many variables' -e '^REJECT: a record that is not read' \
      -e '^REJECT: heights and declarations do not line up' -e '^REJECT: .*stuck' \
      -e '^REJECT: missing name or level' "$d/all" >> "$d/decl"
-if [ -s "$d/decl" ]; then echo "declined: $(head -1 "$d/decl" | cut -c1-120)"; exit 2; fi
-if [ ! -s "$d/w/bad.out" ] && [ "$n" -ne "$t" ]; then echo "declined: $n verdicts for $t declarations"; exit 2; fi
-if [ "$a" -eq "$n" ]; then echo "accepted: $a declarations"; exit 0; fi
-echo "rejected: $(grep '^REJECT' "$d/all" | head -1 | cut -c1-160)"; exit 1
+if [ -s "$d/decl" ]; then echo "declined: $(head -1 "$d/decl" | cut -c1-120)$s"; exit 2; fi
+if [ ! -s "$d/w/bad.out" ] && [ "$n" -ne "$t" ]; then echo "declined: $n verdicts for $t declarations$s"; exit 2; fi
+if [ "$a" -eq "$n" ]; then echo "accepted: $a declarations$s"; exit 0; fi
+echo "rejected: $(grep '^REJECT' "$d/all" | head -1 | cut -c1-160)$s"; exit 1

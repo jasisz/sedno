@@ -2551,6 +2551,98 @@ One run of the 16th of Init stood still: a worker's sedes at 0 % of CPU on
 The same six lines given to one sedes from a file are accepted, the next
 whole run was complete, and so was main's; it was not found again.
 
+### A sed that stands still is started again; the gate only where it pays
+
+**The run that stood still.**  The guess was the `D` of `:split`: on a
+pattern space without a newline `D` is `d`, the next line is read and
+nothing is printed, which is a sed at 0 % of CPU and a worker that waits.
+It cannot be that.  The kernel has two `D`s.  The one of `:split` comes
+after `H`, `G` and one `s/\n//`: `H` puts a newline into the hold space,
+`G` brings it back behind another, one is taken away, one is left,
+whatever the line holds.  The other is `/\n/D`.  Nothing else reads a
+line or drops one (no `d`, `n`, `N`, `q`).  And the kernel starts every
+line with the hold space written anew, so a verdict is a function of its
+line: a line that stood still by the rules would stand still in every
+run, and six whole runs after it were complete.  The worker's own
+exchange (the turn, the two pipes, a line at a time) was run 500 times on
+each of sedes n28, sedes n29, GNU sed and BSD sed with a kernel of one
+rule, 4,194 lines a run, 8.4 million exchanges in all: every line got its
+verdict, once.  So what stood was outside the rules and outside the
+shell: one sedes process, once, not found again.
+
+What the worker does about it now: a sed that owes a verdict and has used
+no processor time at all for `STILL` seconds (20; read from `/proc`, else
+from `ps`) is not working, it waits.  It is ended and its line is given
+once more to a new sed, the same kernel on the same line; if that one
+stands still too the line gets `TIMEOUT: the sed stood still`, which
+`bin/arena-run` declines.  A sed that works, however long, uses time and
+is never taken for one that stands (the Arena's `LIMIT` stays 100,000 s).
+`bin/arena-run` says how many seds it started again, with any verdict.
+`test-export.sh` has both cases, with a sed that swallows one line.
+Before this the one line that stood would have cost the Arena test its
+whole time limit.
+
+**The gate.**  `gate.sed` puts the pattern of a rule with a back-reference
+in front of it as an address, the back-reference read as any text.  That
+was for a sed whose only matcher for such a pattern is the slow one.  GNU
+sed (4.10) and sedes run a fast matcher over such a pattern first by
+themselves, which is the same test, so the address is matched twice
+there.  By rule (GNU sed with the profile of `dev/sedprof.patch`,
+Init.Prelude): the 104 gated rules take 9.19 s of 46.9 s with the
+addresses and 7.84 s without; no rule is faster with its address (the
+best by 0.003 s).  Measured, one process, the same verdicts everywhere:
+
+| | with the gate | without |
+|---|---|---|
+| GNU sed, Init.Prelude, `check` | 500.2 G, 48.1 s, 724 MB | 488.4 G (-2.4 %), 45.5 s, 716 MB |
+| GNU sed, the 150 heaviest of it | 210.6 G | 205.9 G (-2.2 %) |
+| GNU sed without the flag M, the same | 222.1 G | 217.0 G (-2.3 %) |
+| BSD sed, the 150 heaviest | 1,221.6 G, 67.1 s, 100 MB | 1,250.5 G (+2.4 %), 68.6 s, 99 MB |
+| BSD sed, the 500 lightest | 84.8 G | 87.8 G (+3.5 %) |
+| BSD sed, `test.sh` (`./sedno`) | 49.4 s of CPU | 48.6 s |
+| sedes n29, `Array.extract_append_extract._proof_1_1` | 2,515.1 G, 255.8 s, 164 MB | 2,417.3 G (-3.9 %), 250.4 s, 165 MB |
+| sedes n29, `_proof_1_3` | 1,052.9 G, 109.4 s, 163 MB | 1,009.8 G (-4.1 %), 106.0 s, 163 MB |
+| sedes n29, `_proof_1_2` | 236.9 G, 162 MB | 228.6 G (-3.5 %), 160 MB |
+| sedes n29, three of the middle | 248.7 G, 170 MB | 240.9 G (-3.1 %), 170 MB |
+
+(The 6.6 % that the sedes profile showed for `_proof_1_3` was on the
+kernel before the closures were folded: 1,997.5 against 1,865.8 G.  Three
+quarters of what is left is one address, that of the gc's rule for a
+mention, which hardly ever fails: without it alone `_proof_1_3` is
+1,018.7 G.)  So the gate pays on BSD sed only, 2 to 3.5 % of `check`, and
+costs 2.4 % on GNU sed and 3 to 4 % on sedes.  A form that loses nowhere
+was not found: an address that fails costs these two nothing, one that
+passes is their own first step again, and which it will be is not in the
+rule's text.  Now `sedno` and `sedno-export` leave the addresses out when
+`$SED --version` names GNU sed or sedes, and keep them for every other
+sed (BSD sed's kernel is byte for byte what it was); `GATE=yes` and
+`GATE=no` choose by hand.  The rules are the same with and without: the
+address can only be weaker than its rule.
+
+| four workers, in turn | main (f5ca9a6) | this |
+|---|---|---|
+| `bin/arena-run` of Init.Prelude, GNU sed (three each) | 32.4, 33.2, 32.3 s; 106.8, 109.0, 106.5 s of CPU; 564 to 570 MB the largest process | 32.0, 32.5, 31.9 s; 105.5, 107.8, 105.4 s; 556 to 565 MB |
+| the same, sedes n29 | 8.5, 8.5, 8.7 s; 23.1 to 23.6 s of CPU; 103 to 106 MB | 8.6, 8.5, 8.5 s; 23.2 to 23.6 s; 104 to 105 MB |
+| a 16th of Init, sedes n29, `check` (the quiet pair) | 245.9 s, 621.6 s of CPU, 293 MB the largest | 236.7 s (-3.7 %), 603.4 s (-2.9 %), 293 MB |
+
+(Init.Prelude's `check` on one GNU sed is 499.3 G by `gsed -f kernelf
+par.tasks` on main, kernel and lines the same files as in the section
+above, md5 for md5; the 1,095.6 G written there was not got again, 730.1 G
+for the kernel before it.  The ratios agree, -32 % here and -34 % there.)
+
+Codex read the change twice: no way to a wrong verdict or to a verdict on
+the wrong line.  What it found and what was done: with both limits at
+their defaults the old limit came first (`STILL` is 20 now, under the
+30 of `LIMIT`); a verdict that came as the sed was ended could leave the
+mark for the next line (the watch now writes the number of verdicts it
+saw, and the mark counts for the line the worker waits for only if the
+worker has written as many); the test depended on which sed started
+first (it asks whether one has been started again); the line that reads
+`/proc` was not what every shell reads the same way (rewritten, tried
+with a made-up `/proc` in sh, dash, bash and ksh).  One thing stays as a
+rule: `$SED` is the sed itself or a script that ends in `exec` of it,
+since the process the worker starts is the one it watches and ends.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
