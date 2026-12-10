@@ -7,7 +7,10 @@
 # the same lines with, after each child, its choice among the node's own
 # values:  $:5{ioi}  takes the first and the third ({ii} the first two; the
 # body of a binder has its own variable in front); and for each node that
-# uses any a record  17 7=ooi\  for the pages of sets (trie.sed, mode Q).
+# uses any a record  17 7=ooi\  for the pages of sets (trie.sed, mode Q),
+# printed before the node's line with its number in front as eight digits
+# (00000017 17 7=ooi\: sedno-export keeps the lines that begin with a
+# digit, already in the order join needs).
 # A node's set comes from its children's: for those of this run from the
 # table kept in the hold space (one entry per node, in order, closed by \x03;
 # every tenth also by \x02, every hundredth by \x01: an entry is reached by
@@ -303,8 +306,9 @@ P
 s/^.*\n//
 :rec
 /=;$/!{
-s/^\([0-9]*\)\([0-9]\)=\([oi]*\);$/\1\2 \2=\3\\\
+s/^\([0-9]*\)\([0-9]\)=\([oi]*\);$/0000000\1\2 \1\2 \2=\3\\\
 &/
+s/^0*\([0-9]\{8\} \)/\1/
 P
 s/^.*\n//
 }

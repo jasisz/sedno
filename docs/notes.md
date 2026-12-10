@@ -2796,6 +2796,77 @@ runs, every one got the same answer.  (The row of the 16th of Init is the
 run before that anchor; after it the gates and the 16th ran again: the same
 verdicts, 4,392 accepted, at a load of 6 to 8.)
 
+### build and pre start fewer processes
+
+On macOS each process costs some 3.3 ms of wall time to start (a fork
+alone 0.6 ms), and on Init.Prelude `build` started 1,624 processes (744 of
+them sed) and `pre` 807: with sedes most of the wall time of the two was
+starting processes.  Where the time went (a trace of every sed, sedes,
+Init.Prelude): `build` the front ~1.0 s, the edges of lbr 0.35 s, the
+shares of lbr 1.9 s, the pages 0.7 s, gendelta 0.6 s; `pre` setup and
+mkenv 0.4 s, the rounds of shares 2.55 s (each share ended some 7
+processes one after another), the end 0.85 s.  Nothing in the kernel
+changed; the same files come out, cut and glued by fewer processes:
+
+- lbr: a run's rules of its thousands, of its ten and of its own (own.sed, a
+  sed for the thousands, a `case`) are one file written by one generated
+  sed (mid.sed), for the runs of the shares in the same `xargs` pass that
+  writes their edges (each `sh` of it a quarter of the runs: 4 groups were
+  faster than 1, 16 or 64); the pages are `join -o` to a file and trie.sed
+  on two files (no sed between); lbr.sed prints its records already with
+  the eight digits in front, so `sed -n '/^[0-9]/p'` of the run's output is
+  all recs needs (was `tee | sed`); each run of a share's own has a file of
+  its own, and nodes.lbr is those files in order.
+- the closure of a share's needs: a round is `join -o 2.2 | sort -u - need`
+  and `comm -13` (was join, cut, sort, comm, sort -m and two mv).
+- the tries written in pieces are glued by one sed (glue.sed, a marker line
+  between files says how) instead of `sed 2q` and `sed 1,2d | sed '$!N..'`
+  per piece.
+- pre: a share writes "verdict, line" itself (was `paste`) and its own
+  .rej, .e and .done (was appends to common files); the lines to try are
+  cut into the shares by one sed, ranges with `w` (was wc, split and a mv
+  per share), into runs of lines that follow one another as `split -l`
+  cut them (dealing them round robin made some 70 shares instead of 50, and
+  each share's sed reads the environment again: GNU sed +20 % on pre);
+  the environment a share sees is copied once per generation, in the
+  background, not once per share; the result sed pipes its entries straight
+  into genenv.sed; the ids of the shares are shell variables (was a file
+  each).
+
+Two things that looked cheaper and were not.  A sed can write the records
+itself with `w`, which saves the `tee`; but BSD sed writes every line of
+`w` with write calls of its own: 200,000 lines take 7.1 s (5.2 s in the
+system) against 0.01..0.04 s on GNU sed and sedes, and build on BSD sed
+was 2..3 s slower.  So nothing writes many lines with `w`: the records are
+printed.  And one sed with `w` cutting lbr.sed (or the kernel) at its marks
+does not test the address of line 1 as `/MARK/q` does (Codex): those cuts
+stay the separate seds they were.
+
+Processes on Init.Prelude (sedes, the same with the other seds):
+
+| | d89ae50 | this |
+|---|---|---|
+| `build` | 1,624 (sed 744) | 1,008 (sed 495) |
+| `pre` | 807 (sed 289) | 473 (sed 307) |
+| `check` | unchanged | |
+
+Init.Prelude, 4 processes, pairs of d89ae50 and this run one after the
+other (sedes 4 pairs, GNU and BSD sed 3), medians of wall, user and system
+time and peak memory, at a load of 12 to 21 (another agent's benchmarks);
+the same 1,949 verdicts in every run, `check` unchanged:
+
+| | d89ae50 | this |
+|---|---|---|
+| sedes `build` | 5.49 s, 4.72 + 5.04 s CPU, 30 MB | 4.08 s (-26 %), 4.20 + 3.53 s, 30 MB |
+| sedes `pre` | 3.34 s, 0.98 + 2.07 s, 7 MB | 2.34 s (-30 %), 0.80 + 1.52 s, 7 MB |
+| GNU sed `build` | 9.98 s, 22.27 + 5.76 s, 174 MB | 9.54 s (-4 %), 22.66 + 4.09 s, 174 MB |
+| GNU sed `pre` | 5.94 s, 2.57 + 2.30 s, 16 MB | 5.98 s, 2.76 + 1.73 s, 16 MB |
+| BSD sed `build` | 13.20 s, 26.64 + 5.99 s, 22 MB | 11.88 s (-10 %), 26.93 + 4.44 s, 22 MB |
+| BSD sed `pre` | 10.10 s, 2.22 + 2.32 s, 5 MB | 10.12 s, 2.23 + 1.75 s, 5 MB |
+
+(Cycles: /usr/bin/time counts those of the first process only, here the
+shell; user + system time stands for them.)
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
