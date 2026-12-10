@@ -2721,6 +2721,81 @@ GNU sed gains little: its matcher already fails an unanchored search fast,
 and it has no group to pay for in the cut.  sedes paid for each of the
 four.
 
+### The environment trie splits its big blocks by the first character
+
+The environment trie finds a name by its last three characters (the classes
+of byte value mod 10).  Whole families of names end the same way (`.rec`,
+`.casesOn`, `.match_1`, `.mk`), so a few blocks held hundreds of rules: on
+`Nat.two_pow_succ_sub_succ_div_two._proof_1_1` a lookup met a block of 172
+rules on average (weighted by the lookups) and its hit at rule 46.  Now
+`mkenv` counts the rules of each block and splits a block that holds more
+than sqrt R of them (R: all keyed rules) once more by the class of the
+name's first character, `/^en|[class]/{` (`/^[^~]*~en|[class]/{` in
+`check`, the first frame only).  No number is chosen by hand: sqrt R is
+where a table of two levels has as many blocks as rules in a block; the
+16th of Init splits 14 of 342 blocks, Init.Prelude 12 of 246, all of Init
+67 of 639.  Two more cuts go with it, both of addresses that test nothing
+their contents do not test: an address whose block holds one thing (one
+rule, or one block) is left out, and so is the root `/^[^;]*;/{` (every
+rule asks for the `;` behind the name).  An address that is left out goes
+with its closing brace (`envaddr.sed` keeps a stack of k and d in the hold
+space).  A trie with no block to split is then main's trie less the root
+and the addresses over one thing.
+
+Why not more: every address is a regex that each sed holds.  Splitting
+every block by the first two characters (the prototype) cost GNU sed
++1.2 % memory and BSD sed +1.5 %, and sedes paid +0.05..0.13 % of
+instructions; splitting by one character above sqrt R, with the addresses
+over one thing gone, holds about as many regexes as main (479 against 438
+on the 16th of Init) and loses nowhere.  An address with no regex (`{`) is
+not free either: three of them per small block cost sedes 0.03 %, which is
+why the levels that test nothing are dropped and not written as `{`.
+
+Measured on the 16th of Init (`_proof_1_1` of `two_pow`, `_proof_1_3` of
+`Array.extract_append_extract`, `Std.Iter.toArray_eq_match_step`) and on
+Init.Prelude, one process each, load 3 to 5 (wall times are
+approximate); the same verdicts in every row:
+
+| | main (94ae656) | this |
+|---|---|---|
+| sedes n36, `_proof_1_3` | 721.8 G, 69.8 s, 160 MB | 719.0 G (-0.4 %), 69.0 s, 158 MB |
+| sedes n36, `two_pow` | 77.28 G, 7.7 s, 156 MB | 77.01 G (-0.3 %), 7.5 s, 152 MB |
+| sedes n36, `toArray` | 6.89 G, 139 MB | 6.84 G (-0.7 %), 138 MB |
+| GNU sed, `_proof_1_3` | 31,455 G, 2,245 s, 812 MB | 30,900 G (-1.8 %), 2,117 s, 810 MB |
+| GNU sed, `two_pow` | 2,303 G, 162 s, 754 MB | 2,242 G (-2.6 %), 156..162 s, 752 MB |
+| GNU sed, `toArray` | 97.3 G, 7.9 s, 646 MB | 96.9 G (-0.4 %), 7.7 s, 643 MB |
+| GNU sed, Init.Prelude `check` | 484.6 G, 43..48 s, 733 MB | 481.2 G (-0.7 %), 44..45 s, 728 MB |
+| GNU sed without M, `_proof_1_3` | 31,856 G, 2,251 s, 826 MB | 31,299 G (-1.7 %), 2,157 s, 819 MB |
+| GNU sed without M, `two_pow` | 2,348 G, 166 s, 764 MB | 2,287 G (-2.6 %), 159..166 s, 762 MB |
+| GNU sed without M, Init.Prelude | 511.6 G, 46..49 s, 746 MB | 508.2 G (-0.7 %), 46..49 s, 741 MB |
+| BSD sed, `two_pow` | 13,218 G, 675 s, 209.3 MB | 11,497 G (-13.0 %), 594 s, 209.2 MB |
+| BSD sed, `toArray` | 647.6 G, 33 s, 208.9..209.0 MB | 640.9 G (-1.0 %), 32..33 s, 208.9..209.0 MB |
+| BSD sed, the 150 heaviest of Init.Prelude | 1,209.7 G, 62..64 s, 101.6 MB | 1,174.2 G (-2.9 %), 62 s, 101.5..101.6 MB |
+| a 16th of Init, sedes n36, `check`, 4 workers | 171.1 s, 435.9 s of CPU, 969 MB | 165.1 s, 429.3 s of CPU, 948 MB |
+
+(BSD sed's peak memory moves by some 0.2 MB from run to run of the same
+kernel: main 209.30 MB and this 209.10..209.49 MB on `two_pow`.)
+
+The bound at sqrt R / 4 and 4 sqrt R (the same code, the bound changed):
+at sqrt R / 4 a little more is gained (sedes `two_pow` -0.5 %, GNU sed
+-2.8 %, BSD sed -13.4 %) but BSD sed holds 0.1..0.2 MB more; at 4 sqrt R
+the 16th of Init splits one block, and of the gain on `two_pow` (GNU sed,
+BSD sed) nearly nothing is left (-0.1 %).  So the gain is not flat in the
+bound: sqrt R is the largest of the three that loses nowhere.
+
+The gates: the Arena's small tests 191 right, one declined, one without a
+verdict on GNU sed with and without `M` and on BSD sed; Init.Prelude 1,965
+of 1,965 (md5 of the sorted verdicts 50a5208e) with and without `M`;
+`test.sh` 375 and `test-export.sh` 136 passed on both seds; the relative
+build the same files; GNU and BSD sed build the same trie for all of
+Init.  Codex read the diff: with two `~en|` on one line an unanchored test
+of the first character could enter the block of the second name first;
+the test is anchored to the first frame now (the tests of the last
+characters already were, by `^[^;]*`).  Of 2,279 lookups taken from the
+runs, every one got the same answer.  (The row of the 16th of Init is the
+run before that anchor; after it the gates and the 16th ran again: the same
+verdicts, 4,392 accepted, at a load of 6 to 8.)
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the

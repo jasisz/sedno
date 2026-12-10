@@ -19,7 +19,20 @@ here=$(cd "$(dirname "$0")" && pwd)
 cmd=$1
 # the environment rules of env0 and env1 as a trie by the last characters of
 # the name (envkey.sed, trie.sed, envaddr.sed); rules whose name has no key
-# follow the trie
+# follow the trie.  A block of the last three characters that holds more
+# rules than the square root of all the rules (R) is split once more by the
+# first character of the name: the last characters are shared by whole
+# families of names (.rec, .casesOn, .match_1, .mk), which by them alone fill
+# blocks of a hundred rules and more.  (sqrt R is the size at which a table
+# of two levels has as many blocks as rules in a block; a smaller block
+# stays as it is: each address is a regex more for every sed to hold, and
+# sedes passes the rules of a block fast.  The notes have sqrt R / 4 and
+# 4 sqrt R measured as well.)  The key of trie.sed is then the three
+# digits of the block, 1 and the digit of the first character in a split
+# block (0 0 in the others), and the fourth character from the end, which
+# orders the rules inside a block.  An address whose block holds one thing
+# (one rule, or one block under it) tests nothing that thing does not test
+# as well: one.sed marks it, and envaddr.sed leaves it out.
 # (trie.sed nests the rules by the digits of the key: the rules of each first
 # digit are written by themselves, side by side, and put one behind the
 # other inside the two lines that open the trie and the two that close it,
@@ -27,8 +40,23 @@ cmd=$1
 mkenv() {
   cat "$d/env0" "$d/env1" | $SED -f "$here/envkey.sed" > "$d/env.keyed"
   et="$d/et"; rm -rf "$et"; mkdir "$et"
-  $SED '/^X /d' "$d/env.keyed" | sort -s -k1,1 | $SED -n -e "/^0/w $et/k0" -e "/^1/w $et/k1" -e "/^2/w $et/k2" -e "/^3/w $et/k3" -e "/^4/w $et/k4" \
-    -e "/^5/w $et/k5" -e "/^6/w $et/k6" -e "/^7/w $et/k7" -e "/^8/w $et/k8" -e "/^9/w $et/k9"
+  $SED -n 's/^\([0-9][0-9][0-9]\)[0-9]* .*$/\1/p' "$d/env.keyed" | sort | uniq -c > "$et/sizes"
+  r=0
+  while read -r c p; do r=$((r + c)); done < "$et/sizes"
+  while read -r c p; do
+    if [ $((c * c)) -gt $r ]; then printf 's/^\\(%s\\)\\(.\\)\\(.\\) /\\11\\3\\2 /\nt\n' "$p"; fi
+  done < "$et/sizes" > "$et/split.sed"
+  echo 's/^\(...\)\(.\)\(.\) /\100\2 /' >> "$et/split.sed"
+  $SED '/^X /d' "$d/env.keyed" | $SED -f "$et/split.sed" | sort -s -k1,1 > "$et/keyed"
+  $SED 's/ .*//' "$et/keyed" > "$et/keys"
+  { $SED 's/^\(..\).*/\1/' "$et/keys" | uniq | $SED 's/.$//' | uniq -c
+    $SED 's/^\(...\).*/\1/' "$et/keys" | uniq | $SED 's/.$//' | uniq -c
+    $SED -n 's/^\(...\)0.*/\1/p' "$et/keys" | uniq -c
+    $SED -n 's/^\(...1.\).*/\1/p' "$et/keys" | uniq | $SED 's/..$//' | uniq -c
+    $SED -n 's/^\(...1.\).*/\1/p' "$et/keys" | uniq -c
+  } | $SED -n 's/^ *1 \([0-9]*\)$/\/^\\\/^en|\1\\\/{$\/s\/^\/-\//p' > "$et/one.sed"
+  $SED -n -e "/^0/w $et/k0" -e "/^1/w $et/k1" -e "/^2/w $et/k2" -e "/^3/w $et/k3" -e "/^4/w $et/k4" \
+    -e "/^5/w $et/k5" -e "/^6/w $et/k6" -e "/^7/w $et/k7" -e "/^8/w $et/k8" -e "/^9/w $et/k9" "$et/keyed"
   ep=
   for k in "$et"/k?; do
     [ -s "$k" ] || continue
@@ -41,7 +69,7 @@ mkenv() {
       if [ -n "$first" ]; then $SED 2q "$k.t"; first=; fi
       $SED 1,2d "$k.t" | $SED -e '$!N' -e '$!{' -e P -e D -e '}' -e '$d'
     done
-    if [ -z "$first" ]; then echo '}'; echo '}'; fi; } | $SED -f "$here/envaddr.sed" > "$d/envtrie"
+    if [ -z "$first" ]; then echo '}'; echo '}'; fi; } | $SED -f "$et/one.sed" | $SED -f "$here/envaddr.sed" > "$d/envtrie"
   rm -rf "$et"
   $SED -n -e '/^X /!d' -e 's/^X //' -e "y/$(printf '\001')/\n/" -e p "$d/env.keyed" >> "$d/envtrie"
 }
@@ -586,8 +614,9 @@ pre)
 check)
   d=$2; jobs=${3:-6}
   # (there the request is the first frame behind the line's head and the
-  # rules answer it where it stands: ..~en|NAME;)
-  $SED -e 's,^s/^\(en|[^;/]*;\[dw][^/]*/\)D,s/~\1~D,' -e 's/^s\/^en|\(.*\);\/F/s\/~en|\1;\/~F/' -e 's/^\/^en|\/{$/\/~en|\/{/' "$d/envtrie" > "$d/envtrief"
+  # rules answer it where it stands: ..~en|NAME;  the test of the first
+  # character of a split block looks at that frame, the first ~)
+  $SED -e 's,^s/^\(en|[^;/]*;\[dw][^/]*/\)D,s/~\1~D,' -e 's/^s\/^en|\(.*\);\/F/s\/~en|\1;\/~F/' -e 's/^\/^en|\(.*\)\/{$/\/^[^~]*~en|\1\/{/' "$d/envtrie" > "$d/envtrief"
   # the other declarations go through the fast layout of the kernel
   # (kernel.fast.sed): the line is  {U params}{O place}{Q}@counter~frames,
   # the variables wait in the hold space
