@@ -2867,6 +2867,57 @@ the same 1,949 verdicts in every run, `check` unchanged:
 (Cycles: /usr/bin/time counts those of the first process only, here the
 shell; user + system time stands for them.)
 
+### Sedno 2.2.0
+
+What is new since 2.1.0: a child that is a bound variable is written as
+its value; a sed that stands still is started again (and `bin/arena-run`
+says so); no address gate for any sed; four steps the kernel no longer
+takes; the environment trie splits its big blocks by the first character;
+`build` and `pre` start fewer processes; under dash (/bin/sh on Debian
+and Ubuntu) the trie's last rule is written as it is (main since d89ae50
+rejected Init.Prelude on Linux; 2.1.0 did not have the rule).  On the
+Arena it runs on sedes 0.4.0 (was 0.3.0).
+
+The Arena's `init-prelude` export through `bin/arena-run FILE 4`, as the
+Arena runs it: 2.1.0 on sedes 0.3.0 and 2.2.0 on sedes 0.4.0 (834af2e:
+on macOS the fix for dash leaves the same files), three pairs
+one after the other, medians (`nice -n 19`, M2, load 3 to 8).  Cycles and
+instructions are those of every sed process, summed (each sed run under a
+wrapper that reads its rusage); CPU is user + system of the whole tree;
+memory is the peak of the tree's summed footprint, sampled every 0.2 s.
+The same 1,965 declarations accepted in every run:
+
+| | 2.1.0, sedes 0.3.0 | 2.2.0, sedes 0.4.0 |
+|---|---|---|
+| wall | 12.5 s (12.3 to 13.5) | 9.6 s (9.4 to 9.7), -23 % |
+| CPU | 30.5 s | 20.8 s, -32 % |
+| cycles of the seds | 50.3 G | 32.3 G, -36 % |
+| instructions of the seds | 132.3 G | 93.0 G, -30 % |
+| peak memory, the tree | 467 MB | 376 MB, -19 % |
+| the largest sed | 110 MB | 87 MB |
+| sed processes | 1,026 | 828 |
+
+The same, one run each, on the other seds (2.1.0's runs came second, at a
+higher load: 8 and 12 to 24):
+
+| | 2.1.0 | 2.2.0 |
+|---|---|---|
+| GNU sed 4.10 | 39.0 s, 128.0 s CPU, 358 G cycles, 2,316 MB | 32.7 s, 103.6 s CPU, 274 G cycles (-23 %), 2,217 MB |
+| BSD sed | 83.6 s, 293.5 s CPU, 957 G cycles, 435 MB | 60.4 s, 194.4 s CPU, 649 G cycles (-32 %), 433 MB |
+
+The Arena's tests outside `tests/perf` and the exports of
+`test-export.sh` (232 exports, 4 processes each), 2.1.0 on sedes 0.3.0
+against 2.2.0 on sedes 0.4.0: the same exit code for every one (116
+accepted, 112 rejected, 4 declined: `orphan-ctor` and three of
+`tests/bad` whose rejection `bin/arena-run` reports as a decline).
+`tests/perf` (44, 60 s each): no exit code differs where both gave one;
+`magma-list-pair-n7` and `shift-cascade` are accepted by 2.2.0 in 52 and
+58 s and got no verdict from 2.1.0 in 60 s; 24 without a verdict in both.
+On Linux (a Debian container, dash as /bin/sh): Init.Prelude accepted
+(1,965) on sedes 0.4.0 in 4 s and on GNU sed 4.9 in 25 s, and the 232
+small tests the same exit codes as on macOS (GNU sed: `str-lit-utf8-bad`
+without a verdict in 120 s, as before).
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
