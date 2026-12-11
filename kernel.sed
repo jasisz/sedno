@@ -2894,9 +2894,9 @@ s/^ld|[0-9]*|[0-9]*|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^|;]*\)|\(\((A
 t top
 # (lF: the arguments are not equal: both are unfolded as below, and if
 # S and T are not equal then either, lG says so.  The fast layout remembers
-# such a pair when it mentions no variable and no named value, and answers
-# at once when it meets it again; Lean's kernel remembers failures at the
-# same place.  fast.parts)
+# such a pair (until the next gc when it mentions a named value), and
+# answers at once when it meets it again; Lean's kernel remembers failures
+# at the same place.  fast.parts)
 s/^lF|\([^|;]*\)|\([^|;]*\);/du|\1;nd;l5|\2;!K|lG|\1|\2;/
 t top
 s/^lG|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/

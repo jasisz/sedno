@@ -1384,8 +1384,15 @@ s/~lF|\([^|;]*\)|\([^|;]*\);/~du|\1;nd;l5|\2;!K|lG|\1|\2;/
 t UKp6475
 b end
 :Kp6c47
-s/{m \([^}]*}@[0-9]*~\)lG|\([^-@;]*\);/{n \2}{m \1lG|\2;/
-s/{M}\(@[0-9]*~\)lG|\([^-@;]*\);/{n \2}{M}\1lG|\2;/
+# (a pair that failed is kept in the head, {n S|T}, and the same pair fails
+# at once the next time, as Lean's failure cache does.  Pairs that mention
+# named values (-N) or variables (@N) are kept too: a name stands for one
+# text as long as it lives, and a name is never given twice; the gc drops
+# the pairs with named values, see :ggc.  The utf8Decode? lemma of Init
+# proved one failure, Nat.sub X k against Nat.sub Y k, 3,837 times in two
+# minutes without them.)
+s/{m \([^}]*}@[0-9]*~\)lG|\([^;]*\);/{n \2}{m \1lG|\2;/
+s/{M}\(@[0-9]*~\)lG|\([^;]*\);/{n \2}{M}\1lG|\2;/
 s/~lG|\([^|;]*\)|\([^|;]*\);/~X|`\1` and `\2` are not definitionally equal;/
 t top
 b end
@@ -6531,6 +6538,9 @@ b top
 s/$//
 :ggc
 s/^\({U [^}]*}\){g [0-9x]*}/\1/
+# (the failed pairs with named values go: they are answers that can be
+# found again, and as roots they would keep their values)
+s/{n [^}]*-[^}]*}//g
 H
 g
 s/{v [^}]*}//g

@@ -580,10 +580,11 @@ are what Lean's kernel does, the second is an order of our own:
   is unfolded (`lp`, `lm`, `ln`, `lo`).
 - When the arguments of one definition on both sides are not equal and the
   two unfolded are not equal either, the pair is remembered in the line's
-  head (`{n S|T}`, fast layout) if it mentions no variable and no named
-  value, and the same pair fails at once the next time (`lF`, `lG`).  A
-  pair with a named value is not kept: the same value gets a new name each
-  time it is put into a closure, so the text would not come again.
+  head (`{n S|T}`, fast layout), and the same pair fails at once the next
+  time (`lF`, `lG`).  Pairs with named values and variables are kept too
+  (a name stands for one text while it lives and is never given twice);
+  every gc drops the ones with named values.  See "Failed pairs with named
+  values are kept" below.
 
 Unfolding the head before comparing the arguments (never the arguments
 first) was measured and is not built: `perf/discarded-argument` and
@@ -2918,6 +2919,59 @@ On Linux (a Debian container, dash as /bin/sh): Init.Prelude accepted
 small tests the same exit codes as on macOS (GNU sed: `str-lit-utf8-bad`
 without a verdict in 120 s, as before).
 
+### Failed pairs with named values are kept
+
+`_private.Init.Data.String.Basic.0.ByteArray.utf8Decode?go_eq_utf8Decode?go_extract._unary`
+had no verdict in 30 minutes (sedes 0.4.0, one process, its slice of 1,456
+declarations); it was the one `TIMEOUT` of the first 640,000 lines of Init
+(i640).  At the bottom of its stack, for the whole run, stood one pair:
+`ByteArray.extract b (j + c.utf8Size) (min (i + (b.size - i)) b.size)`
+against `ByteArray.extract b (j + c.utf8Size) b.size`, with `i` a variable.
+The last arguments are not definitionally equal (that needs `i <= b.size`),
+so the arguments fail, both sides unfold (`lF`), and the failure goes down
+through `copySlice`, `Array.append`, `Array.extract.loop` to `Nat.sub` and
+`Nat.rec` on a variable, where it is found.  It is found again and again:
+in two minutes 19,196 `lF`, 98 % of them a pair seen before (335 distinct
+pairs), `Nat.sub X k` against `Nat.sub Y k` alone 3,837 times.  Every one
+of them mentions a named value, and such pairs were not kept.  Gruszka
+checks the same slice in 0.07 s and unfolds `ByteArray.extract` 3 times,
+`Nat.sub` 74 times, all declarations together: Lean's failure cache.
+
+Now the pair is kept whatever it mentions.  A named value stands for one
+text as long as it lives and its name is never given again, so a pair
+that failed under those names fails again.  The gc drops the pairs with
+named values (they are answers that can be found again, and they would
+keep their values alive), as it drops the memo of types that mentions
+one.
+
+| | before | after |
+|---|---|---|
+| the utf8Decode? lemma, slice, one process (container, sedes 0.4.0) | no verdict in 30 min | 21.3 / 22.3 s, 118 MB |
+| `Nat.two_pow_succ_sub_succ_div_two._proof_1_1`, slice, one process | 6.7 / 7.0 s, 59 MB | 6.7 / 6.9 s, 59 MB |
+| Init.Prelude, `bin/arena-run 4`, container, sedes | 2.6 / 2.5 s, 8.3 / 7.9 s CPU, 80 MB | 2.4 / 2.4 s, 7.7 / 7.5 s CPU, 80 MB |
+| i640 `check`, 4 workers, container, LIMIT 600 s | 456 s, 1,221 s CPU, 349 MB, 5,752 accepted, 1 `TIMEOUT` | 251 s (-45 %), 1,004 s CPU (-18 %), 335 MB, all 5,753 accepted |
+
+(i640 before: the run of 2.2.0 in linux/i640.out; a run of main again was
+stopped at 757 s with the same lemma still at work.)  The declarations of
+i640 that took 60 s or more after it (seen every 30 s): `Array.extract_append._proof_1_1`
+180 s, `Array.extract_append_extract._proof_1_1` 150 s,
+`Array.extract_extract._proof_1_1`, `Array.extract_append_extract._proof_1_3`,
+`Array.extract_append._proof_1_4` 60 s.
+
+Measured with it and not built:
+
+- reusing the name of a live value with the same text when a closure is
+  named (`sc|in` and `:nam`, a search of the hold space bucketed by the
+  node): on top of the kept pairs the lemma takes 10.2 s instead of 21.8
+  (the same pairs come back under the same names, gc -85 %), but
+  `two_pow` takes 9.0 s instead of 6.9 (+31 %), i640's `check` 332 s
+  instead of 251 (+32 %, CPU +32 %), and memory grows 2 to 6 %.  The
+  search is 15 to 23 % of the time in the profile of sedes (its regex
+  searches over the hold space): kept for a sed that searches the hold
+  space faster.
+- an `eq` of two named values that first compares their texts (`sy`):
+  nothing, alone or with the above.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
@@ -2953,7 +3007,8 @@ without a verdict in 120 s, as before).
   written `_x95`, a digit that starts a string component `_dN`;
   `tests/export2/names_one_to_one.ndjson`).
 - A memo of `wh` for closed tokens (measured, see above) and one of `eq`
-  (failures of closed pairs under one definition are kept, nothing else).
+  (failures of pairs under one definition are kept until the next gc,
+  nothing else).
 - Init beyond Init.Prelude: see below; the size is the wall.
 
 ### Init beyond Init.Prelude
