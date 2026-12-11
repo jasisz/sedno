@@ -46,7 +46,8 @@ mkenv() {
   while read -r c p; do
     if [ $((c * c)) -gt $r ]; then printf 's/^\\(%s\\)\\(.\\)\\(.\\) /\\11\\3\\2 /\nt\n' "$p"; fi
   done < "$et/sizes" > "$et/split.sed"
-  echo 's/^\(...\)\(.\)\(.\) /\100\2 /' >> "$et/split.sed"
+  # (printf, not echo: the echo of dash, /bin/sh on Debian, reads \100 as the byte @)
+  printf '%s\n' 's/^\(...\)\(.\)\(.\) /\100\2 /' >> "$et/split.sed"
   $SED -e '/^X /d' -f "$et/split.sed" "$d/env.keyed" | sort -s -k1,1 > "$et/keyed"
   $SED 's/ .*//' "$et/keyed" > "$et/keys"
   { $SED 's/^\(..\).*/\1/' "$et/keys" | uniq | $SED 's/.$//' | uniq -c

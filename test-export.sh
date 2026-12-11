@@ -140,5 +140,19 @@ for k in once always; do
 done
 fi
 rm -rf "$u"
+# under dash, /bin/sh on Debian and Ubuntu (where the Arena runs): its echo
+# reads backslashes that bash leaves alone (\100 is @), so build and pre
+# must leave the same files under dash as under bash (both named: where
+# /bin/sh is dash, the shebang alone would compare dash with itself)
+if command -v dash > /dev/null 2>&1 && command -v bash > /dev/null 2>&1; then
+  x=tests/export2/uint8_deceq_proof.ndjson
+  rm -rf "$d/w" "$d/dash"
+  bash ./sedno-export build "$x" "$d/w" > /dev/null 2>&1 && bash ./sedno-export pre "$d/w" 2 > /dev/null 2>&1
+  dash ./sedno-export build "$x" "$d/dash" > /dev/null 2>&1 && dash ./sedno-export pre "$d/dash" 2 > /dev/null 2>&1
+  if [ -s "$d/dash/pre.out" ] && diff -r -x pre.done -x pre.rounds "$d/w" "$d/dash" > /dev/null &&
+     [ "$(sort "$d/w/pre.done" | cksum)" = "$(sort "$d/dash/pre.done" | cksum)" ]; then
+    echo "PASS  $x: build and pre under dash, the same files"; p=$((p+1))
+  else echo "FAIL  $x: build and pre under dash: $(diff -rq -x pre.done -x pre.rounds "$d/w" "$d/dash" 2>&1 | head -2 | tr '\n' ' ' | cut -c1-150)"; f=$((f+1)); fi
+fi
 echo "$p passed, $f failed"
 [ "$f" -eq 0 ]

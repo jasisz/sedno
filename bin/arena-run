@@ -19,7 +19,7 @@
 export LC_ALL=C
 here=$(cd "$(dirname "$0")/.." && pwd)
 f=$1; jobs=${2:-${JOBS:-4}}
-[ -r "$f" ] || { echo "declined: cannot read $f"; exit 2; }
+[ -r "$f" ] || { printf 'declined: cannot read %s\n' "$f"; exit 2; }
 if [ -z "$SED" ]; then
   if sed --version 2>/dev/null | grep -q GNU; then SED=sed
   elif command -v gsed >/dev/null 2>&1; then SED=gsed
@@ -56,7 +56,7 @@ grep -v -e '^ACCEPT' -e '^REJECT' "$d/all" > "$d/decl"
 grep -e '^REJECT: .*not supported' -e '^REJECT: too many variables' -e '^REJECT: a record that is not read' \
      -e '^REJECT: heights and declarations do not line up' -e '^REJECT: .*stuck' \
      -e '^REJECT: missing name or level' "$d/all" >> "$d/decl"
-if [ -s "$d/decl" ]; then echo "declined: $(head -1 "$d/decl" | cut -c1-120)$s"; exit 2; fi
+if [ -s "$d/decl" ]; then printf 'declined: %s\n' "$(head -1 "$d/decl" | cut -c1-120)$s"; exit 2; fi
 if [ ! -s "$d/w/bad.out" ] && [ "$n" -ne "$t" ]; then echo "declined: $n verdicts for $t declarations$s"; exit 2; fi
 if [ "$a" -eq "$n" ]; then echo "accepted: $a declarations$s"; exit 0; fi
-echo "rejected: $(grep '^REJECT' "$d/all" | head -1 | cut -c1-160)$s"; exit 1
+printf 'rejected: %s\n' "$(grep '^REJECT' "$d/all" | head -1 | cut -c1-160)$s"; exit 1
