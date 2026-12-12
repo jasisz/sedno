@@ -2425,6 +2425,15 @@ t top
 # only goes away
 s/^\(=[^;]*;\)tM|[^;]*;/\1/
 t top
+# under nd (lazy delta: Lean's whnf_core after an unfold) Nat arithmetic is
+# computed only on a closed term, as Lean's reduce_nat (has_fvar): an
+# argument with a free variable, as written or in a named value it holds,
+# however deep (lC walks the values), and the head is looked up as any
+# other and, a definition, stays.  nG: closed, the arithmetic goes on
+s/^wh|(A (A \(Nat\.[A-Za-z]*\) \([^;]*@[^;]*;nd;\)/en|\1;wh|(A (A \1 \2/
+t top
+s/^wh|\((A (A Nat\.[A-Za-z]* \)\([^;]*-[0-9][^;]*\);nd;/lC|\2|;lV|\1\2;nd;/
+t top
 s/^wh|(A Nat.succ \([^;]*\);/wh|\1;L1|(A Nat.succ \1;/
 t top
 s/^=+\([0-9]*\) ;L1|[^;]*;/Na|\1|1;L8;/
@@ -2460,6 +2469,10 @@ t top
 s/^wh|(A (A Nat.shiftRight \([^;]*\);/L4|NR|\1|(A (A Nat.shiftRight \1;/
 t top
 s/^wh|(A (A Nat.pow \([^;]*\);/L4|Np|\1|(A (A Nat.pow \1;/
+t top
+s/^\(L4|[^;]*;\)nG;/\1/
+t top
+s/^wh|\([^;]*\);nG;/wh|\1;/
 t top
 # L4|OP|ARGS|ORIG;  split the two arguments, reduce each (L6, L7)
 s/^L4|\(N[^|]*\)|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\2;L5|\1|\3;/
@@ -2933,6 +2946,19 @@ t top
 s/^ld|[0-9]*|[0-9]*|/lf|/
 t top
 s/^lf|\([^|;]*\)|\([^|;]*\);/du|\1;nd;l5|\2;/
+t top
+# lC|TEXTS|SEEN;lV|TERM;  is TERM (an application of Nat arithmetic under
+# nd) open: a free variable in TEXTS, or in the text of a named value there
+# not seen yet (fetched and added); none left: closed
+s/^lC|[^|;]*@[^;]*;lV|(A (A \(Nat\.[A-Za-z]*\) \([^;]*\);nd;/en|\1;wh|(A (A \1 \2;nd;/
+t top
+s/^lC|[^-|;]*|[^;]*;lV|\([^;]*\);nd;/wh|\1;nG;nd;/
+t top
+s/^lC|\([^|;]*\)\(-[0-9][0-9]*\)\([^0-9][^|;]*\)|\([^|;]*\2 [^|;]*\);/lC|\1\3|\4;/
+t top
+s/^lC|\([^|;]*\)\(-[0-9][0-9]*\)\([^0-9][^|;]*\)|\([^|;]*\);/ex|\2 ;lE|\1\3|\4\2 ;/
+t top
+s/^=\([^;]*\);lE|\([^|;]*\)|\([^|;]*\);/lC|\2 \1|\3;/
 t top
 # du|TERM;  the definition at the head unfolded, then reduced as above
 s/^du|\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\([: ]\)/en|\3;du|\1\3\4/
