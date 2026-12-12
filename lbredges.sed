@@ -5,6 +5,10 @@
 # follows the lines from a share's nodes down to all the earlier nodes that
 # the share needs.
 /[$]:/!d
+# Most nodes with children are a binary application or binder.
+# Write both edges from the three padded ids without a P/D loop.
+s/^decl|axiom|E\([0-9][0-9]*\)||([APL] \$:\([0-9][0-9]*\) \$:\([0-9][0-9]*\) |;$/0000000\1 0000000\2 0000000\3 /
+t pair
 s/^decl|axiom|E\([0-9]*\)||[^$]*/\1 /
 s/[$]:\([0-9]*\)[^$]*/\1 /g
 s/\([0-9][0-9]*\) /0000000\1 /g
@@ -22,3 +26,8 @@ d
 P
 s/^[^\n]*\n//
 b a
+:pair
+s/0*\([0-9]\{8\}\) /\1 /g
+s/^\([0-9]* \)\([0-9]*\) \([0-9]*\) $/\1\2\
+\1\3/
+p

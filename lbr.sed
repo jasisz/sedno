@@ -13,12 +13,11 @@
 # digit, already in the order join needs).
 # A node's set comes from its children's: for those of this run from the
 # table kept in the hold space (one entry per node, in order, closed by \x03;
-# every tenth also by \x02, every hundredth by \x01: an entry is reached by
-# the last three digits of the number, with cuts and no search; so a run is
-# the 1000 nodes of one thousand), for earlier ones from the
+# every tenth also by \x02, every hundredth by \x01 and every
+# thousandth by \x10. The last four digits select the entry within
+# a run of 10000 nodes), for earlier ones from the
 # pages of earlier runs (put in at the mark by sedno-export); a node in
-# neither uses none.  So the nodes are handed over in runs of a few hundred:
-# the table stays small.
+# neither uses none.  The table is local to this run.
 # (The kernel does not rely on this: a child that got too few values is a
 # bound variable without a binder.)
 # The entries of the node's own ten are not looked up in the table: they are
@@ -26,8 +25,8 @@
 # it there, and the end of this file again when a ten is full), and a node
 # ends with g, N, D: the table, the next line behind it, and all up to that
 # first newline dropped.  So a line arrives as  ^D \n ENTRY ^C .. \n LINE
-# with the entries of the nodes of its ten before it.  The rules at the mark
-# TEN (sedno-export writes them for the thousands of the run) mark the
+# with the entries of the nodes of its ten before it.  The prefix before
+# the final digit identifies the ten. The rules below mark the
 # children of that ten with ^E, and the rules at w put the entry of the
 # child's last digit after it.  A child that stays marked (no such entry) is
 # looked up in the table like the others.
@@ -44,7 +43,14 @@ s/^/\
 t z0
 :z0
 /\ndecl|axiom|E[0-9]*||(/{
-#@TEN@
+# Match a child with the same prefix before its last digit. Avoid
+# an empty back-reference for single-digit nodes on BSD sed.
+:ten
+s/^\(.*\ndecl|axiom|E\([0-9][0-9]*\)[0-9]||(.*\$:\2[0-9]\) /\1 /
+t ten
+s/^\(.*\ndecl|axiom|E[0-9]||(.*\$:[0-9]\) /\1 /
+t ten
+/ /b w
 b nw
 :w
 s/^\(\n\)\([oi]*\)\(.*\$:[0-9]*0\) /\1\2\3{\2} /
@@ -87,8 +93,7 @@ y/iI/oi/
 b rec
 }
 s/\$:\([0-9]*\) /$:\1? /g
-# (numbers are padded to four digits meanwhile: the thousands, compared by a
-# back-reference, are never empty; BSD sed loses matches on an empty one)
+# Pad ids to at least four digits for the table lookup.
 s/\$:\([0-9]\)? /$:000\1? /g
 s/\$:\([0-9][0-9]\)? /$:00\1? /g
 s/\$:\([0-9][0-9][0-9]\)? /$:0\1? /g
@@ -99,74 +104,54 @@ s/^P\([0-9][0-9][0-9]\)/P0\1/
 :lt
 t lt0
 :lt0
-# (a child of this run is known by the thousands of its number: the same as
-# the node's own.  sedno-export writes them out for the run, at the mark,
-# so that most lines need no back-reference; the rule below is for a line
-# that the run's thousands do not fit.)
-#@RUN@
-s/^\(P\([0-9]*\)[0-9][0-9][0-9].*\$:\2[0-9][0-9][0-9]\)? /\1 /
+# Earlier runs go to the external trie. The first run has no prefix.
+s/^\(P[0-9]\{4\}.*\$:[0-9]\{4\}\)? /\1 /
+t l1
+s/^\(P\([0-9][0-9]*\)[0-9]\{4\}.*\$:\2[0-9]\{4\}\)? /\1 /
 t l1
 b l9
 :l1
 s/$//
-/[1-9][0-9][0-9] /{
-/1[0-9][0-9] /{
+# Drop whole thousands first, then the hundreds within the chosen
+# thousand. The table contains only entries already seen in this run.
 G
-s/\n[^]*/\
+/1[0-9][0-9][0-9] /s/\n[^]*/\
 /
-b l2
-}
-/2[0-9][0-9] /{
-G
-s/\n[^]*[^]*/\
+/2[0-9][0-9][0-9] /s/\n[^]*[^]*/\
 /
-b l2
-}
-/3[0-9][0-9] /{
-G
-s/\n[^]*[^]*[^]*/\
+/3[0-9][0-9][0-9] /s/\n[^]*[^]*[^]*/\
 /
-b l2
-}
-/4[0-9][0-9] /{
-G
-s/\n[^]*[^]*[^]*[^]*/\
+/4[0-9][0-9][0-9] /s/\n[^]*[^]*[^]*[^]*/\
 /
-b l2
-}
-/5[0-9][0-9] /{
-G
-s/\n[^]*[^]*[^]*[^]*[^]*/\
+/5[0-9][0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*/\
 /
-b l2
-}
-/6[0-9][0-9] /{
-G
-s/\n[^]*[^]*[^]*[^]*[^]*[^]*/\
+/6[0-9][0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
-b l2
-}
-/7[0-9][0-9] /{
-G
-s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+/7[0-9][0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
-b l2
-}
-/8[0-9][0-9] /{
-G
-s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+/8[0-9][0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
-b l2
-}
-/9[0-9][0-9] /{
-G
-s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+/9[0-9][0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
 /
-b l2
-}
-}
-G
-:l2
+s/.*//
+/1[0-9][0-9] /s/\n[^]*/\
+/
+/2[0-9][0-9] /s/\n[^]*[^]*/\
+/
+/3[0-9][0-9] /s/\n[^]*[^]*[^]*/\
+/
+/4[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*/\
+/
+/5[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*/\
+/
+/6[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*/\
+/
+/7[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+/
+/8[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+/
+/9[0-9][0-9] /s/\n[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*[^]*/\
+/
 s/.*//
 /1[0-9] /s/\n[^]*/\
 /
@@ -312,11 +297,12 @@ s/^0*\([0-9]\{8\} \)/\1/
 P
 s/^.*\n//
 }
+s/^[0-9]*999=\([oi]*\);$/\1/
 s/^[0-9]*99=\([oi]*\);$/\1/
 s/^[0-9]*9=\([oi]*\);$/\1/
 s/^[0-9]*=\([oi]*\);$/\1/
 H
-/[]$/{
+/[]$/{
 x
 y/\n//
 s/$/\

@@ -202,14 +202,18 @@ build)
   # (weigh.sed; sort puts each such node behind the place of the first
   # declaration that stands after it).  More i, more to do; a longer run of
   # one letter sorts behind a shorter one.
-  $SED -n -e '/^[NL][0-9]/d' -e '/^H /d' -e '/^--/d' -e '/^axiom E/{' -e 's/./i/g' -e H -e d -e '}' -e x -e 's/\n//g' -e p -e 's/.*//' -e x "$d/raw" > "$d/weights.own"
+  # Store 64 i as one z. In LC_ALL=C, z > i > the separator, so
+  # z^q i^r for 0 <= r < 64 compares exactly as a run of 64q+r i.
+  # Equal weights still compare by the unchanged task text.
+  $SED -n -e '/^[NL][0-9]/d' -e '/^H /d' -e '/^--/d' -e '/^axiom E/{' -e 's/./i/g' -e H -e d -e '}' -e x -e 's/\n//g' -e 's/i\{64\}/z/g' -e p -e 's/.*//' -e x "$d/raw" > "$d/weights.own"
   { paste -d' ' "$d/places" "$d/weights.own" | $SED = | $SED -e 'N' -e 's/\n/ /' -e '/^[0-9]* - /d' -e 's/^\([0-9]*\) \([0-9]*\) \(.*\)$/\2 2 \1 \3/'
     $SED = "$d/tasks" | $SED -e 'N' -e 's/\n/ /' | $SED -f "$here/weigh.sed"; } | sort -k1,1nr -k2,2nr -k3,3nr |
     $SED -n -e '/^[0-9]* 2 /{' -e 's/^[0-9]* 2 [0-9]* //' -e h -e d -e '}' -e 's/^[0-9]* 1 \([0-9]*\)$/\1 1 /' -e G -e 's/\n//' -e p > "$d/weights.of"
   # (a declaration's own line, marked 0, comes first of the lines with its
   # number; the others, marked 1, are put behind it until the next 0)
   { $SED = "$d/weights.own" | $SED -e 'N' -e 's/\n/ 0 /'; cat "$d/weights.of"; } | sort -k1,1n -k2,2n |
-    $SED -n -e '/^[0-9]* 0 /{' -e x -e 's/\n//g' -e '1!p' -e x -e 's/^[0-9]* 0 //' -e h -e 'b e' -e '}' -e 's/^[0-9]* 1 //' -e H -e ':e' -e '$!d' -e x -e 's/\n//g' -e p > "$d/weights"
+    $SED -n -e '/^[0-9]* 0 /{' -e x -e 's/\n//g' -e '1!p' -e x -e 's/^[0-9]* 0 //' -e h -e 'b e' -e '}' -e 's/^[0-9]* 1 //' -e H -e ':e' -e '$!d' -e x -e 's/\n//g' -e p |
+    $SED -e ':carry' -e 's/\(ii*\)\(zz*\)/\2\1/g' -e 't carry' -e 's/i\{64\}/z/g' > "$d/weights"
   # (the task lines in that order, most first, for check)
   a=$(printf '\001')
   paste -d "$a" "$d/weights" "$d/tasks" | sort -r | $SED "s/^[^$a]*$a//" > "$d/tasks.sorted"
@@ -223,9 +227,38 @@ build)
   paste -d' ' "$d/places" "$d/tasks" > "$d/ord.in" && $SED -n -f "$here/before.sed" "$d/ord.in" > "$d/ord.t.part" && mv "$d/ord.t.part" "$d/ord.t"
   rm -f "$d/ord.in"
   ) &
-  # (the nodes are cut into the runs of lbr, see below, as they are written)
+  # (the nodes are cut into the runs of lbr after parsing)
   w="$d/lbr"; rm -rf "$w"; mkdir "$w"
-  $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" | tee "$d/nodes.parsed" | split -a 4 -l 1000 - "$w/run."
+  $SED -n '/^axiom E/p' "$d/raw" | $SED -f "$d/resolve.sed" | $SED -f "$here/strings.sed" | $SED -f "$here/parse.sed" > "$d/nodes.parsed" || exit 1
+  # Write a balanced tree of line ranges. The left subtree handles
+  # its entire interval (ending in d), the right one the remaining
+  # lines. Positional parameters are local to each recursive call.
+  lbrtree() {
+    if [ "$2" -eq $(($1 + 1)) ]; then
+      printf 'w run.%04d\nd\n' "$1"
+    else
+      set -- "$1" "$2" $((($1 + $2) / 2))
+      printf '%s,%s{\n' "$(($1 * 10000 + 1))" "$(($3 * 10000))"
+      lbrtree "$1" "$3"
+      echo '}'
+      lbrtree "$3" "$2"
+    fi
+  }
+  # Bound the number of open w files. Fall back to split if the
+  # system or the selected sed has a smaller descriptor limit.
+  lbrsplit() (
+    cd "$2" || exit 1
+    lines=$(wc -l < "$1") || exit 1
+    runs=$(((lines + 9999) / 10000))
+    if [ "$runs" -gt 0 ] && [ "$runs" -le 768 ]; then
+      lbrtree 0 "$runs" > ranges.sed || exit 1
+      if "$SED" -n -f ranges.sed "$1"; then exit 0; fi
+      rm -f run.[0-9][0-9][0-9][0-9] || exit 1
+    fi
+    split -a 4 -l 10000 "$1" run.
+  )
+
+  lbrsplit "$d/nodes.parsed" "$w" || exit 1
   # a node that refers forward (order.sed) is looked for beside the rest
   $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.order" &
   # (and the names that each node can make the kernel ask for: the first
@@ -233,231 +266,196 @@ build)
   # (a list gets its name only when the sed that wrote it has ended well: a
   # list that is not whole must not be read as one, see beforeok.sed)
   { $SED -n -f "$here/beforerefs.sed" "$d/nodes.parsed" > "$d/ord.r.part" && mv "$d/ord.r.part" "$d/ord.r"; } &
-  # the loose ranges, in runs of 1000 nodes (lbr.sed finds a node of the run by
-  # the last three digits of its number): each run sees the pages of those before
+  # the loose ranges, in runs of 10000 nodes (lbr.sed finds a node of the run by
+  # the last four digits of its number): each run sees the pages of those before
   # (a run gets the pages of the nodes it refers to and no others: their
   # numbers (lbredges.sed), sorted, are joined with the records of the runs
   # before, which stand in the order of the numbers as they were written)
-  # (lbr.sed is read in pieces, cut at its marks: the rules of the run's
-  # thousands go in at TEN and RUN, its pages at LBR)
-  $SED '/^#@TEN@$/q' "$here/lbr.sed" > "$w/lbr.t"
-  $SED -e '1,/^#@TEN@$/d' -e '/^#@RUN@$/q' "$here/lbr.sed" > "$w/lbr.0"
-  # (the rules that mark the children of a node's own ten, see lbr.sed: for
-  # the thousands @ of a run, and for the first thousand, where a number is
-  # written without them)
-  e=$(printf '\005'); : > "$w/ten.k"; : > "$w/ten.0"
-  ten() { printf '%s\n' "/\\ndecl|axiom|E$1[0-9]||(/{" "s/\\\$:$1\\([0-9]\\) /\$:$1\\1$e /g" 't w' 'b nw' '}'; }
-  for x in 0 1 2 3 4 5 6 7 8 9; do
-    {
-      printf '%s\n' "/\\ndecl|axiom|E@$x[0-9][0-9]||(/{"
-      for y in 0 1 2 3 4 5 6 7 8 9; do ten "@$x$y"; done
-      printf '%s\n' 'b nw' '}'
-    } >> "$w/ten.k"
-    {
-      if [ $x = 0 ]; then ten ''; printf '%s\n' '/\ndecl|axiom|E[0-9][0-9]||(/{'; else printf '%s\n' "/\\ndecl|axiom|E$x[0-9][0-9]||(/{"; fi
-      for y in 0 1 2 3 4 5 6 7 8 9; do
-        if [ $x != 0 ]; then ten "$x$y"; elif [ $y != 0 ]; then ten "$y"; fi
-      done
-      printf '%s\n' 'b nw' '}'
-    } >> "$w/ten.0"
-  done
-  # (the rules of a run's thousands, from its first line, are one file for
-  # each run, mid: the rules of its ten (ten.0 for the first thousand, ten.k
-  # with @ the thousands K, nothing for a line that is not read so), the
-  # piece of lbr.sed between TEN and RUN, and the rule for the children of
-  # the run with the thousands K.  mid.sed writes it from the run and the
-  # files behind it, each after a line that names it: m.0, m.k, m.l.)
-  tr 'YZ' '\027\031' > "$w/mid.sed" <<'EOF'
-1{
-h
-s/^decl|axiom|E/E/
-s/^E\([0-9]*\).*/\1/
-t r
-:r
-s/^[0-9]\{1,3\}$/0/
-t g
-s/^\([0-9][0-9]*\)[0-9][0-9][0-9]$/\1/
-t g
-s/.*//
-b k
-:g
-s/.*/\/^P&[0-9][0-9][0-9]Y\/{\
-s\/\\$:&\\([0-9][0-9][0-9]\\)? \/$:&\\1Z \/\
-t l1\
-b l9\
-}/
-:k
-x
-s/^decl|axiom|E\([0-9]*\)||.*/\1/
-t m0
-:m0
-s/^[0-9]\{1,3\}$/-/
-t m
-s/^\([0-9][0-9]*\)[0-9][0-9][0-9]$/\1/
-t m
-s/.*//
-:m
-s/^/SR/
-s/$/|/
-G
-h
-d
-}
-/^#@T0@$/{
-x
-s/^S./S0/
-x
-d
-}
-/^#@TK@$/{
-x
-s/^S./SK/
-x
-d
-}
-/^#@TL@$/{
-x
-s/^S./SL/
-x
-d
-}
-x
-/^SR/{
-x
-b e
-}
-/^S0-|/{
-x
-p
-b e
-}
-/^S0/{
-x
-b e
-}
-/^SK[0-9]/{
-x
-G
-:a
-s/^\([^@]*\)@\(.*\nSK\([0-9]*\)|\)/\1\3\2/
-t a
-s/\n.*//
-p
-b e
-}
-/^SK/{
-x
-b e
-}
-x
-p
-:e
-${
-g
-s/^S[^|]*|\n//
-/./p
-}
-d
-EOF
-  $SED -e '1,/^#@RUN@$/d' -e '/^#@LBR@$/q' "$here/lbr.sed" > "$w/lbr.a"
-  $SED '1,/^#@LBR@$/d' "$here/lbr.sed" > "$w/lbr.b"
-  echo '#@T0@' > "$w/m.0"; echo '#@TK@' > "$w/m.k"; echo '#@TL@' > "$w/m.l"; echo 'Q ex|' > "$w/q"
-  # (the references of each run depend on no other run, nor do the rules of
-  # its thousands: four processes, each given a quarter of the runs; a
-  # sixteenth, or each run by itself, was slower, see the notes)
-  (cd "$w" && ls run.* > runs && xargs -P 4 -n $(( ($(wc -l < runs) + 3) / 4 )) sh -c 'e=$1; shift; for r; do "$0" -n -f "$e" "$r" > "edges.${r#run.}"; cut -d" " -f2 "edges.${r#run.}" | sort -u > "refs.${r#run.}"; "$0" -n -f mid.sed "$r" m.0 ten.0 m.k ten.k m.l lbr.0 > "mid.${r#run.}"; done' "$SED" "$here/lbredges.sed" < runs)
-  # A run needs the sets of the runs before it, so the runs of one process go
-  # one after another.  Four processes take a quarter of the runs each, and
-  # each does again what it needs from before its quarter: the nodes its own
-  # refer to, the nodes those refer to, and so on (a few thousand in
-  # Init.Prelude).  They are found by joining the newly found with the
-  # references, a round for each step down (23 at most in Init.Prelude).  A
-  # round costs about a fifth of a run: a share that is not done after four
-  # rounds for each run before it takes all the nodes before it, so a chain
-  # of references as long as the export costs twice a run and no more.
-  # Of the runs before its own a share is given the lines it needs and, for
-  # each other line, only the node's number (the table of lbr.sed is reached
-  # by place); what such a run prints is used for the share's pages only.
-  a=$(printf '\001'); u=$(printf '\025')
-  $SED '/^#@MAP@$/q' "$here/lbrnum.sed" > "$w/num.0"
-  $SED '1,/^#@MAP@$/d' "$here/lbrnum.sed" > "$w/num.b"
-  # lbrrun RUN OUT REFS [MID]: the run through lbr.sed, its pages the records
-  # of the nodes it refers to (REFS.N), the rules of its thousands MID (or
-  # written here); what it prints goes to OUT, and its records (the lines
-  # that begin with a digit) from there to recs.  (A sed writes each line of
-  # w with a call of its own on BSD: the records are not written so.)
+  # Only the pages of earlier masks change from one run to the next.
+  $SED '/^#@LBR@$/q' "$here/lbr.sed" > "$w/lbr.a" || exit 1
+  $SED '1,/^#@LBR@$/d' "$here/lbr.sed" > "$w/lbr.b" || exit 1
+  echo 'Q ex|' > "$w/q"
+  # Six runs at a time share one edge pass, one cut and one sort.
+  # The dense replay needs only references.
+  lbrprepare() {
+    (cd "$1" && ls run.* > runs &&
+      nl -b a -v 0 -n rz -w 4 -s ' ' runs > numbered &&
+      xargs -P 2 -n 12 sh "$here/lbrprep" "$SED" "$here" "$2" < numbered)
+  }
+  lbrprepare "$w" all || exit 1
+  a=$(printf '\001')
+  # lbrrun RUN OUT REFS. Join the run's references to earlier masks.
+  # Append the numeric records
+  # to the history and retain the annotated node lines for the kernel.
   lbrrun() {
-    join -o 2.2,2.3 "$3.${1##*.}" "$o/recs" > "$o/pj"
-    $SED -n -f "$here/trie.sed" "$w/q" "$o/pj" > "$o/pages"
-    m=$4
-    if [ -z "$m" ]; then m="$o/mid"; $SED -n -f "$w/mid.sed" "$1" "$w/m.0" "$w/ten.0" "$w/m.k" "$w/ten.k" "$w/m.l" "$w/lbr.0" > "$m"; fi
-    $SED -n -f "$w/lbr.t" -f "$m" -f "$w/lbr.a" -f "$o/pages" -f "$w/lbr.b" "$1" > "$2"
+    join -o 2.2,2.3 "$3.${1##*.}" "$o/recs" > "$o/pj" || return 1
+    $SED -n -f "$here/trie.sed" "$w/q" "$o/pj" > "$o/pages" || return 1
+    $SED -n -f "$w/lbr.a" -f "$o/pages" -f "$w/lbr.b" "$1" > "$2" || return 1
     $SED -n '/^[0-9]/p' "$2" >> "$o/recs"
   }
+  # Limit the prefix that the join of each run has to read. A group
+  # sees just the older records it names, then the new ones in order.
+  lbrgroup() {
+    sort -mu "$@" > "$o/union" &&
+      join -o 2.1,2.2,2.3 "$o/union" "$o/history" > "$o/recs" || return 1
+    old=$(wc -l < "$o/recs") || return 1
+    for ref; do
+      suffix=${ref##*.}
+      lbrrun "$dir/run.$suffix" "$o/out.$suffix" "$dir/refs" || return 1
+    done
+    tail -n "+$((old + 1))" "$o/recs" >> "$o/history"
+  }
+  # The same bounded joins work on the dense prefix and a share's own
+  # runs. Both number the nodes from zero.
+  lbrbatch() {
+    dir=$1; list=$2
+    count=$(wc -l < "$list") || return 1
+    if [ "$count" -lt 32 ]; then
+      while IFS= read -r c; do
+        lbrrun "$dir/$c" "$o/out.${c#run.}" "$dir/refs" || return 1
+      done < "$list"
+      return 0
+    fi
+    # Balance the history scanned once per group against new records
+    # scanned once per run in the group.
+    group=4
+    while [ $((group * group)) -lt "$count" ]; do group=$((2 * group)); done
+    mv "$o/recs" "$o/history" || return 1
+    set --
+    while IFS= read -r c; do
+      set -- "$@" "$dir/refs.${c#run.}"
+      if [ "$#" -eq "$group" ]; then
+        lbrgroup "$@" || return 1
+        set --
+      fi
+    done < "$list"
+    if [ "$#" -gt 0 ]; then lbrgroup "$@" || return 1; fi
+    mv "$o/history" "$o/recs"
+  }
+  # Every share after a needs earlier nodes. Close the union of the
+  # three root sets once. A child required by more than one later share
+  # is numbered and evaluated only once. Keep the roots separate too:
+  # a share starts with exactly its own incoming edges, never records
+  # for its own or later runs.
+  lbrroots() {
+    for s in b c d; do
+      [ -s "$w/share.$s" ] || continue
+      first=$($SED 1q "$w/share.$s") || return 1
+      lo=$($SED -n -e '1!d' -e 's/^decl|axiom|E\([0-9]*\)||.*/0000000\1/' -e 's/^0*\([0-9]\{8\}\)$/\1/p' "$w/$first") || return 1
+      [ -n "$lo" ] || return 1
+      # Inserting the boundary as a sentinel lets sed take the prefix.
+      { echo "$lo"; (cd "$w" && $SED 's/^run\./refs./' "share.$s" | xargs cat); } |
+        sort -u | $SED "/^$lo\$/,\$d" > "$o/root.$s" || return 1
+    done
+    sort -mu "$o"/root.? > "$o/need" || return 1
+    # The first four digits select the file of 10000 consecutive nodes.
+    nl -b a -v 0 -n rz -w 4 -s ' ' "$w/runs" | $SED 's/ run\./ edges./' > "$o/index"
+  }
+  lbrclose() {
+    cp "$o/need" "$o/new" || return 1
+    na="$o/need"; nb="$o/need.1"; xa="$o/new"; xb="$o/new.1"
+    # Only open edge files hit by the current frontier. Merge new ids
+    # into the sorted set once per round. Bound work on a deep chain.
+    r=0
+    while [ -s "$xa" ]; do
+      [ "$r" -lt "$((40 * n))" ] || return 1
+      cut -c1-4 "$xa" | uniq | join -o 2.2 - "$o/index" > "$o/files" || return 1
+      [ -s "$o/files" ] || return 1
+      # join may stop in the middle of the last run after matching
+      # the last id. Drain the pipe so the writer can finish normally.
+      (cd "$w" && xargs cat < "$o/files") |
+        { join -o 2.2 "$xa" - && cat > /dev/null; } |
+        sort -u > "$o/children" || return 1
+      comm -23 "$o/children" "$na" > "$xb" || return 1
+      [ -s "$xb" ] || break
+      sort -m "$na" "$xb" > "$nb" || return 1
+      t=$na; na=$nb; nb=$t; t=$xa; xa=$xb; xb=$t; r=$((r+1))
+    done
+    [ "$na" = "$o/need" ] || mv "$na" "$o/need"
+  }
+  lbrselect() {
+    # Number the input lines without rewriting the full term of every
+    # node. Check the original id of *each* selected line. Gaps or a
+    # child the index missed force the ordinary run-by-run traversal.
+    nl -b a -v 0 -n rz -w 8 -s "$a" "$d/nodes.parsed" |
+      join -t "$a" - "$o/need" |
+      $SED -n "s/^0*\([0-9][0-9]*\)$a\(decl|axiom|E\1||.*\)\$/\2/p" > "$o/lines" || return 1
+    [ "$(wc -l < "$o/lines")" -eq "$(wc -l < "$o/need")" ]
+  }
+  lbrrenumber() {
+    # Give every reference (including a line's own id) an ordinal.
+    # Join the references to the dense numbers on the old id, then put
+    # them back in token order. Keep a missing key visible as ! so the
+    # short path cannot silently omit a child. X keeps a child's payload
+    # nonempty even for consecutive references (join -e).
+    nl -b a -v 0 -n rz -w 8 -s ' ' "$o/need" > "$o/num" || return 1
+    tr ' ' "$a" < "$o/num" > "$o/map" || return 1
+    $SED -e '/^decl|axiom|E[0-9]*||(/s/\$:\([0-9]*\) /\
+0000000\1'"$a"'X/g' -e 's/^decl|axiom|E\([0-9]*\)||/0000000\1'"$a"'||/' \
+      -e 's/0*\([0-9]\{8\}\)'"$a"'/\1'"$a"'/g' "$o/lines" |
+      nl -b a -n rz -w 9 -s "$a" |
+      sort -S 32M -t "$a" -k2,2 > "$o/tokens" || return 1
+    join -t "$a" -1 2 -2 2 -a 1 -e '!' -o 1.1,2.1,1.3 "$o/tokens" "$o/map" |
+      sort -S 32M -t "$a" -k1,1 |
+      $SED -e 's/^[0-9]*'"$a"'0*\([0-9!][0-9]*\)'"$a"'||/decl|axiom|E\1||/' \
+        -e ':next' -e '/ |;$/!{' -e N \
+        -e 's/\n[0-9]*'"$a"'0*\([0-9!][0-9]*\)'"$a"'X/$:\1 /' -e 'b next' -e '}' > "$o/lines.n" || return 1
+    [ "$(wc -l < "$o/lines.n")" -eq "$(wc -l < "$o/need")" ] &&
+      [ -z "$($SED -n -e '/^decl|axiom|E[0-9]*||/!{p;q;}' -e '/\$:! /{p;q;}' "$o/lines.n")" ]
+  }
+  lbrreplay() {
+    : > "$o/recs"
+    lbrsplit "$o/lines.n" "$o" || return 1
+    lbrprepare "$o" refs || return 1
+    lbrbatch "$o" "$o/runs" || return 1
+    join -o 2.2,1.3 "$o/recs" "$o/num" |
+      $SED 's/^\(0*\([0-9]*\([0-9]\)\)\) [0-9]=/\1 \2 \3=/' > "$o/seed"
+  }
+  lbrseed() {
+    o="$w/shared"
+    mkdir "$o" && lbrroots && lbrclose || return 1
+    if [ ! -s "$o/need" ]; then : > "$o/seed"; return 0; fi
+    lbrselect && lbrrenumber && lbrreplay
+  }
   lbrshare() {
-    o="$w/s.$1"; mkdir "$o"; : > "$o/recs"
-    first=$($SED 1q "$w/share.$1")
-    $SED "/^$first\$/,\$d" "$w/runs" > "$o/before"
-    if [ -s "$o/before" ]; then
-      lo=$($SED -n -e '1!d' -e 's/^decl|axiom|E\([0-9]*\)||.*/0000000\1/' -e 's/^0*\([0-9]\{8\}\)$/\1/p' "$w/$first")
-      (cd "$w" && $SED 's/^run\./edges./' "$o/before" | xargs cat) > "$o/edges"
-      { echo "$lo"; (cd "$w" && $SED 's/^run\./refs./' "share.$1" | xargs cat); } | sort -u | $SED "/^$lo\$/,\$d" > "$o/need"
-      # (a round: the references of the newly found joined to the found,
-      # sort -u; the newly found are what that added, comm.  The found and
-      # the newly found are two files each, written in turn.)
-      cp "$o/need" "$o/new"; n=$(( 4 * $(wc -l < "$o/before") )); r=0
-      na="$o/need"; nb="$o/need.1"; xa="$o/new"; xb="$o/new.1"
-      while [ -s "$xa" ] && [ $r -lt $n ]; do
-        join -o 2.2 "$xa" "$o/edges" | sort -u - "$na" > "$nb"
-        comm -13 "$na" "$nb" > "$xb"
-        t=$na; na=$nb; nb=$t; t=$xa; xa=$xb; xb=$t; r=$((r+1))
-      done
-      [ "$na" = "$o/need" ] || mv "$na" "$o/need"
-      if [ -s "$xa" ]; then
-        for c in $(cat "$o/before"); do lbrrun "$w/$c" "$o/before.out" "$w/refs" "$w/mid.${c#run.}"; done
+    o="$w/s.$1"; mkdir "$o" || return 1
+    : > "$o/recs"
+    if [ "$1" != a ]; then
+      if [ "$ready" = yes ]; then
+        join -o 2.1,2.2,2.3 "$w/shared/root.$1" "$w/shared/seed" > "$o/recs" || return 1
       else
-        # The nodes needed are a few of each run before: they are numbered
-        # anew from 0 in their order (lbrnum.sed, with the new numbers as
-        # pages), which makes them a few whole runs, and the records of their
-        # sets are given their own numbers back.
-        nl -b a -v 0 -n rz -w 8 -s ' ' "$o/need" > "$o/num"
-        { echo 'Q ex|'; $SED "s/^0*\([0-9][0-9]*\) 0*\([0-9]*\([0-9]\)\)\$/\2 \3=\1$u\\\\/" "$o/num"; } | $SED -n -f "$here/trie.sed" > "$o/map"
-        $SED "s/\$/$a+/" "$o/need" > "$o/need.a"
-        (cd "$w" && xargs cat < "$o/before") | $SED -e "s/^decl|axiom|E\([0-9]*\)||/0000000\1$a&/" -e "s/^0*\([0-9]\{8\}$a\)/\1/" | join -t "$a" - "$o/need.a" | $SED -e "s/^[^$a]*$a\(.*\)$a+\$/\1/" > "$o/lines"
-        $SED -n -f "$w/num.0" -f "$o/map" -f "$w/num.b" "$o/lines" > "$o/lines.n"
-        if [ "$(wc -l < "$o/lines.n")" -eq "$(wc -l < "$o/need")" ] && [ -z "$($SED -n -e '/^decl|axiom|E[0-9]*||/!{p;q;}' -e '/\$:! /{p;q;}' "$o/lines.n")" ]; then
-          split -a 4 -l 1000 "$o/lines.n" "$o/run."
-          for c in "$o"/run.*; do
-            [ -f "$c" ] || continue
-            $SED -n -f "$here/lbredges.sed" "$c" | cut -d' ' -f2 | sort -u > "$o/refs.${c##*.}"
-            lbrrun "$c" "$o/before.out" "$o/refs"
-          done
-          join -o 2.2,1.3 "$o/recs" "$o/num" | $SED 's/^\(0*\([0-9]*\([0-9]\)\)\) [0-9]=/\1 \2 \3=/' > "$o/recs.o"
-          mv "$o/recs.o" "$o/recs"
-        else
-          # (the long way: each run before in its place, a line that is not
-          # needed as the node's number alone; a run of which the share
-          # needs nothing is left out)
-          (cd "$w" && xargs cat < "$o/before") | $SED -e "s/^decl|axiom|E\([0-9]*\)||/0000000\1$a&/" -e "s/^0*\([0-9]\{8\}$a\)/\1/" | join -t "$a" -a 1 - "$o/need.a" | $SED -e "s/^[^$a]*$a\(.*\)$a+\$/\1/" -e t -e "s/^\([0-9]*\)$a.*/E\1/" | split -a 4 -l 1000 - "$o/run."
-          for c in "$o"/run.*; do
-            if [ -n "$($SED -n -e '/^E/d' -e 's/^\(.\).*/\1/p' -e q "$c")" ]; then lbrrun "$c" "$o/before.out" "$w/refs"; fi
-          done
-        fi
+        # A long chain or invalid dense mapping needs the original
+        # positions of the nodes. Replay the full prefix in order.
+        first=$($SED 1q "$w/share.$1")
+        $SED "/^$first\$/,\$d" "$w/runs" > "$o/before" || return 1
+        for c in $(cat "$o/before"); do
+          lbrrun "$w/$c" "$o/before.out" "$w/refs" || return 1
+        done
       fi
     fi
-    # (each run of the share's own has a file of its own: nodes.lbr is
-    # those files in order; what a run before prints is not kept)
-    for c in $(cat "$w/share.$1"); do lbrrun "$w/$c" "$o/out.${c#run.}" "$w/refs" "$w/mid.${c#run.}"; done
+    lbrbatch "$w" "$w/share.$1"
   }
-  # (a share does again what it needs of the runs before it, so a later share
-  # is given fewer runs of its own: 5, 3, 3 and 3 of every 14)
+  # The first share starts early, so it takes 5 of every 14 runs.
   n=$(wc -l < "$w/runs"); n1=$(( (5 * n + 13) / 14 )); n2=$(( (8 * n + 13) / 14 )); n3=$(( (11 * n + 13) / 14 ))
   $SED "$((n1 + 1)),\$d" "$w/runs" > "$w/share.a"
   $SED -e "1,${n1}d" -e "$((n2 + 1)),\$d" "$w/runs" > "$w/share.b"
   $SED -e "1,${n2}d" -e "$((n3 + 1)),\$d" "$w/runs" > "$w/share.c"
   $SED "1,${n3}d" "$w/runs" > "$w/share.d"
-  for s in a b c d; do if [ -s "$w/share.$s" ]; then ( lbrshare "$s" ) & fi; done
+  shares=
+  ready=
+  for s in a b c d; do
+    if [ -s "$w/share.$s" ]; then
+      # Share a can start while the common prefix is being prepared.
+      if [ "$s" != a ] && [ -z "$ready" ]; then
+        if ( lbrseed ); then ready=yes; else ready=no; fi
+      fi
+      ( lbrshare "$s" ) & shares="$shares $!"
+    fi
+  done
+  failed=
+  for pid in $shares; do wait "$pid" || failed=1; done
   wait
+  [ -z "$failed" ] || exit 1
   cat "$w"/s.?/out.* | $SED -n '/^decl|/p' > "$d/nodes.lbr"
   rm -rf "$w"
   # A node that is a constant alone is written as that constant in every
@@ -465,19 +463,19 @@ EOF
   # two texts, the reference and the name that ex puts in its place, and
   # two terms that differ only so would not be equal as text (a comparison
   # that should end at once would reduce both sides; Init's
-  # Mon.revlex_k_eq_revlex went down a million steps of fuel so).  The
-  # tokens of all nodes one per line, numbered; those that name a constant
-  # (join with the table of constants) put back in their place by sort.
-  a=$(printf '\001'); e=$(printf '\002')
-  $SED -n "s/^decl|axiom|E\([0-9]*\)||\([A-Za-z_][^ (#']*\) |;\$/\1$a\2/p" "$d/nodes.lbr" | sort -t "$a" -k1,1 > "$d/leaves"
+  # Mon.revlex_k_eq_revlex went down a million steps of fuel so).
+  # Resolve just the closed child references. A table of leaf pages
+  # avoids numbering, sorting and merging all tokens in the graph.
+  u=$(printf '\025')
+  $SED -n -e "s/^decl|axiom|E\([0-9]*\)\([0-9]\)||\([A-Za-z_][^ (#']*\) |;\$/\1\2 \2=\3/p" "$d/nodes.lbr" > "$d/leaves" || exit 1
   if [ -s "$d/leaves" ]; then
-    $SED "s/\$/ $e/" "$d/nodes.lbr" | tr ' ' '\n' | $SED = | $SED -e N -e "s/\n/$a/" > "$d/tok"
-    $SED -n "s/^\([0-9]*\)$a\\\$:\([0-9]*\)\({}\)\{0,1\}\$/\2$a\1/p" "$d/tok" | sort -S 32M -t "$a" -k1,1 | join -t "$a" -o 1.2,2.2 - "$d/leaves" | sort -S 32M -t "$a" -k1,1n > "$d/tok.in"
-    # (tok is in the order of its numbers already: the two are merged, not sorted)
-    sort -m -s -u -t "$a" -k1,1n "$d/tok.in" "$d/tok" | cut -d "$a" -f 2- | $SED -e ':j' -e "/$e\$/!{" -e N -e 's/\n/ /' -e 'b j' -e '}' -e "s/ $e\$//" > "$d/nodes.lbr.i"
+    { echo 'Q ex|'; $SED -e 's/[\\&/]/\\&/g' -e "s/\$/$u\\\\/" "$d/leaves"; } |
+      $SED -n -f "$here/trie.sed" > "$d/leaf.pages" || exit 1
+    $SED "/^#@LEAVES@\$/r $d/leaf.pages" "$here/inline.sed" > "$d/inline.sed" || exit 1
+    $SED -f "$d/inline.sed" "$d/nodes.lbr" > "$d/nodes.lbr.i" || exit 1
     if [ "$(wc -l < "$d/nodes.lbr.i")" -eq "$(wc -l < "$d/nodes.lbr")" ]; then mv "$d/nodes.lbr" "$d/nodes.lbr.w"; mv "$d/nodes.lbr.i" "$d/nodes.lbr"; fi
   fi
-  rm -f "$d/leaves" "$d/tok" "$d/tok.in" "$d/nodes.lbr.i"
+  rm -f "$d/leaves" "$d/leaf.pages" "$d/inline.sed" "$d/nodes.lbr.i"
   # the pages of nodes: for the kernel (gennodes) and, in the general form, for
   # the walk of gendelta (genwalk); the two are written side by side
   # (trie.sed nests the pages by the number of digits of a node's number and
