@@ -2777,6 +2777,14 @@ t top
 # eq|S|T;  vanishes when S and T are definitionally equal, else raises X.
 s/^eq|\([^|;]*\)|\1;//
 t top
+# (two texts that differ only in the names of values written alike are one
+# term, before either side is reduced: sy.  Two sides that reduce alike in
+# turn name their results apart: a recursor on Init's hugeFuel went down a
+# million steps comparing Nat.rec .. 999999 with itself so)
+s/^eq|\([^|;]*-[0-9][^|;]*\)|\([^|;]*-[0-9][^|;]*\);/sy|\1|\1|\2|;!K|eZ|\1|\2;/
+t top
+s/^eZ|\([^|;]*\)|\([^|;]*\);/wh|\1;nd;l1|\2;/
+t top
 s/^eq|\([^|;]*\)|\([^|;]*\);/wh|\1;nd;l1|\2;/
 t top
 # Lazy unfolding, as Lean's kernel does it.  Both sides are first reduced
