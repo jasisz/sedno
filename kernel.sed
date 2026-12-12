@@ -2463,11 +2463,18 @@ s/^=Nat\.zero ;L6|/=+0 ;L6|/
 t top
 s/^=+\([0-9]*\) ;L6|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\3;L7|\2|\1|\4;/
 t top
+# the first argument is not a literal: the definition is unfolded with that
+# argument as it was reduced here, not as it was written, so that it is not
+# reduced again inside (a chain of n divisions reduced its innermost 2^n times)
+s/^=\([^!|;][^|;]*\);L6|[^|;]*|\([^|;]*\)|\((A (A Nat\.[A-Za-z]* \)[^|;]*;/wD|\3\1\2;/
+t top
 s/^=[^;]*;L6|[^|;]*|[^|;]*|\([^|;]*\);/wD|\1;/
 t top
 s/^=Nat\.zero ;L7|/=+0 ;L7|/
 t top
 s/^=+\([0-9]*\) ;L7|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/\2|\3|\1;L8;/
+t top
+s/^=\([^!|;][^|;]*\);L7|[^|;]*|\([0-9]*\)|\((A (A Nat\.[A-Za-z]* \)[^|;]*;/wD|\3+\2 \1;/
 t top
 s/^=[^;]*;L7|[^|;]*|[^|;]*|\([^|;]*\);/wD|\1;/
 t top
