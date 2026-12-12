@@ -79,6 +79,9 @@ t cz
 # -iii stands for it, {v -iii|TERM} keeps it (so closures hold only atoms)
 s/^sc|in|n||\([([][^|;]*\)||\([^;]*\);\([^~]*\)~@\([0-9]*\)~\(.*\)$/sc|in|n||-\4 ||\2;\3~@\4i~\5{v -\4|\1}/
 t top
+# a value whose text starts with  is in whnf as it stands (wx hands it back)
+s/^sc|in|n||\([([][^|;]*\)||\([^;]*\);\([^~]*\)~@\([0-9]*\)~\(.*\)$/sc|in|n||-\4 ||\2;\3~@\4i~\5{v -\4|\1}/
+t top
 # ex|TOKEN ;  one level of a node: returns =TERM; whose children are tokens
 s/^ex|\(-[0-9]*\) ;\(.*{v \1|\([^}]*\)}.*\)$/=\3;\2/
 t top
@@ -1611,6 +1614,7 @@ s/^fx|\([^|;]*\)|\(\$[A-Za-z_][^ ]* \)/fx|\1\2|/
 t top
 s/^fx|\([^|;]*\)|\([$[-][^ ]*\) \([^;]*\);/ex|\2 ;fy|\1|\3;/
 t top
+s/^=\([^;]*\);fy|/=\1;fy|/
 s/^=\([^;]*\);fy|\([^|;]*\)|\([^;]*\);/fx|\2|\1\3;/
 t top
 s/^fx|\([^|;]*\)|;/=\1;/
@@ -1766,7 +1770,7 @@ t scan
 b ab3
 :ab1
 G
-s/^\(sc|[^;]*|\)\(-[0-9]*\) \([^;]*;\)\n.*{v \2|\([^}]*\)}.*/\1\4\3/
+s/^\(sc|[^;]*|\)\(-[0-9]*\) \([^;]*;\)\n.*{v \2|*\([^}]*\)}.*/\1\4\3/
 s/\n.*//
 b scan
 }
@@ -2405,6 +2409,9 @@ t top
 # without this rule).  L8 turns the answer into a literal or a Bool.
 s/^\(w[hD]\)|\(\((A \)*\)\([$[-][^ ]*\) \([^;]*\);/ex|\4 ;wx|\1|\2|\5;/
 t top
+s/^=\([^;]*\);wx|w[hD]||;/=\1;/
+t top
+s/^=\([^;]*\);wx|/=\1;wx|/
 s/^=\([^;]*\);wx|\(w[hD]\)|\([^|;]*\)|\([^;]*\);/\2|\3\1\4;/
 t top
 # (wk: the same for a constant that the environment answers with no
@@ -2466,6 +2473,9 @@ t top
 # the first argument is not a literal: the definition is unfolded with that
 # argument as it was reduced here, not as it was written, so that it is not
 # reduced again inside (a chain of n divisions reduced its innermost 2^n times)
+# (a compound one is named, its value marked  as in whnf: iL)
+s/^=\([([][^|;]*\);L6|[^|;]*|\([^|;]*\)|\((A (A Nat\.[A-Za-z]* \)[^|;]*;/sc|in|n||\1||# ;iL|\3|\2;/
+t top
 s/^=\([^!|;][^|;]*\);L6|[^|;]*|\([^|;]*\)|\((A (A Nat\.[A-Za-z]* \)[^|;]*;/wD|\3\1\2;/
 t top
 s/^=[^;]*;L6|[^|;]*|[^|;]*|\([^|;]*\);/wD|\1;/
@@ -2473,6 +2483,8 @@ t top
 s/^=Nat\.zero ;L7|/=+0 ;L7|/
 t top
 s/^=+\([0-9]*\) ;L7|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/\2|\3|\1;L8;/
+t top
+s/^=\([([][^|;]*\);L7|[^|;]*|\([0-9]*\)|\((A (A Nat\.[A-Za-z]* \)[^|;]*;/sc|in|n||\1||# ;iL|\3+\2 |;/
 t top
 s/^=\([^!|;][^|;]*\);L7|[^|;]*|\([0-9]*\)|\((A (A Nat\.[A-Za-z]* \)[^|;]*;/wD|\3+\2 \1;/
 t top
@@ -2680,6 +2692,8 @@ t top
 s/^F[^;]*;kz|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t top
 s/^F[^;]*;=[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
+t top
+s/^=\([^|;]*\);iL|\([^|;]*\)|\([^|;]*\);/wD|\2\1\3;/
 t top
 #@G 6
 /^[=F]/!{
@@ -2949,8 +2963,10 @@ s/^sy|[^;]*;!K|//
 t top
 s/^sy|[^;]*;/X|two texts;/
 t top
+s/^=\([^|;]*\);sJ|/=\1;sJ|/
 s/^=\([^|;]*\);sJ|\([0-9]*\)|/ex|-\2 ;sQ|\1|/
 t top
+s/^=\([^|;]*\);sQ|/=\1;sQ|/
 s/^=\([^|;]*\);sQ|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/sy|\3|\2|\1|\4;/
 t top
 # ls|S|T;  one head, argument by argument
@@ -3193,6 +3209,7 @@ t top
 # Sort u : Sort (succ u)
 s/^t\([iy]\)|\([$[-][^ ]*\) ;/ex|\2 ;tx|\1;/
 t top
+s/^=\([^;]*\);tx|/=\1;tx|/
 s/^=\([^;]*\);tx|\([iy]\);/t\2|\1;/
 t top
 # (tX|PARAMS|TYPE: the same for a constant whose page says what the
