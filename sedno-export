@@ -161,9 +161,9 @@ build)
   # reads a file once and ends by itself)
   trap 'kill $(jobs -p) 2>/dev/null; exit 143' INT TERM HUP
   $SED -n -f "$here/raw.sed" "$f" > "$d/raw"
-  for t in N L; do
-    { echo "P $t"; $SED -n "/^$t[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trie$t" &
-  done
+  # (the names written short: shortnames.sed)
+  { echo "P N"; $SED -n "/^N[0-9]/p" "$d/raw" | $SED -f "$here/shortnames.sed" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trieN" &
+  { echo "P L"; $SED -n "/^L[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trieL" &
   wait
   $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
   # (the two lists of "declared before used" get their names when they are
