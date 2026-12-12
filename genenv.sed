@@ -45,6 +45,9 @@ y//( /
 y/#//
 s//i/g
 s/|i*\(i*\)/|\1|/
+# (a node token in BODY, as an export's value is when gendelta wrote no
+# {D ..}: the place of its levels, as gendelta marks it)
+s/\([$[]:[0-9]*\)\([ =]\)/\1\2/g
 G
 s/^\(.*\)\n\(.*\)$/\2\1/
 b td

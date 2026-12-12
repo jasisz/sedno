@@ -13,7 +13,10 @@
 #                  tM|TOKEN ; behind the request.
 #                  The memo turns itself on: while it is off the last such
 #                  request waits as {m TOKEN } before the counter ({m } at first), and the
-#                  same request twice in a row writes {M} there.  (Measured
+#                  same request twice in a row writes {M} there (a request
+#                  for the type of a constant by its name counts the same
+#                  way: fast.parts, the item of ty|NAME ; since the export
+#                  writes a constant alone by its name, not as a token).  (Measured
 #                  on nine declarations: the four that gain nothing from a
 #                  memo never ask twice in a row, the five that gain do so
 #                  within their first 500 requests; see README.)

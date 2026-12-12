@@ -450,6 +450,23 @@ EOF
   wait
   cat "$w"/s.?/out.* | $SED -n '/^decl|/p' > "$d/nodes.lbr"
   rm -rf "$w"
+  # A node that is a constant alone is written as that constant in every
+  # node that names it as a closed child ($:N or $:N{}): else one constant would have
+  # two texts, the reference and the name that ex puts in its place, and
+  # two terms that differ only so would not be equal as text (a comparison
+  # that should end at once would reduce both sides; Init's
+  # Mon.revlex_k_eq_revlex went down a million steps of fuel so).  The
+  # tokens of all nodes one per line, numbered; those that name a constant
+  # (join with the table of constants) put back in their place by sort.
+  a=$(printf '\001'); e=$(printf '\002')
+  $SED -n "s/^decl|axiom|E\([0-9]*\)||\([A-Za-z_][^ (#']*\) |;\$/\1$a\2/p" "$d/nodes.lbr" | sort -t "$a" -k1,1 > "$d/leaves"
+  if [ -s "$d/leaves" ]; then
+    $SED "s/\$/ $e/" "$d/nodes.lbr" | tr ' ' '\n' | $SED = | $SED -e N -e "s/\n/$a/" > "$d/tok"
+    $SED -n "s/^\([0-9]*\)$a\\\$:\([0-9]*\)\({}\)\{0,1\}\$/\2$a\1/p" "$d/tok" | sort -t "$a" -k1,1 | join -t "$a" -o 1.2,2.2 - "$d/leaves" > "$d/tok.in"
+    sort -s -u -t "$a" -k1,1n "$d/tok.in" "$d/tok" | cut -d "$a" -f 2- | $SED -e ':j' -e "/$e\$/!{" -e N -e 's/\n/ /' -e 'b j' -e '}' -e "s/ $e\$//" > "$d/nodes.lbr.i"
+    if [ "$(wc -l < "$d/nodes.lbr.i")" -eq "$(wc -l < "$d/nodes.lbr")" ]; then mv "$d/nodes.lbr" "$d/nodes.lbr.w"; mv "$d/nodes.lbr.i" "$d/nodes.lbr"; fi
+  fi
+  rm -f "$d/leaves" "$d/tok" "$d/tok.in" "$d/nodes.lbr.i"
   # the pages of nodes: for the kernel (gennodes) and, in the general form, for
   # the walk of gendelta (genwalk); the two are written side by side
   # (trie.sed nests the pages by the number of digits of a node's number and
@@ -472,6 +489,12 @@ EOF
     done
     echo ':bad'; echo "w $w/bad"; } > "$w/deal.sed"
   $SED -n -f "$w/deal.sed" "$d/nodes.lbr"
+  # (gendelta walks the nodes as they were before the constants were put in:
+  # its rules write a leaf as its name anyway, and want a node token where
+  # the node has one)
+  [ -f "$d/nodes.lbr.w" ] || ln "$d/nodes.lbr" "$d/nodes.lbr.w"
+  mkdir "$w/W"; $SED "s|$w/|$w/W/|" "$w/deal.sed" > "$w/W/deal.sed"
+  $SED -n -f "$w/W/deal.sed" "$d/nodes.lbr.w"
   # (the nodes that are a bound variable, one for each index met: a child that
   # is one of them is marked for gennodes.sed, which writes it so that the
   # kernel puts the variable's value there and not a closure of it)
@@ -481,12 +504,12 @@ EOF
     echo '}'
     cat "$here/gennodes.sed"; } > "$w/gn.sed"
   if [ -s "$w/bad" ] || [ ! -s "$w/c.0" ]; then
-    { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
+    { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr.w"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
     { echo 'Q ex|'; $SED -f "$w/gn.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
     wait
   else
     (cd "$w" && for c in c.*; do if [ -s "$c" ]; then echo "$c"; fi; done > list &&
-      xargs -P 4 -n 1 sh -c '{ echo "Q ex|"; "$0" -f "$2" "$3"; } | "$0" -n -f "$1/trie.sed" > "$3.gennodes"; { echo "Q ex|"; "$0" -f "$1/genwalk.sed" "$3"; } | "$0" -n -f "$1/trie.sed" > "$3.genwalk"' "$SED" "$here" "$w/gn.sed" < list)
+      xargs -P 4 -n 1 sh -c '{ echo "Q ex|"; "$0" -f "$2" "$3"; } | "$0" -n -f "$1/trie.sed" > "$3.gennodes"; { echo "Q ex|"; "$0" -f "$1/genwalk.sed" "W/$3"; } | "$0" -n -f "$1/trie.sed" > "$3.genwalk"' "$SED" "$here" "$w/gn.sed" < list)
     # (glue.sed puts them together, each file after a line that says what it
     # is: g.A, g.F, g.N, g.E)
     for x in A F N E; do printf '\002G%s\n' $x > "$w/g.$x"; done
@@ -505,7 +528,7 @@ EOF
     wait
     mv "$w/gennodes" "$d/nodes"; mv "$w/genwalk" "$d/nodes.walk"
   fi
-  rm -rf "$w"
+  rm -rf "$w" "$d/nodes.lbr.w"
   # (a record that was not read, a name or a level that is missing: the
   # export is rejected as a whole)
   { cat "$d/bad.order" "$d/bad.entries"; $SED 's/^-- */REJECT: /' "$d/unsupported"; } > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
