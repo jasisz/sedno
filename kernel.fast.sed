@@ -6364,7 +6364,7 @@ t DKp7768
 }
 /|%4/{
 s/~F[^;]*{r \([^|}]*\)|\([^|}]*\)|iiiiii };=(A \2:[^ |;]* [^ (|;][^ |;]* ;id|\1:[^|;]*|%4[^|;]*|\([(A ]*\)|[^ |;]* [^ |;]* \([^ |;]* \)[^|;]*|[^ |;]* /~wh|\3\4/
-t DKp7768
+t apj
 s/~F[^;]*{r \([^|}]*\)|\([^|}]*\)|iiiii(A ii i };=(A (A \2:[^ |;]* [^ (|;][^ |;]* \([^ (|;][^ |;]* \);id|\1:[^|;]*|%4[^|;]*|\([(A ]*\)|[^ |;]* [^ |;]* [^ |;]* \([^ |;]* \)|[^ |;]* /~wh|\4(A \5\3/
 t DKp7768
 s/~F[^;]*{r \([^|}]*\)|\([^|}]*\)|iiiii(A iii i };=(A (A \2 [^ (|;][^ |;]* \([^ (|;][^ |;]* \);id|\1:[^|;]*|%4|\([(A ]*\)|[^ |;]* [^ |;]* \([^ |;]* \)[^ |;]* |[^ |;]* /~wh|\4(A \5\3/
@@ -6372,7 +6372,7 @@ t DKp7768
 s/~F[^;]*{r \([^|}]*\)|\([^|}]*\)|iiiii(A ii i };=(A (A \2 [^ (|;][^ |;]* \([^ (|;][^ |;]* \);id|\1:[^|;]*|%4|\([(A ]*\)|[^ |;]* [^ |;]* [^ |;]* \([^ |;]* \)|[^ |;]* /~wh|\4(A \5\3/
 t DKp7768
 s/~F[^;]*{r \([^|}]*\)|\([^|}]*\)|iiiiii(A (A (A iii ii i (A (A (A (A (A \1:'r':'\([^'|; }]*\)' iiiiii iiiii iiii iii i };=(A (A (A \2:[^ |;]* [^ (|;][^ |;]* \([^ (|;][^ |;]* \)\([^ (|;][^ |;]* \);id|\(\1:[^|;]*\)|%4\3|\([(A ]*\)|\([^ |;]* [^ |;]* [^ |;]* \([^ |;]* \)\)|[^ |;]* /~wh|\7(A (A (A \9\4\5(A (A (A (A (A \6 \8\5/
-t DKp7768
+t apj
 }
 # Stuck major or any other body: restore the ordinary id frame. The
 # general rules below must see the original application if iota fails.
@@ -6630,6 +6630,14 @@ b Kp7768
 :Utop
 /~[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;[^;]*;/b split
 b topx
+# After the compact nil/cons iota, try to project the minor premise
+# directly, before wh opens the product. nl1 returns here after naming
+# one field. With no matching premise, resume the ordinary wh step.
+:apj
+/;w2|/{
+#@PROJ@
+}
+b DKp7768
 :cinc
 :ci
 s/9i\(0*\)~/i0\1~/
@@ -6843,6 +6851,7 @@ t nl0
 :nl0
 s/\(~en|[^;]*;[dw][uhD]|[(A ]*[^ (|;]*\( [^ (|;[][^ |;]*\)* \)\(\[[^ ]* \)/\1\3/
 t nl1
+/~wh|/b apj
 b Kp656e
 :nl1
 H
