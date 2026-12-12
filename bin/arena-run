@@ -45,6 +45,8 @@ else
   # (as many verdicts as build wrote task lines)
   t=$(wc -l < "$d/w/tasks" | tr -d ' ')
 fi
+# (the names as in Lean: the kernel works on short ones)
+if [ -f "$d/w/names.sed" ]; then "$here/sedno-export" names "$d/w" < "$d/all" > "$d/all.n" && mv "$d/all.n" "$d/all"; fi
 n=$(wc -l < "$d/all" | tr -d ' ')
 a=$(grep -c '^ACCEPT' "$d/all")
 # (a sed that stood still and was started again on its line, sedno-export:

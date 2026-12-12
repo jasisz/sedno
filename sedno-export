@@ -5,6 +5,7 @@
 #   ./sedno-export build FILE.ndjson DIR    convert
 #   ./sedno-export pre DIR [JOBS]           check the inductive types, in rounds
 #   ./sedno-export check DIR [JOBS]         check everything else, in parallel
+#   ./sedno-export names DIR                the names of verdicts as in Lean (stdin)
 #
 # build:  raw.sed -> the tables of names and levels as rules (gentab, trie)
 #         -> resolve -> strings -> parse -> the loose ranges (lbr) -> the
@@ -153,6 +154,12 @@ worker() {
   done
 }
 case $cmd in
+names)
+  # names DIR: stdin to stdout with every short name (_Z and a number, see
+  # shortnames.sed) written as it is in the export: verdicts and messages
+  # for a person
+  $SED "s/_Z\([0-9][0-9]*\)/{N\1}/g" | $SED -f "$2/names.sed"
+  ;;
 build)
   f=$2; d=$3; mkdir -p "$d"
   # (the passes below change directory: the output directory by its whole path)
@@ -164,8 +171,11 @@ build)
   # (the names written short: shortnames.sed)
   { echo "P N"; $SED -n "/^N[0-9]/p" "$d/raw" | $SED -f "$here/shortnames.sed" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trieN" &
   { echo "P L"; $SED -n "/^L[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trieL" &
+  # (and as they are, for what is said to a person: names below)
+  { echo "P N"; $SED -n "/^N[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trieNreal" &
   wait
   $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
+  $SED -e "/^#@N@\$/r $d/trieNreal" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/names.sed"; rm -f "$d/trieNreal"
   # (the two lists of "declared before used" get their names when they are
   # whole, see below: none is left from a build before)
   rm -f "$d/ord.r" "$d/ord.t"
