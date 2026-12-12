@@ -462,8 +462,9 @@ EOF
   $SED -n "s/^decl|axiom|E\([0-9]*\)||\([A-Za-z_][^ (#']*\) |;\$/\1$a\2/p" "$d/nodes.lbr" | sort -t "$a" -k1,1 > "$d/leaves"
   if [ -s "$d/leaves" ]; then
     $SED "s/\$/ $e/" "$d/nodes.lbr" | tr ' ' '\n' | $SED = | $SED -e N -e "s/\n/$a/" > "$d/tok"
-    $SED -n "s/^\([0-9]*\)$a\\\$:\([0-9]*\)\({}\)\{0,1\}\$/\2$a\1/p" "$d/tok" | sort -t "$a" -k1,1 | join -t "$a" -o 1.2,2.2 - "$d/leaves" > "$d/tok.in"
-    sort -s -u -t "$a" -k1,1n "$d/tok.in" "$d/tok" | cut -d "$a" -f 2- | $SED -e ':j' -e "/$e\$/!{" -e N -e 's/\n/ /' -e 'b j' -e '}' -e "s/ $e\$//" > "$d/nodes.lbr.i"
+    $SED -n "s/^\([0-9]*\)$a\\\$:\([0-9]*\)\({}\)\{0,1\}\$/\2$a\1/p" "$d/tok" | sort -S 32M -t "$a" -k1,1 | join -t "$a" -o 1.2,2.2 - "$d/leaves" | sort -S 32M -t "$a" -k1,1n > "$d/tok.in"
+    # (tok is in the order of its numbers already: the two are merged, not sorted)
+    sort -m -s -u -t "$a" -k1,1n "$d/tok.in" "$d/tok" | cut -d "$a" -f 2- | $SED -e ':j' -e "/$e\$/!{" -e N -e 's/\n/ /' -e 'b j' -e '}' -e "s/ $e\$//" > "$d/nodes.lbr.i"
     if [ "$(wc -l < "$d/nodes.lbr.i")" -eq "$(wc -l < "$d/nodes.lbr")" ]; then mv "$d/nodes.lbr" "$d/nodes.lbr.w"; mv "$d/nodes.lbr.i" "$d/nodes.lbr"; fi
   fi
   rm -f "$d/leaves" "$d/tok" "$d/tok.in" "$d/nodes.lbr.i"
