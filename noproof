@@ -1,0 +1,149 @@
+#!/bin/sh
+# Sedno 2, pre: which constants are surely no proof by their declared types
+# alone (as Pestka's notProofByHead and Gruszka's surely_not_proof), for the
+# rule of proof irrelevance in the kernel (lp at la).
+#   noproof SED DIR     writes DIR/noproof:  NAME ^A P  (^A is \001)
+# with P one "(A " per pi of NAME's type (peeled as written, nodes not
+# reduced).  NAME applied to at most that many arguments is no proof when
+# its type behind the pis ends in
+#   a sort (then it is a type), or
+#   a constant D applied to as many arguments as D's type has pis, where that
+#     type ends in a sort surely not zero, or
+#   a variable of the pis, alone, whose domain is such a sort, or is a
+#     constant applied as above whose sort, at the levels the domain writes,
+#     is surely 2 or more (then the domain is no Prop, which has sort 1), as
+#     outParam (Type w) in HSub.hSub, or
+#   a variable of the pis applied to M arguments, whose domain has M pis and
+#     ends in such a sort (a family of types, as the β of Std.IterM).
+# (Applied to fewer arguments it is a function into such a type, again no
+# proof: a pi is a proposition exactly when its body is one.)  A level is
+# read as Z (may be zero), N (not zero) or T (2 or more): a parameter and 0
+# are Z, succ adds one, max takes the larger, imax u v is Z when v is Z and
+# else the larger.
+# All by sort and join over the nodes (nodes.parsed; the parts of a pi or
+# an application are nodes): the pis of all constants are peeled one per
+# round, then the spines of the ends.  A type written out in the rule of
+# the environment (not a node) counts only when it is one token.
+export LC_ALL=C
+SED=$1; d=$2; here=$(cd "$(dirname "$0")" && pwd)
+a=$(printf '\001'); t="$d/np.tmp"; rm -rf "$t"; mkdir "$t" || exit 1
+C="[^ (!#@\$\"%&+?[0-9-]"
+# the reading of a level, on the whole pattern space
+cat > "$t/core" <<'X'
+s/'[^']*'/Z/g
+s/0/Z/g
+:r
+s/s<Z>/N/g
+s/s<[NT]>/T/g
+s/m<\([ZNT]\),\([ZNT]\)>/M\1\2/g
+s/i<[ZNT],Z>/Z/g
+s/i<\([ZNT]\),\([NT]\)>/M\1\2/g
+s/MT./T/g
+s/M.T/T/g
+s/MZZ/Z/g
+s/M[ZN][ZN]/N/g
+t r
+X
+# on the last field / the first field / the third field (levels :l1:l2..)
+{ printf '%s\n' h; printf '%s\n' "s/.*$a//"; cat "$t/core"; printf '%s\n' '/^[ZNT]$/!s/.*/Z/'; printf '%s\n' G; printf '%s\n' "s/^\(.\)\n\(.*$a\)[^$a]*\$/\2\1/"; } > "$t/last.sed"
+{ printf '%s\n' h; printf '%s\n' "s/$a.*//"; cat "$t/core"; printf '%s\n' '/^[ZNT]$/!s/.*/Z/'; printf '%s\n' G; printf '%s\n' "s/^\(.\)\n[^$a]*/\1/"; } > "$t/first.sed"
+{ printf '%s\n' h; printf '%s\n' "s/^[^$a]*$a[^$a]*$a//"; printf '%s\n' "s/$a.*//"; cat "$t/core"; printf '%s\n' 's/:[ZNT][^:]\{1,\}/:Z/g'; printf '%s\n' 's/:[^:ZNT][^:]*/:Z/g'
+  printf '%s\n' G; printf '%s\n' "s/^\([:ZNT]*\)\n\([^$a]*$a[^$a]*$a\)[^$a]*/\2\1/"; } > "$t/third.sed"
+# the nodes by number (as text: join's order)
+$SED -n "s/^decl|axiom|E\([0-9]*\)||\(.*\) |;\$/\1$a\2/p" "$d/nodes.parsed" | sort -t "$a" -k 1,1 > "$t/nt"
+# the constants: NAME PARAMS TYPE
+cat "$d/env0" "$d/env1" | $SED -n -f "$here/leafenv.sed" | $SED -n "s/^\([^$a]*\)$a.|\([^|]*\)|\(.*\) \$/\1$a\2$a\3/p" > "$t/c"
+$SED "s/^\([^$a]*\)$a\([^$a]*\)$a.*/\1$a\2/" "$t/c" | sort -t "$a" -k 1,1 > "$t/params"
+# pis:  N NAME K DOMS  (K one "(A " each, DOMS the domains' numbers, the
+# last first);  ends:  NAME K DOMS END
+$SED -n "s/^\([^$a]*\)$a[^$a]*$a\\\$:\([0-9]*\)\$/\2$a\1$a$a/p" "$t/c" | sort -t "$a" -k 1,1 > "$t/cur"
+$SED -n "s/^\([^$a]*\)$a[^$a]*$a\([^ (\$][^ ]*\)\$/\1$a$a$a\2/p" "$t/c" > "$t/ends"
+while [ -s "$t/cur" ]; do
+  join -t "$a" "$t/cur" "$t/nt" > "$t/j"
+  $SED -n "s/^[^$a]*$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a(P \\\$:\([0-9]*\) \\\$:\([0-9]*\)\$/\5$a\1$a\2(A $a\4,\3/p" "$t/j" | sort -t "$a" -k 1,1 > "$t/cur"
+  $SED -e "/$a(P \\\$:[0-9]* \\\$:[0-9]*\$/d" -e "s/^[^$a]*$a//" "$t/j" >> "$t/ends"
+done
+# a type written out (an inductive type, its constructors, its recursor in
+# env1): the pis are peeled in the text, each domain read token by token as
+# a term (DOM^BCOUNT^CREST, COUNT one x per term still to read; (J reads
+# two tokens and a term); the domains themselves, last first, each ended
+# by ^D:  NAME K DOMS END
+b=$(printf '\002'); e=$(printf '\003'); f=$(printf '\004')
+ipeel() {
+  $SED -e ':pi' -e "s/^\([^$a]*$a[^$a]*$a[^$a]*\)$a(P /\1$a${b}x$e/" -e 't sk' -e 'b out' -e ':sk' \
+    -e "s/${b}x\(x*\)$e(\([PAL]\) /(\2 ${b}\1xx$e/" -e 't sk' \
+    -e "s/${b}x\(x*\)$e(Z /(Z ${b}\1xxx$e/" -e 't sk' \
+    -e "s/${b}x\(x*\)$e(J \([^ ]*\) \([^ ]*\) /(J \2 \3 ${b}\1x$e/" -e 't sk' \
+    -e "s/${b}x\(x*\)$e\([^ ]* \)/\2${b}\1$e/" -e 't sk' \
+    -e "s/^\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^$b]*\)$b$e/\1$a\2(A $a\4$f\3$a/" -e 't pi' -e 'd' -e ':out' -e 's/ $//'
+}
+$SED -n "s/^\([^$a]*\)$a[^$a]*$a\((.*\)\$/\1$a$a$a\2 /p" "$t/c" | ipeel > "$t/inl"
+$SED -n "/^[^$a]*$a[^$a]*$a[^$a]*$a!/p" "$t/inl" >> "$t/ends"
+#   the end applied, written out:  TOKEN NAME K DOMS M  (behind the spines below)
+$SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\(\((A \)*\)\([^ (!][^ ]*\).*/\6$a\1$a\2$a\3$a\4/p" "$t/inl" > "$t/iheads"
+#   a variable alone: its domain, the j-th written out, a sort or a constant applied
+$SED -n "s/^#\(i*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\$/\1$a\2$a\3$a\4/p" "$t/iheads" |
+  $SED -e ':p' -e "s/^i\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a[^$f$a]*$f/\1$a\2$a\3$a/" -e 't p' |
+  $SED -n "s/^$a\([^$a]*\)$a\([^$a]*\)$a\([^$f$a]*\)$f.*/\1$a\2$a\3/p" > "$t/idom"
+#   a variable applied to M arguments: its domain, written out, has M pis
+#   and ends in a sort N or T:  NAME K M ^E-joined as the key of ipeel
+k=$(printf '\005')
+$SED -n "s/^#\(i*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\((A [^$a]*\)\$/\1$a\2$k\3$k\5$a\4/p" "$t/iheads" |
+  $SED -e ':p' -e "s/^i\([^$a]*\)$a\([^$a]*\)$a[^$f$a]*$f/\1$a\2$a/" -e 't p' |
+  $SED -n "s/^$a\([^$a]*\)$a\([^$f$a]*\)$f.*/\1$a$a$a\2/p" | ipeel |
+  $SED -n "s/^\([^$k]*\)$k\([^$k]*\)$k\([^$a]*\)$a\3$a[^$a]*$a!\([^ ]*\)\$/\1$a\2$a\4/p" | $SED -f "$t/last.sed" |
+  $SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a[NT]\$/\1$a\2/p" > "$t/facts.v"
+$SED "/^#/d" "$t/iheads" > "$t/ih2" && mv "$t/ih2" "$t/iheads"
+# a sort: a type.  The sorts:  D KD LEVEL SYM
+$SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a[^$a]*$a!.*/\1$a\2/p" "$t/ends" > "$t/facts"
+$SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a[^$a]*$a!\(.*\)/\1$a\2$a\3$a\3/p" "$t/ends" | $SED -f "$t/last.sed" | sort -t "$a" -k 1,1 > "$t/dsort"
+# spine:  cur  N REST.. M  (M one "(A " per argument)  ->  out  TOKEN REST.. M
+spine() {
+  while [ -s "$t/cur" ]; do
+    join -t "$a" "$t/cur" "$t/nt" > "$t/j"
+    $SED -n "s/^[^$a]*$a\(.*\)$a(A \\\$:\([0-9]*\) \\\$:[0-9]*\$/\2$a\1(A /p" "$t/j" | sort -t "$a" -k 1,1 > "$t/cur"
+    $SED -n "/$a(A \\\$:[0-9]* \\\$:[0-9]*\$/!s/^[^$a]*$a\(.*\)$a\([^$a]*\)\$/\2$a\1/p" "$t/j" >> "$1"
+  done
+}
+# the ends behind the sorts:  TOKEN NAME K DOMS M
+$SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a(A \\\$:\([0-9]*\) \\\$:[0-9]*\$/\4$a\1$a\2$a\3$a(A /p" "$t/ends" | sort -t "$a" -k 1,1 > "$t/cur"
+$SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^ (!\$][^ ]*\)\$/\4$a\1$a\2$a\3$a/p" "$t/ends" > "$t/heads"
+spine "$t/heads"
+cat "$t/iheads" >> "$t/heads"
+# a constant D applied to as many arguments as its pis, its sort N or T
+$SED -n "s/^\($C[^ :$a]*\)[^$a]*$a\([^$a]*\)$a\([^$a]*\)$a[^$a]*$a\([^$a]*\)\$/\1$a\2$a\3$a\4/p" "$t/heads" | sort -t "$a" -k 1,1 |
+  join -t "$a" - "$t/dsort" | $SED -n "s/^[^$a]*$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\3$a[^$a]*$a[NT]\$/\1$a\2/p" >> "$t/facts"
+# a variable alone: its domain, the j-th of DOMS for #i..i with j i's:  DOM NAME K TEXT
+$SED -n "s/^#\(i*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\$/\1$a\2$a\3$a\4/p" "$t/heads" |
+  $SED -e ':p' -e "s/^i\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a[0-9]*,/\1$a\2$a\3$a/" -e 't p' |
+  $SED -n "s/^$a\([^$a]*\)$a\([^$a]*\)$a\([0-9][0-9]*\),.*/\3$a\1$a\2/p" | sort -t "$a" -k 1,1 | join -t "$a" - "$t/nt" > "$t/dom"
+#   a variable applied to M arguments: its domain's M pis, then a sort N or T
+$SED -n "s/^#\(i*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\((A [^$a]*\)\$/\1$a\2$a\3$a\5$a\4/p" "$t/heads" |
+  $SED -e ':p' -e "s/^i\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a[0-9]*,/\1$a\2$a\3$a\4$a/" -e 't p' |
+  $SED -n "s/^$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\([0-9][0-9]*\),.*/\4$a\1$a\2$a\3$a/p" | sort -t "$a" -k 1,1 > "$t/cur"
+while [ -s "$t/cur" ]; do
+  join -t "$a" "$t/cur" "$t/nt" > "$t/j"
+  $SED -n "s/^[^$a]*$a\(.*\)$a(P \\\$:[0-9]* \\\$:\([0-9]*\)\$/\2$a\1(A /p" "$t/j" | sort -t "$a" -k 1,1 > "$t/cur"
+  $SED -n "s/^[^$a]*$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\3$a!\(.*\)/\1$a\2$a\4/p" "$t/j" | $SED -f "$t/last.sed" |
+    $SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a[NT]\$/\1$a\2/p" >> "$t/facts"
+done
+cat "$t/facts.v" >> "$t/facts"
+#   a sort N or T
+$SED -n "s/^[^$a]*$a\([^$a]*\)$a\([^$a]*\)$a!\(.*\)/\1$a\2$a\3/p" "$t/dom" | $SED -f "$t/last.sed" | $SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a[NT]\$/\1$a\2/p" >> "$t/facts"
+#   a constant applied:  TOKEN NAME K M
+$SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a(A .*/\1$a\2$a\3$a/p" "$t/dom" | sort -t "$a" -k 1,1 > "$t/cur"
+$SED -n "s/^[^$a]*$a\([^$a]*\)$a\([^$a]*\)$a\($C[^ ]*\)\$/\3$a\1$a\2$a/p" "$t/dom" > "$t/dh"
+spine "$t/dh"
+#   (the domains written out)
+$SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a!\([^ ]*\) *\$/\1$a\2$a\3/p" "$t/idom" | $SED -f "$t/last.sed" | $SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a[NT]\$/\1$a\2/p" >> "$t/facts"
+$SED -n "s/^\([^$a]*\)$a\([^$a]*\)$a\(\((A \)*\)\($C[^ ]*\).*/\5$a\1$a\2$a\3/p" "$t/idom" >> "$t/dh"
+#   its sort at the levels written:  D NAME K M ARGS, with D's KD LEVEL SYM
+#   and PARAMS  ->  LEVEL PARAMS ARGS PAIRS NAME K  ->  the LEVEL read
+$SED -n "s/^\($C[^ :$a]*\)\([^ $a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)\$/\1$a\3$a\4$a\5$a\2/p" "$t/dh" | sort -t "$a" -k 1,1 |
+  join -t "$a" - "$t/dsort" | join -t "$a" - "$t/params" |
+  $SED -n "s/^[^$a]*$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\([^$a]*\)$a\3$a\([^$a]*\)$a[^$a]*$a\([^$a]*\)\$/\5$a\6$a\4$a$a\1$a\2/p" |
+  $SED -f "$t/third.sed" |
+  $SED -e ':z' -e "s/^\([^$a]*\)$a:\([^:$a]*\)\([^$a]*\)$a:\([ZNT]\)\([^$a]*\)$a\([^$a]*\)$a/\1$a\3$a\5$a\6:\2=\4$a/" -e 't z' |
+  $SED -e ':q' -e "s/^\([^$a]*\)'\([^']*\)'\([^$a]*$a[^$a]*$a[^$a]*$a[^$a]*:\2=\([ZNT]\)\)/\1\4\3/" -e 't q' |
+  $SED -f "$t/first.sed" | $SED -n "s/^T$a[^$a]*$a[^$a]*$a[^$a]*$a\([^$a]*\)$a\([^$a]*\)\$/\1$a\2/p" >> "$t/facts"
+sort -u "$t/facts" > "$d/noproof" && { [ -n "${KEEP:-}" ] || rm -rf "$t"; }

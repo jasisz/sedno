@@ -736,6 +736,10 @@ pre)
   rm -f "$d"/pjob.* "$d"/penv.* "$d/pre.fin" "$d/pre.new" "$d/pre.wait" "$d/pre.rej" "$d/env1.k"
   # (the trie of the whole environment is written beside the two tests below)
   mkenv & tr=$!
+  # (and the constants surely no proof by their declared types, noproof,
+  # which noproofenv puts into the rules of the trie: see the rule of proof
+  # irrelevance in the kernel)
+  sh "$here/noproof" "$SED" "$d" & np=$!
   # (and so are the pages of nodes for check, nodes.k: in them the record
   # of a constant,  D=pl|NAME:LEVELS ; , holds what the environment answers
   # for the name,  D=pK|NAME:LEVELS ;k|PARAMS|TYPE .  leafenv.sed writes
@@ -754,7 +758,7 @@ pre)
       [ "$(wc -l < "$d/nodes.k.part")" -eq "$(wc -l < "$d/nodes")" ] && mv "$d/nodes.k.part" "$d/nodes.k"
     rm -f "$d/leaf.env" "$d/leaf.all" "$d/nodes.k.part"
   ) & lf=$!
-  trap 'kill $tr $lf 2>/dev/null; exit 143' INT TERM HUP
+  trap 'kill $tr $lf $np 2>/dev/null; exit 143' INT TERM HUP
   # the declared names (the keys of the environment rules), each once
   cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\(.*\);\/F.*/\1/p' | sort | $SED -n -f "$here/dup.sed" >> "$d/bad.out"
   # declared before used, once for the whole export.  A declaration names
@@ -776,7 +780,8 @@ pre)
     echo END; } | $SED -n -f "$here/beforeok.sed" > "$d/ordered"
   fi
   rm -f "$d/ord.o" "$d/ord.names"
-  wait $tr $lf
+  wait $tr $lf $np
+  sh "$here/noproofenv" "$SED" "$d"
   ;;
 check)
   d=$2; jobs=${3:-6}
