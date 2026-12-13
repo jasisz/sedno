@@ -798,12 +798,13 @@ check)
   if [ -f "$d/nodes.k" ] && [ "$(cat "$d/ordered" 2>/dev/null)" = ordered ] && [ "${LEAFENV:-}" != no ]; then nk="$d/nodes.k"; fi
   $SED -e "s#^/^ex|#/$m#" -e 's/^b xd$/b yd/' -e "s#^s//\\\\\$#s//$m\\\\#" "$nk" > "$d/nodesf"
   # (the memo of types, dev/genm.sh, turns itself on in a declaration that
-  # asks for the type of one node twice in a row.  MEMO=all has it on from
+  # asks for the type of one node again among its last eight requests,
+  # {m |R1|..|R8|}.  MEMO=all has it on from
   # the start, for the tests: small declarations go through it too;
   # MEMO=none never turns it on, for measurements)
-  memo='/^#@NODES@$/b'; mh='{m }'
+  memo='/^#@NODES@$/b'; mh='{m |}'
   if [ "${MEMO:-}" = all ]; then mh='{M}'; fi
-  if [ "${MEMO:-}" = none ]; then memo='/^\/{m \\(\[^}\]\*\\)}@/d'; fi
+  if [ "${MEMO:-}" = none ]; then memo='/^\/{m \[^}\]\*|/d'; fi
   # (an export whose declarations are in order, "ordered" of pre, is checked
   # without the test of the place of each answer of the environment)
   ord='/^#@NODES@$/b'

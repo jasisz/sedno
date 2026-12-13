@@ -11,15 +11,18 @@
 #                  away and the whole token is compared on that short text.
 #                  Found: =TYPE; if not, the node is opened as before, with
 #                  tM|TOKEN ; behind the request.
-#                  The memo turns itself on: while it is off the last such
-#                  request waits as {m TOKEN } before the counter ({m } at first), and the
-#                  same request twice in a row writes {M} there (a request
-#                  for the type of a constant by its name counts the same
-#                  way: fast.parts, the item of ty|NAME ; since the export
-#                  writes a constant alone by its name, not as a token).  (Measured
-#                  on nine declarations: the four that gain nothing from a
-#                  memo never ask twice in a row, the five that gain do so
-#                  within their first 500 requests; see README.)
+#                  The memo turns itself on: while it is off the last eight
+#                  such requests wait as {m |R1|..|R8|} before the counter
+#                  ({m |} at first), and a request that is one of them
+#                  writes {M} there (a request for the type of a constant by
+#                  its name counts the same way: fast.parts, the item of
+#                  ty|NAME ; since the export writes a constant alone by its
+#                  name, not as a token).  (Twice in a row was the rule
+#                  before: a declaration whose repeats come only from other
+#                  requests in between, Std.IterM.step_flatMapAfterM once
+#                  proof irrelevance asked less, turned it on after 1.8
+#                  million steps instead of 20 thousand.  A window of 2, 8
+#                  and 32 gave the same times.)
 #   genm.sh rout   the look-up's end (:tMv)
 # The entry is written when the result meets tM (fast.parts).  It stands at
 # the end of the hold space: what it mentions was there before it, so a gc
@@ -31,8 +34,9 @@ ask)
   # (the item must begin with /~: dispfastb.sed leaves such an item as it is)
   printf '%s\n' '/~ty|[[$]:[0-9][0-9][0-9]*[^ ]* ;/{' \
     '/{M}@/!{' \
-    '/{m \([^}]*\)}@[0-9]*~ty|\1;/s/{m [^}]*}@/{M}@/' \
-    '/{M}@/!s/{m [^}]*}@\([0-9]*~ty|\([^;]*\);\)/{m \2}@\1/' \
+    '/{m [^}]*|\([^|}]*\)|[^}]*}@[0-9]*~ty|\1;/s/{m [^}]*}@/{M}@/' \
+    '/{M}@/!{' 's/{m |\([^}]*\)}@\([0-9]*~ty|\([^;]*\);\)/{m |\3|\1}@\2/' \
+    's/{m \(\(|[^|}]*\)\{8\}\)|[^}]*}@/{m \1|}@/' '}' \
     '}' \
     '/{M}@/{'
   for a in 0 1 2 3 4 5 6 7 8 9; do
