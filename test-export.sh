@@ -60,8 +60,10 @@ rm -rf "$u"
 # term (kernel.sed, sy): the attempt vanishes and leaves the !K behind it;
 # any other difference, or a credit that runs out, removes the !K and
 # leaves what stood behind it, the comparison by reduction
+# Each sJ/sQ block strips the optional mark, rewrites, then branches.
+# Keep all three lines so the next lookup runs at :top.
 u=$(mktemp -d)
-{ printf ':top\n'; $SED -n -e '/^s\/^\\(sy|/{p;n;p;}' -e '/^s\/^sy|/{p;n;p;}' -e '/^s\/^=.*;s[JQ]|/{p;n;p;}' -e '/^s\/^ex|\\(-\[0-9\]\*\\) ;/{p;n;p;}' kernel.sed; } > "$u/sy.sed"
+{ printf ':top\n'; $SED -n -e '/^s\/^\\(sy|/{p;n;p;}' -e '/^s\/^sy|/{p;n;p;}' -e '/^s\/^=.*;s[JQ]|/{p;n;p;n;p;}' -e '/^s\/^ex|\\(-\[0-9\]\*\\) ;/{p;n;p;}' kernel.sed; } > "$u/sy.sed"
 n='{v -1|a }{v -2|a }{v -3|f -1 =-1 }{v -4|f -2 =-1 }{v -5|b }{v -6|g -5 -5 }{v -7|g -5 -6 }'
 for k in 'f -3 x|f -4 x%!K|R;' 'f -3 x|f -3 y%R;' 'f -1 -3 |f -2 -4 %!K|R;' 'f -1 |f -5 %R;' 'f -3 |g -3 %R;' 'f -6 |f -7 %R;' 'f -1 -1 -1 -1 -1 |f -2 -2 -2 -2 -2 %!K|R;'; do
   got=$(printf 'sy|%s|%s|;!K|R;%s\n' "$(printf '%s' "${k%%|*}")" "${k%%\%*}" "$n" | $SED -f "$u/sy.sed")

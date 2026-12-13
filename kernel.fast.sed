@@ -1258,6 +1258,10 @@ s/^[^~]*~D.*/REJECT: a definition is used before it is declared/
 :no
 }
 /~D/{
+# Resume a generated wh directly after the declaration order check.
+# Use the usual depth check, including a possible split of the stack.
+s/~D{o [0-9]*}wh|/~wh|/
+t DKp7768
 s/~D\({o [0-9]*}\)\{0,1\}/~/
 /~=[^;]*;wx|/b rwx
 b top
@@ -4816,7 +4820,13 @@ s/~w3||\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/~sc|sp|n||||\1;w5|\2|\3;/
 t Kp7363
 b end
 :Kp7744
+# Try full WHNF on one closed node or closure, including all captures
+# and universe arguments. Wait for the first named-value collection.
+# Only strict arguments qualify. Never cache wD or lazy comparison.
 /~w[hD]|[(A ]*[[$]:[0-9]/{
+/{g /{
+/~wh|[[$]:[0-9][^@#{}|; -]* ;\(id|[^;|]*|%3|\|w2|\|L[167]|\)/b zentry
+}
 s/~w[hD]|[(A ]*[[$]:/&/
 b xi
 }
@@ -4858,7 +4868,13 @@ t top
 }
 s/~wh|\(\((A \)*@[^|;]*\);/~=\1;/
 t top
+# Try full WHNF on one closed node or closure, including all captures
+# and universe arguments. Wait for the first named-value collection.
+# Only strict arguments qualify. Never cache wD or lazy comparison.
 /~w[hD]|[(A ]*[[$]:[0-9]/{
+/{g /{
+/~wh|[[$]:[0-9][^@#{}|; -]* ;\(id|[^;|]*|%3|\|w2|\|L[167]|\)/b zentry
+}
 s/~w[hD]|[(A ]*[[$]:/&/
 b xi
 }
@@ -5432,6 +5448,24 @@ t DKp7469
 b end
 :Kr744d
 /~=[^;]*;tM|/{
+# A z frame holds the exact closed input. Save only closed answers,
+# before id or w2 can turn literals into constructors. Put the record
+# after the hold separator, outside the local scopes removed by gcut.
+/~=[^;]*;tM|z/{
+s/~=\([^@#{}|;-]*\);tM|z\([^;]*\);/~{z \2|\1}=\1;/
+t zsave
+s/;tM|z[^;]*;/;/
+t Dtopr
+:zsave
+H
+x
+s/\n[^]*//
+s/.*//
+s/\(.*\)\({z [^}]*}\)$/\2\1/
+x
+s/[^]*//
+t Dtopr
+}
 /@\([0-9]*\)~=[^;]*;tM|\1|/{
 s/\(~=[^;]*;\)tM|[^;]*;/\1/
 b top
@@ -5543,7 +5577,7 @@ t top
 b end
 :Kr7731
 s/~=\([^|;]*\)|\([^|;]*\);w1|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/~wh|\1;w2|\3|\4|\5|\2;/
-t Kp7768
+t zproj
 b end
 :Kr7732
 s/~="\([0-9u,.]*\) ;w2|/~S1|\1|;w2|/
@@ -7003,6 +7037,31 @@ x
 /~=[^;]*;wx|/b rwx
 /~=/!b top
 t topr
+b topr
+# Projections can also force a closed constant without a node.
+:zproj
+/{g /{
+/~wh|[A-Za-z_][A-Za-z0-9_.]* ;w2|/b zentry
+}
+b Kp7768
+# The key includes the whole token. G appends this declaration's
+# hold space. On a miss use a separate return frame and the usual
+# stack limit. On a hit resume the original consumer unchanged.
+:zentry
+s/$//
+t ztest
+:ztest
+G
+s/~wh|\([^;]*\)\(;[^]*\)\n.*{z \1|\([^}]*\)}.*/~=\3\2/
+t zfound
+:zmiss
+s/.*//
+s/~wh|\([^;]*\);/~wh|\1;tM|z\1;/
+t UKp7768
+b end
+:zfound
+/~=[^;]*;id|/b Kr6964
+/~=[^;]*;w2|/b Kr7732
 b topr
 :xi
 #@NODES@
