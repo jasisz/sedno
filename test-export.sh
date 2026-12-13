@@ -8,7 +8,7 @@
 #                           must be rejected (and nothing may get stuck)
 # Each export is checked twice: as it is run, and with the memo of types at
 # work from the first name on (MEMO=all; as it is run the memo waits for a declaration to ask
-# for one type twice in a row, which few small ones do).
+# again for one of the last eight types it asked for, which few small ones do).
 # And a third time with names of two digits (NAMEW=01): a declaration that
 # needs more than 89 gets longer names on the way (the counter widens, and
 # the order of the names stays the order of their digits):
