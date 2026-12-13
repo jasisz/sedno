@@ -2874,6 +2874,9 @@ s/^lw|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^;]*\);/en|\3;la|\1;/
 t top
 s/^lw|/lb||/
 t top
+# (a side whose head constant is surely no proof by its declared type,
+# applied to at most as many arguments as P has, no proof irrelevance: lp goes; {y P})
+s/^F\({o [0-9]*}{y \(\((A \)*\)\((A \)*}\({h [0-9]*}\)\{0,1\}{[adt] \([^|}]*\)|[^;]*;la|\2\6[: ][^;]*\);lp;/F\1;/
 s/^F[^;]*{h \([0-9]*\)}{d \([^|}]*\)|[^;]*;la|\(\((A \)*\2[: ][^;]*\);/lb|\1|\3;/
 t top
 s/^F[^;]*{d \([^|}]*\)|[^;]*;la|\(\((A \)*\1[: ][^;]*\);/lb|000000|\2;/
