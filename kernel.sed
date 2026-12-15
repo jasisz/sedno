@@ -2434,6 +2434,16 @@ s/^wh|(A (A \(Nat\.[A-Za-z]*\) \([^;]*@[^;]*;nd;\)/en|\1;wh|(A (A \1 \2/
 t top
 s/^wh|\((A (A Nat\.[A-Za-z]* \)\([^;]*-[0-9][^;]*\);nd;/lC|\2|;lV|\1\2;nd;/
 t top
+# (Nat.succ of an open term, one with a free variable as written or in a
+# named value it holds, is not computed, as Lean's reduce_nat (has_fvar):
+# it is a constructor application and its whnf as it stands.  Reducing
+# its argument there gave the same term back after a descent as deep as
+# the term, at every level of a comparison of two such terms.  lC walks
+# the values as for the arithmetic above; lS waits for its answer)
+s/^wh|\((A Nat\.succ [^;]*@[^;]*\);/=\1;/
+t top
+s/^wh|(A Nat\.succ \([^;]*-[0-9][^;]*\);/lC|\1|;lS|(A Nat.succ \1;/
+t top
 s/^wh|(A Nat.succ \([^;]*\);/wh|\1;L1|(A Nat.succ \1;/
 t top
 s/^=+\([0-9]*\) ;L1|[^;]*;/Na|\1|1;L8;/
@@ -2870,6 +2880,56 @@ s/^=\([^|;]*\);l5|\([^|;]*\);/du|\2;nd;l2|\1;/
 t top
 s/^lw|\([^|;]*\)|\1;//
 t top
+# Offsets (Lean's is_def_eq_offset, for Nat.add of a literal as well):
+# a side Nat.add S a (a reduces to a literal), Nat.succ S (a = 1) or a
+# literal, against another such side, is compared by the difference of the
+# two offsets, at once: S + a and T + b with a >= b are equal exactly when
+# S + (a - b) and T are; a literal n against S + a with n >= a is S against
+# n - a, and with n < a they differ.  Unfolding Nat.add instead goes down
+# one Nat.succ a level, a comparison at each.  Nat.add is taken by its name, as the literal
+# arithmetic above takes it.  Nat.add goes first (the sides change places);
+# oA, oB: the literals of the two sides; oC .. oE: the differences; a side
+# whose second argument is no literal is compared as before (en, la)
+s/^lw|\(+[0-9]* \)|\((A (A Nat\.add [^ |;]* [^ |;]* \);/lw|\2|\1;/
+t top
+s/^lw|\((A Nat\.succ [^ |;]* \)|\((A (A Nat\.add [^ |;]* [^ |;]* \);/lw|\2|\1;/
+t top
+s/^lw|\((A (A Nat\.add \([^ |;]*\) \([^ |;]*\) \)|\((A (A Nat\.add [^ |;]* [^ |;]* \);/wh|\3 ;oA|\2|\1|\4;/
+t top
+s/^lw|\((A (A Nat\.add \([^ |;]*\) \([^ |;]*\) \)|\((A Nat\.succ [^ |;]* \);/wh|\3 ;oA|\2|\1|\4;/
+t top
+s/^lw|\((A (A Nat\.add \([^ |;]*\) \([^ |;]*\) \)|\(+[0-9]* \);/wh|\3 ;oA|\2|\1|\4;/
+t top
+s/^=+\([0-9]*\) ;oA|\([^|;]*\)|\([^|;]*\)|(A (A Nat\.add \([^ |;]*\) \([^ |;]*\) ;/wh|\5 ;oB|\2|\1|\4|\3|(A (A Nat.add \4 \5 ;/
+t top
+s/^=+\([0-9]*\) ;oA|\([^|;]*\)|\([^|;]*\)|(A Nat\.succ \([^ |;]*\) ;/oC|\2|\1|\4|1|\3|(A Nat.succ \4 ;/
+t top
+s/^=+\([0-9]*\) ;oA|\([^|;]*\)|\([^|;]*\)|+\([0-9]*\) ;/wh|(A (A Nat.sub +\4 +\1 ;oL|\2|\1|\4|\3|+\4 ;/
+t top
+s/^=[^;]*;oA|[^|;]*|\([^|;]*|[^|;]*\);/en|Nat.add;la|\1;/
+t top
+s/^=+\([0-9]*\) ;oB|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|/oC|\2|\3|\4|\1|/
+t top
+s/^=[^;]*;oB|[^|;]*|[^|;]*|[^|;]*|\([^|;]*|[^|;]*\);/en|Nat.add;la|\1;/
+t top
+s/^oC|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|/wh|(A (A Nat.sub +\2 +\4 ;oD|\1|\2|\3|\4|/
+t top
+s/^=+0 ;oD|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*|[^|;]*;/wh|(A (A Nat.sub +\4 +\2 ;oE|\1|\3;/
+t top
+s/^=+\([0-9]*\) ;oD|\([^|;]*\)|[^|;]*|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*;/eq|(A (A Nat.add \2 +\1 |\3 ;/
+t top
+s/^=+0 ;oE|\([^|;]*\)|\([^|;]*\);/eq|\1 |\2 ;/
+t top
+s/^=+\([0-9]*\) ;oE|\([^|;]*\)|\([^|;]*\);/eq|\2 |(A (A Nat.add \3 +\1 ;/
+t top
+s/^=+0 ;oL|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|/wh|(A (A Nat.sub +\2 +\3 ;oM|\1|/
+t top
+s/^=+\([0-9]*\) ;oL|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*|[^|;]*;/eq|\2 |+\1 ;/
+t top
+s/^=+0 ;oM|\([^|;]*\)|[^|;]*|[^|;]*;/eq|\1 |+0 ;/
+t top
+s/^=[^;]*;oM|[^|;]*|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
+t top
 s/^lw|\(\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^;]*\);/en|\3;la|\1;/
 t top
 s/^lw|/lb||/
@@ -2958,6 +3018,10 @@ t top
 s/^lC|[^|;]*@[^;]*;lV|(A (A \(Nat\.[A-Za-z]*\) \([^;]*\);nd;/en|\1;wh|(A (A \1 \2;nd;/
 t top
 s/^lC|[^-|;]*|[^;]*;lV|\([^;]*\);nd;/wh|\1;nG;nd;/
+t top
+s/^lC|[^|;]*@[^;]*;lS|\([^;]*\);/=\1;/
+t top
+s/^lC|[^-|;]*|[^;]*;lS|(A Nat\.succ \([^;]*\);/wh|\1;L1|(A Nat.succ \1;/
 t top
 s/^lC|\([^|;]*\)\(-[0-9][0-9]*\)\([^0-9][^|;]*\)|\([^|;]*\2 [^|;]*\);/lC|\1\3|\4;/
 t top
