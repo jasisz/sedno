@@ -2972,6 +2972,58 @@ Measured with it and not built:
 - an `eq` of two named values that first compares their texts (`sy`):
   nothing, alone or with the above.
 
+### The fixed costs of build and pre on Init.Prelude
+
+The 21 commits after 2.2.0 made Init.Prelude, the Arena's test, slower
+(`bin/arena-run 4`, container, sedes: 3.70 against 4.42 s), while all of
+Init got faster: the checks took as long as before, the rest was fixed
+cost in `build` (+0.45 s) and `pre` (+0.29 s).  By commit: the packs of
+10000 nodes (68bf7d4) +0.25 s in `build`, the constants written by name
+(a32cf9d) +0.10 s in `build`, noproof (36a89c0) +0.28 s in `pre`.  Each
+cost is now paid only where it is used, or beside other work:
+
+- noproof is run twice: at the start of `pre` on the constants of `build`
+  (env0), beside the check of the inductive types, and at the end on those
+  of `pre` (env1) with the joins over all.  Each constant's rows are its
+  own, so the facts are the same either way.  A step whose input is empty
+  starts no process.  mkenv, noproof and noproofenv run as one job beside
+  the other passes of the end of `pre`.
+- lbr.sed copies the four last digits of a child to the front of the line,
+  so the tests that pick its thousand, hundred, ten and unit are anchored
+  (each reads one character, not the line and the table behind it), and a
+  full ten is turned into table entries with s///g, not y on the whole
+  hold space.
+- The four shares of lbr are cut at thousands, not at whole packs: a share
+  that begins inside a pack gets the pack's nodes before its start as
+  lines E17=ooi with their sets (from the seed), and the pack before keeps
+  only its own part.  So the four end closer together on a small export.
+- The table of the leaves (inline.sed) and gennodes.sed with the bound
+  variables are made from nodes.parsed while lbr runs (a leaf and a
+  variable have no child, so their lines do not change).  The nodes are
+  put through inline.sed part by part beside their pages, and the parts
+  of the pages that lie wholly in the first share are made while the
+  other shares still work.
+- `bin/arena-run` says the names as in Lean in the one line it prints, and
+  the table of those names is made by `sedno-export names` the first time
+  it is asked, not in every `build`.
+
+All files of `build` and `pre` and the 1,965 verdicts are the same as
+before (Init.Prelude, sedes and GNU sed; the replay path of the shares
+too).
+
+| Init.Prelude, `bin/arena-run 4`, container, medians of 5 pairs | 2.2.0 | now |
+|---|---|---|
+| sedes 0.5 (2.2.0 on 0.4) | 3.24 s, 8.9 s CPU, 81 MB largest | 3.23 s, 9.0 s CPU, 61 MB largest |
+
+GNU sed is still slower in `build` (7.2 against 10.1 s): in a pack of
+10000 nodes the table that lbr.sed searches for a child is up to ten
+times longer than in the packs of 1000 of 2.2.0, and glibc's regex reads
+it at a few ns a byte for each lookup (3.2 s for one pack, 0.14 s for one
+of 1000).  sedes does not see it.  This is a known cost of the packs of
+10000, accepted for now (they took the mask loop of all of Init from
+123.8 to 72.8 s on sedes); a layout of the table that GNU sed reads
+faster is later work.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the

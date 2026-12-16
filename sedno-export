@@ -157,7 +157,13 @@ case $cmd in
 names)
   # names DIR: stdin to stdout with every short name (_Z and a number, see
   # shortnames.sed) written as it is in the export: verdicts and messages
-  # for a person
+  # for a person (the table of the names as they are is made the first time)
+  if [ ! -f "$2/names.sed" ]; then
+    { echo "P N"; $SED -n "/^N[0-9]/p" "$2/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$2/trieNreal" &&
+      $SED -e "/^#@N@\$/r $2/trieNreal" -e "/^#@L@\$/r $2/trieL" "$here/resolve.sed" > "$2/names.sed.t" &&
+      mv "$2/names.sed.t" "$2/names.sed" || exit 1
+    rm -f "$2/trieNreal"
+  fi
   $SED "s/_Z\([0-9][0-9]*\)/{N\1}/g" | $SED -f "$2/names.sed"
   ;;
 build)
@@ -171,11 +177,11 @@ build)
   # (the names written short: shortnames.sed)
   { echo "P N"; $SED -n "/^N[0-9]/p" "$d/raw" | $SED -f "$here/shortnames.sed" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trieN" &
   { echo "P L"; $SED -n "/^L[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trieL" &
-  # (and as they are, for what is said to a person: names below)
-  { echo "P N"; $SED -n "/^N[0-9]/p" "$d/raw" | $SED -f "$here/gentab.sed"; } | $SED -n -f "$here/trie.sed" > "$d/trieNreal" &
+  # (and as they are, for what is said to a person: made by names, when
+  # something is said)
   wait
   $SED -e "/^#@N@\$/r $d/trieN" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/resolve.sed"
-  $SED -e "/^#@N@\$/r $d/trieNreal" -e "/^#@L@\$/r $d/trieL" "$here/resolve.sed" > "$d/names.sed"; rm -f "$d/trieNreal"
+  rm -f "$d/names.sed"
   # (the two lists of "declared before used" get their names when they are
   # whole, see below: none is left from a build before)
   rm -f "$d/ord.r" "$d/ord.t"
@@ -259,6 +265,25 @@ build)
   )
 
   lbrsplit "$d/nodes.parsed" "$w" || exit 1
+  # the table of the leaves for inline.sed (see below, after lbr)
+  ( u=$(printf '\025')
+    $SED -n -e "s/^decl|axiom|E\([0-9]*\)\([0-9]\)||\([A-Za-z_][^ (#']*\) |;\$/\1\2 \2=\3/p" "$d/nodes.parsed" > "$d/leaves" || exit 1
+    if [ -s "$d/leaves" ]; then
+      { echo 'Q ex|'; $SED -e 's/[\\&/]/\\&/g' -e "s/\$/$u\\\\/" "$d/leaves"; } |
+        $SED -n -f "$here/trie.sed" > "$d/leaf.pages" || exit 1
+      $SED "/^#@LEAVES@\$/r $d/leaf.pages" "$here/inline.sed" > "$d/inline.sed" || exit 1
+      st=ok
+    else st=none; fi
+    # (and gennodes.sed with the nodes that are a bound variable, one for
+    # each index met: a child that is one of them is marked, and gennodes.sed
+    # writes it so that the kernel puts the variable's value there and not a
+    # closure of it.  A variable has no child either.)
+    y=$(printf '\031')
+    { echo '/\$:[0-9]*{o*i} /{'
+      $SED -n "s/^decl|axiom|E\\([0-9]*\\)||#.*/s\\/\\\\\$:\\1\\\\({o*i}\\\\) \\/[:\\1$y\\\\1 \\/g/p" "$d/nodes.parsed"
+      echo '}'
+      cat "$here/gennodes.sed"; } > "$d/gn.sed" || exit 1
+    rm -f "$d/leaves" "$d/leaf.pages"; echo $st > "$d/leaves.st" ) & ilp=$!
   # a node that refers forward (order.sed) is looked for beside the rest
   $SED -n -f "$here/order.sed" "$d/nodes.parsed" > "$d/bad.order" &
   # (and the names that each node can make the kernel ask for: the first
@@ -420,27 +445,112 @@ build)
   lbrshare() {
     o="$w/s.$1"; mkdir "$o" || return 1
     : > "$o/recs"
+    first=$($SED 1q "$w/share.$1")
     if [ "$1" != a ]; then
       if [ "$ready" = yes ]; then
         join -o 2.1,2.2,2.3 "$w/shared/root.$1" "$w/shared/seed" > "$o/recs" || return 1
       else
         # A long chain or invalid dense mapping needs the original
-        # positions of the nodes. Replay the full prefix in order.
-        first=$($SED 1q "$w/share.$1")
-        $SED "/^$first\$/,\$d" "$w/runs" > "$o/before" || return 1
+        # positions of the nodes. Replay the full prefix in order (of a
+        # run cut by the share's start, the part before it).
+        # (a run that a share's start cut is replayed whole, wrun.N)
+        base=${first%x}
+        $SED "/^$base\$/,\$d" "$w/runs" > "$o/before" || return 1
         for c in $(cat "$o/before"); do
-          lbrrun "$w/$c" "$o/before.out" "$w/refs" || return 1
+          if [ -f "$w/w$c" ]; then lbrrun "$w/w$c" "$o/before.out" "$w/wrefs" || return 1
+          else lbrrun "$w/$c" "$o/before.out" "$w/refs" || return 1; fi
         done
+        if [ "$base" != "$first" ]; then lbrrun "$w/$base" "$o/before.out" "$w/refs" || return 1; fi
       fi
     fi
+    # A share that begins inside a run (run.Nx) has the nodes of the run
+    # before its start in front, as E lines with the sets found for them
+    # (lbr.sed keeps the sets of a run's nodes in a table of its own).
+    case $first in
+      *x)
+        $SED -n 's/^decl|axiom|E\([0-9]*\)||.*/0000000\1 \1/p' "$w/${first%x}" | $SED 's/^0*\([0-9]\{8\} \)/\1/' > "$o/low" || return 1
+        { join -a 1 -o 1.2,2.3 "$o/low" "$o/recs" | $SED -e 's/^\([0-9]*\) [0-9]=\([oi]*\).*/E\1=\2/' -e 's/^\([0-9]*\) *$/E\1/'
+          cat "$w/$first"; } > "$o/first" && mv "$o/first" "$w/$first" || return 1
+        ;;
+    esac
     lbrbatch "$w" "$w/share.$1"
   }
-  # The first share starts early, so it takes 5 of every 14 runs.
-  n=$(wc -l < "$w/runs"); n1=$(( (5 * n + 13) / 14 )); n2=$(( (8 * n + 13) / 14 )); n3=$(( (11 * n + 13) / 14 ))
-  $SED "$((n1 + 1)),\$d" "$w/runs" > "$w/share.a"
-  $SED -e "1,${n1}d" -e "$((n2 + 1)),\$d" "$w/runs" > "$w/share.b"
-  $SED -e "1,${n2}d" -e "$((n3 + 1)),\$d" "$w/runs" > "$w/share.c"
-  $SED "1,${n3}d" "$w/runs" > "$w/share.d"
+  # The shares are cut at thousands of nodes: the first starts early, so it
+  # takes 5 of every 14, the others 4, 3 and 2.  A share begins only in a
+  # run where no share began before it (so there are no more shares than
+  # runs, and a run is cut once at most).  A run that a share's start cuts
+  # keeps the nodes before the start (they go with the share before), and
+  # the share goes on with the rest as a run of its own, run.Nx (its
+  # references, refs.Nx, are those of its own nodes; the edges stay the
+  # run's).
+  n=$(wc -l < "$w/runs"); lines=$(wc -l < "$d/nodes.parsed"); m=$(( (lines + 999) / 1000 ))
+  cuts=; last=0
+  for k in $(( (5 * m + 13) / 14 )) $(( (8 * m + 13) / 14 )) $(( (11 * m + 13) / 14 )); do
+    if [ "$k" -lt "$m" ] && [ $((k / 10)) -gt "$last" ]; then cuts="$cuts $k"; last=$((k / 10)); fi
+  done
+  # (nth I RUNS..: R the I-th run, without a process)
+  nth() { shift "$1"; R=$1; }
+  rl=$(cat "$w/runs")
+  set -- a b c d; from=0
+  for k in $cuts ""; do
+    s=$1; shift
+    if [ -n "$k" ]; then to=$k; else to=$m; fi
+    p=$((from / 10)); : > "$w/share.$s"
+    while [ $((p * 10)) -lt "$to" ]; do
+      nth $((p + 1)) $rl; r=$R
+      if [ $((p * 10)) -lt "$from" ]; then echo "${r}x"; else echo "$r"; fi >> "$w/share.$s"
+      p=$((p + 1))
+    done
+    if [ -n "$k" ] && [ $((k % 10)) -ne 0 ]; then
+      nth $((k / 10 + 1)) $rl; r=$R; t=$((k % 10))
+      # (the whole run, wrun.N, and its references stay for a replay)
+      { mv "$w/$r" "$w/w$r" && mv "$w/refs.${r#run.}" "$w/wrefs.${r#run.}" &&
+        $SED "1,$((t * 1000))d" "$w/w$r" > "$w/${r}x" && $SED "$((t * 1000 + 1)),\$d" "$w/w$r" > "$w/$r"; } || exit 1
+      $SED -n -e "/^[0-9]\\{4\\}[$t-9]/{" -e "s/^[0-9]* //w $w/hi" -e d -e '}' -e "s/^[0-9]* //w $w/lo" "$w/edges.${r#run.}" || exit 1
+      sort -u "$w/hi" > "$w/refs.${r#run.}x" & hp=$!
+      sort -u "$w/lo" > "$w/refs.${r#run.}" && wait $hp || exit 1
+      rm -f "$w/hi" "$w/lo"
+    fi
+    from=$to
+  done
+  # the deal of the nodes into parts by their numbers, for the pages below
+  # (mkdeal DIR)
+  mkdeal() {
+    { echo '/^decl|axiom|E[0-9]*||.* |;$/!b bad'
+      echo '/^decl|axiom|E[0-9]\{1,3\}||/{'; echo "w $1/c.0"; echo d; echo '}'
+      for n in 4 5 6 7 8; do
+        echo "/^decl|axiom|E[1-9][0-9]\\{$((n-1))\\}||/{"
+        for f in 1 2 3 4 5 6 7 8 9; do echo "/^decl|axiom|E$f/{"; echo "w $1/c.$n.$f"; echo d; echo '}'; done
+        echo '}'
+      done
+      echo ':bad'; echo "w $1/bad"; } > "$1/deal.sed"
+  }
+  # (part C in DIR: C.i is C with the constants put in, C.gennodes and
+  # C.genwalk its pages; gen DIR JOBS INLINE SKIPWALK LIST)
+  gen() {
+    [ -s "$5" ] || return 0
+    (cd "$1" && xargs -P "$2" -n 1 sh -c 'if [ -n "$3" ]; then { echo "Q ex|"; "$0" -f "$3" "$5" | tee "$5.i" | "$0" -f "$2"; }; else cp "$5" "$5.i" && { echo "Q ex|"; "$0" -f "$2" "$5"; }; fi | "$0" -n -f "$1/trie.sed" > "$5.gennodes"; [ -n "$4" ] || { echo "Q ex|"; "$0" -f "$1/genwalk.sed" "$5"; } | "$0" -n -f "$1/trie.sed" > "$5.genwalk"' "$SED" "$here" "$d/gn.sed" "$3" "$4" < "$5")
+  }
+  # The first share ends first: the parts of the pages that lie wholly in
+  # it are made while the others work (pg1, one at a time, in the place of
+  # the first share), when the table of the leaves is ready by then.  The
+  # rest are made after all, below; a part that pg1 has not finished by
+  # then is waited for.
+  pages1() {
+    case $(cat "$d/leaves.st" 2>/dev/null) in ok) i="$d/inline.sed" ;; none) i= ;; *) return 0 ;; esac
+    p="$d/pg1"; mkdir "$p" && mkdeal "$p" || return 0
+    cat "$w"/s.a/out.* | $SED -n '/^decl|/p' | $SED -n -f "$p/deal.sed"
+    [ ! -s "$p/bad" ] || return 0
+    # (the first node after the share: of a part C.L.F the last is F+1 then
+    # L-1 zeros, less one; C.0 ends at 999)
+    set -- $cuts; e=$(($1 * 1000))
+    for c in $(cd "$p" && echo c.0 c.[4-8].[1-9]); do
+      [ -s "$p/$c" ] || continue
+      case $c in c.0) z=1000 ;; *) l=${c#c.}; f=${l#*.}; l=${l%.*}; z=$((f + 1)); while [ "$l" -gt 1 ]; do z=$((z * 10)); l=$((l - 1)); done ;; esac
+      [ "$z" -le "$e" ] && echo "$c"
+    done > "$p/list"
+    gen "$p" 1 "$i" "" "$p/list" && : > "$p/done"
+  }
   shares=
   ready=
   for s in a b c d; do
@@ -452,12 +562,15 @@ build)
       ( lbrshare "$s" ) & shares="$shares $!"
     fi
   done
-  failed=
-  for pid in $shares; do wait "$pid" || failed=1; done
-  wait
-  [ -z "$failed" ] || exit 1
+  failed=; p1=
+  rm -rf "$d/pg1"
+  for pid in $shares; do
+    wait "$pid" || failed=1
+    if [ -z "$p1" ] && [ -z "$failed" ] && [ -n "$cuts" ]; then pages1 & p1=$!; fi
+  done
+  [ -z "$failed" ] || { [ -z "$p1" ] || kill $p1 2>/dev/null; exit 1; }
   cat "$w"/s.?/out.* | $SED -n '/^decl|/p' > "$d/nodes.lbr"
-  rm -rf "$w"
+  lw=$w
   # A node that is a constant alone is written as that constant in every
   # node that names it as a closed child ($:N or $:N{}): else one constant would have
   # two texts, the reference and the name that ex puts in its place, and
@@ -466,16 +579,20 @@ build)
   # Mon.revlex_k_eq_revlex went down a million steps of fuel so).
   # Resolve just the closed child references. A table of leaf pages
   # avoids numbering, sorting and merging all tokens in the graph.
-  u=$(printf '\025')
-  $SED -n -e "s/^decl|axiom|E\([0-9]*\)\([0-9]\)||\([A-Za-z_][^ (#']*\) |;\$/\1\2 \2=\3/p" "$d/nodes.lbr" > "$d/leaves" || exit 1
-  if [ -s "$d/leaves" ]; then
-    { echo 'Q ex|'; $SED -e 's/[\\&/]/\\&/g' -e "s/\$/$u\\\\/" "$d/leaves"; } |
-      $SED -n -f "$here/trie.sed" > "$d/leaf.pages" || exit 1
-    $SED "/^#@LEAVES@\$/r $d/leaf.pages" "$here/inline.sed" > "$d/inline.sed" || exit 1
-    $SED -f "$d/inline.sed" "$d/nodes.lbr" > "$d/nodes.lbr.i" || exit 1
-    if [ "$(wc -l < "$d/nodes.lbr.i")" -eq "$(wc -l < "$d/nodes.lbr")" ]; then mv "$d/nodes.lbr" "$d/nodes.lbr.w"; mv "$d/nodes.lbr.i" "$d/nodes.lbr"; fi
-  fi
-  rm -f "$d/leaves" "$d/leaf.pages" "$d/inline.sed" "$d/nodes.lbr.i"
+  # The table of the leaves is made here; the nodes are put through it
+  # (inline.sed) beside the pages of nodes below, part by part, and the
+  # parts make the new nodes.lbr (in order, so the same file as one pass
+  # over the whole would write).
+  # (the table is made from nodes.parsed while lbr runs, below lbrsplit: a
+  # leaf has no child, so its line is the same in both)
+  wait "$ilp" 2>/dev/null
+  il=
+  case $(cat "$d/leaves.st" 2>/dev/null) in
+    ok) il="$d/inline.sed" ;;
+    none) ;;
+    *) exit 1 ;;
+  esac
+  rm -f "$d/leaves.st"
   # the pages of nodes: for the kernel (gennodes) and, in the general form, for
   # the walk of gendelta (genwalk); the two are written side by side
   # (trie.sed nests the pages by the number of digits of a node's number and
@@ -487,38 +604,47 @@ build)
   # are the pages as one trie.sed writes them for all nodes.  A line that is
   # no node, or a number that is not read so, and the nodes go through as
   # one file.)
-  w="$d/pg"; rm -rf "$w"; mkdir "$w"
-  { echo '/^decl|axiom|E[0-9]*||.* |;$/!b bad'
-    echo "/^decl|axiom|E[0-9]*||#/w $w/vars"
-    echo '/^decl|axiom|E[0-9]\{1,3\}||/{'; echo "w $w/c.0"; echo d; echo '}'
-    for n in 4 5 6 7 8; do
-      echo "/^decl|axiom|E[1-9][0-9]\\{$((n-1))\\}||/{"
-      for f in 1 2 3 4 5 6 7 8 9; do echo "/^decl|axiom|E$f/{"; echo "w $w/c.$n.$f"; echo d; echo '}'; done
-      echo '}'
-    done
-    echo ':bad'; echo "w $w/bad"; } > "$w/deal.sed"
-  $SED -n -f "$w/deal.sed" "$d/nodes.lbr"
   # (gendelta walks the nodes as they were before the constants were put in:
   # its rules write a leaf as its name anyway, and want a node token where
-  # the node has one)
-  [ -f "$d/nodes.lbr.w" ] || ln "$d/nodes.lbr" "$d/nodes.lbr.w"
-  mkdir "$w/W"; $SED "s|$w/|$w/W/|" "$w/deal.sed" > "$w/W/deal.sed"
-  $SED -n -f "$w/W/deal.sed" "$d/nodes.lbr.w"
-  # (the nodes that are a bound variable, one for each index met: a child that
-  # is one of them is marked for gennodes.sed, which writes it so that the
-  # kernel puts the variable's value there and not a closure of it)
-  y=$(printf '\031')
-  { echo '/\$:[0-9]*{o*i} /{'
-    $SED "s/^decl|axiom|E\\([0-9]*\\)||#.*/s\\/\\\\\$:\\1\\\\({o*i}\\\\) \\/[:\\1$y\\\\1 \\/g/" "$w/vars"
-    echo '}'
-    cat "$here/gennodes.sed"; } > "$w/gn.sed"
-  if [ -s "$w/bad" ] || [ ! -s "$w/c.0" ]; then
+  # the node has one; the kernel's pages, gennodes, are of the nodes with
+  # the constants put in)
+  w="$d/pg"; rm -rf "$w"; mkdir "$w" && mkdeal "$w" || exit 1
+  $SED -n -f "$w/deal.sed" "$d/nodes.lbr"
+  # (the nodes with the constants put in, as one file: those parts in order,
+  # when they are the nodes of nodes.lbr line for line; else nodes.lbr as it
+  # is, and the kernel's pages again from the parts as they are)
+  (cd "$w" && for c in c.0 c.[4-8].[1-9]; do if [ -s "$c" ]; then echo "$c"; fi; done > list)
+  ok=
+  if [ ! -s "$w/bad" ] && [ -s "$w/c.0" ] && (cd "$w" && xargs cat < list) | cmp -s - "$d/nodes.lbr"; then ok=1; fi
+  if [ -z "$ok" ]; then
+    [ -z "$p1" ] || wait $p1
+    if [ -n "$il" ]; then
+      $SED -f "$il" "$d/nodes.lbr" > "$d/nodes.lbr.i" || exit 1
+      if [ "$(wc -l < "$d/nodes.lbr.i")" -eq "$(wc -l < "$d/nodes.lbr")" ]; then mv "$d/nodes.lbr" "$d/nodes.lbr.w"; mv "$d/nodes.lbr.i" "$d/nodes.lbr"; fi
+    fi
+    [ -f "$d/nodes.lbr.w" ] || ln "$d/nodes.lbr" "$d/nodes.lbr.w"
     { echo 'Q ex|'; $SED -f "$here/genwalk.sed" "$d/nodes.lbr.w"; } | $SED -n -f "$here/trie.sed" > "$d/nodes.walk" &
-    { echo 'Q ex|'; $SED -f "$w/gn.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
+    { echo 'Q ex|'; $SED -f "$d/gn.sed" "$d/nodes.lbr"; } | $SED -n -f "$here/trie.sed" > "$d/nodes" &
     wait
   else
-    (cd "$w" && for c in c.*; do if [ -s "$c" ]; then echo "$c"; fi; done > list &&
-      xargs -P 4 -n 1 sh -c '{ echo "Q ex|"; "$0" -f "$2" "$3"; } | "$0" -n -f "$1/trie.sed" > "$3.gennodes"; { echo "Q ex|"; "$0" -f "$1/genwalk.sed" "W/$3"; } | "$0" -n -f "$1/trie.sed" > "$3.genwalk"' "$SED" "$here" "$w/gn.sed" < list)
+    # (the parts that pg1 has not made, then those it has, when they are
+    # the same parts)
+    q="$d/pg1"
+    if [ -f "$q/list" ]; then grep -v -x -F -f "$q/list" "$w/list" > "$w/rest"; else cp "$w/list" "$w/rest"; fi
+    gen "$w" 4 "$il" "" "$w/rest"
+    if [ -n "$p1" ]; then wait $p1; fi
+    if [ -f "$q/done" ]; then
+      while IFS= read -r c; do
+        if cmp -s "$q/$c" "$w/$c"; then mv "$q/$c.i" "$q/$c.gennodes" "$q/$c.genwalk" "$w/"; else echo "$c"; fi
+      done < "$q/list" > "$w/again"
+    else
+      grep -v -x -F -f "$w/rest" "$w/list" > "$w/again"
+    fi
+    gen "$w" 4 "$il" "" "$w/again"
+    if [ -n "$il" ]; then
+      (cd "$w" && $SED 's/$/.i/' list | xargs cat) > "$d/nodes.lbr.i"
+      if [ "$(wc -l < "$d/nodes.lbr.i")" -eq "$(wc -l < "$d/nodes.lbr")" ]; then mv "$d/nodes.lbr.i" "$d/nodes.lbr"; else gen "$w" 4 "" no "$w/list"; fi
+    fi
     # (glue.sed puts them together, each file after a line that says what it
     # is: g.A, g.F, g.N, g.E)
     for x in A F N E; do printf '\002G%s\n' $x > "$w/g.$x"; done
@@ -537,7 +663,9 @@ build)
     wait
     mv "$w/gennodes" "$d/nodes"; mv "$w/genwalk" "$d/nodes.walk"
   fi
-  rm -rf "$w" "$d/nodes.lbr.w"
+  rm -rf "$w" "$lw" "$d/pg1" "$d/nodes.lbr.w" "$d/nodes.lbr.i" "$d/inline.sed" "$d/gn.sed"
+  # (the passes that ran beside the above: order.sed and beforerefs.sed)
+  wait
   # (a record that was not read, a name or a level that is missing: the
   # export is rejected as a whole)
   { cat "$d/bad.order" "$d/bad.entries"; $SED 's/^-- */REJECT: /' "$d/unsupported"; } > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
@@ -559,6 +687,10 @@ build)
   ;;
 pre)
   d=$2; jobs=${3:-4}
+  # (the constants of build go through noproof, below, while the inductive
+  # types are checked: see noproof)
+  sh "$here/noproof" "$SED" "$d" early & npe=$!
+  trap 'kill $npe 2>/dev/null; exit 143' INT TERM HUP
   $SED "/^#@NODES@\$/r $d/nodes" "$here/${KERNEL:-kernel.run.sed}" > "$d/kernel0"
   # the inductive types (and quot), in order: each sees those before it
   : > "$d/entries1"; : > "$d/env1"; : > "$d/pre.out"
@@ -656,7 +788,7 @@ pre)
   $SED -e h -e 's/.*{O \([0-9]*\)}.*/\1/' -e G -e "s/\n/$a/" -e "s/^/$a/" "$d/pre.tasks" > "$d/pjob.0.rej"
   # (pre ended from outside ends its shares and its seds: those of the
   # processes and those of the shares)
-  trap 'kill $cpid $(cat "$d"/pjob.*.sh "$d"/pk.* "$d"/pjob.*.pid 2>/dev/null) 2>/dev/null; exit 143' INT TERM HUP
+  trap 'kill $npe $cpid $(cat "$d"/pjob.*.sh "$d"/pk.* "$d"/pjob.*.pid 2>/dev/null) 2>/dev/null; exit 143' INT TERM HUP
   n=0; running=0; gen=0; new=0; wait=; cpid=; : > "$d/penv.0"; : > "$d/pjob.0.e"
   free=; w=0
   while [ $w -lt "$jobs" ]; do
@@ -734,12 +866,12 @@ pre)
     sort -s -k1,1 "$d/env1.k" | $SED -e 's/^[0-9]* //' -e "y/$a/\n/" > "$d/env1"
   else $SED -f "$here/genenv.sed" "$d/entries1" > "$d/env1"; fi
   rm -f "$d"/pjob.* "$d"/penv.* "$d/pre.fin" "$d/pre.new" "$d/pre.wait" "$d/pre.rej" "$d/env1.k"
-  # (the trie of the whole environment is written beside the two tests below)
-  mkenv & tr=$!
-  # (and the constants surely no proof by their declared types, noproof,
-  # which noproofenv puts into the rules of the trie: see the rule of proof
-  # irrelevance in the kernel)
-  sh "$here/noproof" "$SED" "$d" & np=$!
+  # (the trie of the whole environment is written beside the two tests below,
+  # and beside it the constants surely no proof by their declared types,
+  # noproof, which noproofenv then puts into the rules of the trie: see the
+  # rule of proof irrelevance in the kernel)
+  wait $npe
+  ( mkenv & m=$!; sh "$here/noproof" "$SED" "$d"; wait $m; sh "$here/noproofenv" "$SED" "$d" ) & tr=$!
   # (and so are the pages of nodes for check, nodes.k: in them the record
   # of a constant,  D=pl|NAME:LEVELS ; , holds what the environment answers
   # for the name,  D=pK|NAME:LEVELS ;k|PARAMS|TYPE .  leafenv.sed writes
@@ -758,7 +890,7 @@ pre)
       [ "$(wc -l < "$d/nodes.k.part")" -eq "$(wc -l < "$d/nodes")" ] && mv "$d/nodes.k.part" "$d/nodes.k"
     rm -f "$d/leaf.env" "$d/leaf.all" "$d/nodes.k.part"
   ) & lf=$!
-  trap 'kill $tr $lf $np 2>/dev/null; exit 143' INT TERM HUP
+  trap 'kill $tr $lf 2>/dev/null; exit 143' INT TERM HUP
   # the declared names (the keys of the environment rules), each once
   cat "$d/env0" "$d/env1" | $SED -n 's/^s\/^en|\(.*\);\/F.*/\1/p' | sort | $SED -n -f "$here/dup.sed" >> "$d/bad.out"
   # declared before used, once for the whole export.  A declaration names
@@ -780,8 +912,7 @@ pre)
     echo END; } | $SED -n -f "$here/beforeok.sed" > "$d/ordered"
   fi
   rm -f "$d/ord.o" "$d/ord.names"
-  wait $tr $lf $np
-  sh "$here/noproofenv" "$SED" "$d"
+  wait $tr $lf
   ;;
 check)
   d=$2; jobs=${3:-6}

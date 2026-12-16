@@ -45,8 +45,9 @@ else
   # (as many verdicts as build wrote task lines)
   t=$(wc -l < "$d/w/tasks" | tr -d ' ')
 fi
-# (the names as in Lean: the kernel works on short ones)
-if [ -f "$d/w/names.sed" ]; then "$here/sedno-export" names "$d/w" < "$d/all" > "$d/all.n" && mv "$d/all.n" "$d/all"; fi
+# (the names as in Lean, in the one line that is said: the kernel works on
+# short ones)
+said() { if [ -f "$d/w/raw" ] && [ -f "$d/w/trieL" ]; then "$here/sedno-export" names "$d/w"; else cat; fi; }
 n=$(wc -l < "$d/all" | tr -d ' ')
 a=$(grep -c '^ACCEPT' "$d/all")
 # (a sed that stood still and was started again on its line, sedno-export:
@@ -58,7 +59,7 @@ grep -v -e '^ACCEPT' -e '^REJECT' "$d/all" > "$d/decl"
 grep -e '^REJECT: .*not supported' -e '^REJECT: too many variables' -e '^REJECT: a record that is not read' \
      -e '^REJECT: heights and declarations do not line up' -e '^REJECT: .*stuck' \
      -e '^REJECT: missing name or level' "$d/all" >> "$d/decl"
-if [ -s "$d/decl" ]; then printf 'declined: %s\n' "$(head -1 "$d/decl" | cut -c1-120)$s"; exit 2; fi
+if [ -s "$d/decl" ]; then printf 'declined: %s\n' "$(head -1 "$d/decl" | said | cut -c1-120)$s"; exit 2; fi
 if [ ! -s "$d/w/bad.out" ] && [ "$n" -ne "$t" ]; then echo "declined: $n verdicts for $t declarations$s"; exit 2; fi
 if [ "$a" -eq "$n" ]; then echo "accepted: $a declarations$s"; exit 0; fi
-printf 'rejected: %s\n' "$(grep '^REJECT' "$d/all" | head -1 | cut -c1-160)$s"; exit 1
+printf 'rejected: %s\n' "$(grep '^REJECT' "$d/all" | head -1 | said | cut -c1-160)$s"; exit 1
