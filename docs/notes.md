@@ -3024,6 +3024,10 @@ of 1000).  sedes does not see it.  This is a known cost of the packs of
 123.8 to 72.8 s on sedes); a layout of the table that GNU sed reads
 faster is later work.
 
+BSD sed pays the same cost, more: Init.Prelude on the Mac 61 s with
+2.2.0, 82 to 110 s now (108 s before these changes), also accepted for
+now; the same table layout is the fix for both.
+
 ### Not there yet (honest list)
 
 - Nesting through a type of a mutual block, and a binder inside the
