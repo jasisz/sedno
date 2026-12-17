@@ -6,6 +6,9 @@
 #                           names that convert.sed does not keep apart)
 #   tests/bad/*.ndjson      a good export with one thing spoiled: something
 #                           must be rejected (and nothing may get stuck)
+#   tests/decline/*.ndjson  a good export that Sedno does not read: declined
+#                           (a REJECT that says `not supported`; bin/arena-run
+#                           then trusts no other REJECT of the export)
 # Each export is checked twice: as it is run, and with the memo of types at
 # work from the first name on (MEMO=all; as it is run the memo waits for a declaration to ask
 # again for one of the last eight types it asked for, which few small ones do).
@@ -26,7 +29,7 @@ export LC_ALL=C
 cd "$(dirname "$0")" || exit 1
 d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
 p=0; f=0
-for x in tests/export/*.ndjson tests/export2/*.ndjson tests/bad/*.ndjson; do
+for x in tests/export/*.ndjson tests/export2/*.ndjson tests/bad/*.ndjson tests/decline/*.ndjson; do
   rm -rf "$d/w"
   ./sedno-export build "$x" "$d/w" && ./sedno-export pre "$d/w"
   for memo in no all names; do
@@ -39,6 +42,8 @@ for x in tests/export/*.ndjson tests/export2/*.ndjson tests/bad/*.ndjson; do
   case $x in
     tests/export*) if [ "$a" -eq "$t" ] && [ "$t" -gt 0 ]; then echo "PASS  $x$w: $a accepted"; p=$((p+1))
                     else echo "FAIL  $x$w: $a of $t accepted: $(grep -v '^ACCEPT' "$d/all" | head -1 | cut -c1-120)"; f=$((f+1)); fi ;;
+    tests/decline*) if grep -q '^REJECT: .*not supported' "$d/all"; then echo "PASS  $x$w: $(grep '^REJECT: .*not supported' "$d/all" | head -1 | cut -c1-90)"; p=$((p+1))
+                    else echo "FAIL  $x$w: not declined: $(grep '^REJECT' "$d/all" | head -1 | cut -c1-120)"; f=$((f+1)); fi ;;
     *)              if [ -s "$d/w/bad.out" ]; then echo "PASS  $x$w: $(head -1 "$d/w/bad.out" | cut -c1-90)"; p=$((p+1))
                     elif [ "$r" -gt 0 ] && [ $((a+r)) -eq "$t" ]; then echo "PASS  $x$w: $(grep '^REJECT' "$d/all" | head -1 | cut -c1-90)"; p=$((p+1))
                     else echo "FAIL  $x$w: $a accepted, $r rejected of $t"; f=$((f+1)); fi ;;

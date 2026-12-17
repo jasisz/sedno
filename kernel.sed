@@ -2783,6 +2783,11 @@ t top
 :g6
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\3\8|\6|\7|\9;/
 t top
+# (one constructor without {S}: as Lean's reduce_proj, which asks for no more)
+/^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{j \([^|}]*\)|\([^|}]*\)}[^;]*{i \1|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\3\8|\6|\7|\9;/
+t top
+/^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{i \([^|}]*\)|\([^|}]*\)|[^;]*{j \1|\([^|}]*\)}[^;]*;=\((A \)*\3\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\2\8|\6|\7|\9;/
+t top
 s/^F[^;]*;=\([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/=\2(J \3 \4 \1\5;/
 t top
 # (stuck projection: above)
@@ -3386,6 +3391,11 @@ s/^ty|\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\(:[^ |;]*\)* ;/en|\1;&/
 t top
 s/^F[^;]*{[adt] \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;ty|\1\(:[^ |;]*\)* ;/ui|\2|\4|\3;/
 t top
+# (in the check of a nested block's constructors as given, qP, the block's
+# constructors and recursors are not declared yet: Lean has them there.  The
+# check of that constructor is left, as before qP was there)
+s/^F[^;]*;ty|[^ |;]* ;[^~]*;\(qP|\)/\1/
+t top
 s/^F[^;]*;ty|\([^ |;]*\) ;.*/REJECT: unknown constant \1/
 t top
 s/^ty|\([^ (|;][^ |;]*\) ;.*/REJECT: unknown constant \1/
@@ -3443,6 +3453,16 @@ s/^=[^;]*;y2|\([^|;]*\)|/en|\1;&/
 t top
 :g10
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\2|\6|\3|\7|\1|\8;/
+t top
+# one constructor but no {S} (a type of a mutual or recursive block): Lean's
+# projection asks only for one constructor, {j I|C}, with I's parameters {i}
+/^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{j \([^|}]*\)|\([^|}]*\)}[^;]*{i \1|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\2|\6|\3|\7|\1|\8;/
+t top
+/^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{i \([^|}]*\)|\([^|}]*\)|[^;]*{j \1|\([^|}]*\)}[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\3|\6|\2|\7|\1|\8;/
+t top
+# (in qP the block's types are constants without their constructors: the
+# check of a constructor with a projection out of one of them is left)
+s/^F[^;]*;=[^;]*;y2|[^~]*;\(qP|\)/\1/
 t top
 s/^F[^;]*;=[^;]*;y2|.*/REJECT: projection out of a term whose type is not a structure/
 t top
@@ -3775,7 +3795,7 @@ t top
 #   {_6 AUX|I.rec_K|J's parameter spine|J LEVELS|As}   {_8 items}  new items
 # vC|DONE|TODO;  walks the constructors; vw|OUT|IN;  walks one constructor
 # type (parameters opened) from the left, as Lean's replace does.
-s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);\(.*\)$/vm|\3|;vA|\1|\2|\3|#\4;\5{_5 0}/
+s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);\(.*\)$/vm|\3|;vA|\1|\2|\3|#\4;\5{_5 0}{_o \3}/
 t top
 s/^vm|&\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^;]*\);/vm|\2|\3\1 ;/
 t top
@@ -3874,10 +3894,12 @@ t top
 s/^v5|[^|;]*|[^|;]*|[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/vw|\1\2\3 |\4;/
 t top
 # vn|OUT|SPINE LEFT|J LEVELS|As|REST|J's SPINE;  a nested occurrence: the
-# auxiliary type of J LEVELS As, made (vK) if there is none yet
-s/^vn|[^|;]*|[^|;]*|[^|;]*|[^|;]*#.*/REJECT: the parameters of a nested inductive type contain local variables/
-t top
+# auxiliary type of J LEVELS As, made (vK) if there is none yet.  A binder
+# is looked for first: a variable bound inside As is no local variable
+# (Exists (fun n => Reach a n)), and that is not told apart here
 s/^vn|[^|;]*|[^|;]*|[^|;]*|[^|;]*([LPZ] .*/REJECT: a binder in the parameters of a nested inductive type is not supported/
+t top
+s/^vn|[^|;]*|[^|;]*|[^|;]*|[^|;]*#.*/REJECT: the parameters of a nested inductive type contain local variables/
 t top
 s/^vn|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;\(.*{_6 \([^|}]*\)|[^|}]*|[^|}]*|\3|\4}.*\)$/vt|\1|\2|\7|\5;\6/
 t top
@@ -3938,7 +3960,7 @@ s/^=[^|;]*;vu|[^|;]*|[^|;]*;ve|.*/REJECT: the parameters of a constructor with a
 t top
 s/^=\([^|;]*\);vu|\([^|;]*\)|\([^|;]*\);v[EF]|/vw|\2\1|\3;vF|/
 t top
-s/^dO|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;ks;kK|\3;/
+s/^dO|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qO;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;ks;kK|\3;/
 t top
 # names: every type, I.rec and every constructor must be new and distinct
 /{Q}/s/^nm|\([&$]\)/nN|\1/
@@ -3980,6 +4002,23 @@ t top
 s/^qy|\$[^ ]* \([^&$|;]*\)\([^|;]*\);/sc|ck|n||||\1;dr;qy|\2;/
 t top
 s/^qy|;//
+t top
+# a nested block: the constructors as given ({_o}) are checked too, as
+# Lean checks the restored ones: an argument of J that the auxiliary type
+# does not keep (Phantom (T Phantom)) is checked nowhere else
+s/^qO;\(.*\){_o [^}]*}\(.*{_5 0}.*\)$/\1\2/
+t top
+s/^qO;\(.*{_5 0}.*\){_o [^}]*}\(.*\)$/\1\2/
+t top
+s/^qO;\(.*\){_o \([^}]*\)}\(.*\)$/qP|\2;\1\3/
+t top
+s/^qO;//
+t top
+s/^qP|&[^ ]* [^&$|;]*\([^|;]*\);/qP|\1;/
+t top
+s/^qP|\$[^ ]* \([^&$|;]*\)\([^|;]*\);/ty|\1;ds;qP|\2;/
+t top
+s/^qP|;//
 t top
 # the types become constants (for the constructor types); the parameters
 # are the first type's first binders
