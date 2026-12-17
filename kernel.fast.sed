@@ -6015,9 +6015,9 @@ b end
 :Kf7479
 s/~F[^;]*{[adt] \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;ty|\1\(:[^ |;]*\)* ;/~ui|\2|\4|\3;/
 t DKp7569
-/~F[^;]*;ty|\([^ |;]*\) ;.*{_O [^}]*\$\1 /s/.*/REJECT: a nested argument naming a constructor of its own block is not supported/
+/~F[^;]*;ty|\([^ |;:]*\)\(:[^ |;]*\)* ;.*{_O [^}]*\$\1 /s/.*/REJECT: a nested argument naming a constructor of its own block is not supported/
 t top
-/~F[^;]*;ty|\([^ |;]*\)\.rec[_0-9]* ;.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument naming a recursor of its own block is not supported/
+/~F[^;]*;ty|\([^ |;:]*\)\.rec[_0-9]*\(:[^ |;]*\)* ;.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument naming a recursor of its own block is not supported/
 t top
 s/~F[^;]*;ty|\([^ |;]*\) ;.*/~REJECT: unknown constant \1/
 t top

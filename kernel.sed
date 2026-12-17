@@ -3394,9 +3394,9 @@ t top
 # (in the check of a nested block's constructors as given, qP, the block's
 # constructors and recursors ({_O}) are not declared yet: Lean has them
 # there, so a nested argument naming one is declined)
-/^F[^;]*;ty|\([^ |;]*\) ;.*{_O [^}]*\$\1 /s/.*/REJECT: a nested argument naming a constructor of its own block is not supported/
+/^F[^;]*;ty|\([^ |;:]*\)\(:[^ |;]*\)* ;.*{_O [^}]*\$\1 /s/.*/REJECT: a nested argument naming a constructor of its own block is not supported/
 t top
-/^F[^;]*;ty|\([^ |;]*\)\.rec[_0-9]* ;.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument naming a recursor of its own block is not supported/
+/^F[^;]*;ty|\([^ |;:]*\)\.rec[_0-9]*\(:[^ |;]*\)* ;.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument naming a recursor of its own block is not supported/
 t top
 s/^F[^;]*;ty|\([^ |;]*\) ;.*/REJECT: unknown constant \1/
 t top
@@ -3830,6 +3830,10 @@ t top
 # (vd): such a constructor may not hold a nested occurrence
 s/^vo|\(@[0-9]*\) \([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\3;vp|\1|\2;/
 t top
+# (a parameter's type that mentions a type of the block: Lean's
+# check_uniform_ind_occs meets it before the parameters)
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);\(.*{x \3|\1}.*\)$/sc|in|n||\3 ||\2;vq|\4;\5/
 t top
 s/^=[^|;]*|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);vD|/sc|in|n||\2 ||\1;vq|\3;vd|/
@@ -3838,20 +3842,24 @@ s/^=[^|;]*|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);/sc|in|n||\2 ||\1;vq|\3;/
 t top
 s/^=\([^|;]*\);vq|\([^|;]*\);/vo|\2|\1;/
 t top
-s/^vo||\([^|;]*\);\(.*{_0 \([^}]*\)}.*{_2 \([^}]*\)}.*{_3 \([^}]*\)}.*\)$/uq| \3|\5|\4| \1;=\1;\2/
+s/^vo||\([^|;]*\);\(.*vZ|[^|;]*|\([^|;]*\)|.*{_0 \([^}]*\)}.*{_2 \([^}]*\)}.*{_3 \([^}]*\)}.*\)$/uq| \4|\6|\5|\3 | \1;=\1;\2/
 t top
 s/^vo||\([^|;]*\);/=\1;/
 t top
-# uq|NAMES|PFX|FVS|BODY;  Lean's check_uniform_ind_occs: every occurrence of
-# a type of the block in a constructor type (parameters opened), nested
-# arguments too, is applied to the parameters: PFX ('(A ' per parameter)
-# before it and FVS after it.  The good ones become !0; a name left is not
-# applied so.  A projection's structure name is no occurrence.
+# uq|NAMES|PFX|FVS|LV|BODY;  Lean's check_uniform_ind_occs: every occurrence
+# of a type of the block ({_o}) in a constructor type (parameters opened),
+# nested arguments too, is applied to the block's levels LV (its universe
+# parameters, quoted first, then a space: BSD sed misses an empty
+# backreference) and parameters: PFX ('(A ' per parameter)
+# before it and FVS after it.  The good ones become !0; a name of {_o} left
+# is not applied so.  A projection's structure name is no occurrence.
+s/^\(uq|[^|;]*|[^|;]*|[^|;]*|[^|;]*\):\([^': |;][^: |;]*\)/\1:'\2'/
+t top
 s/^\(uq|[^;]*\)(J [^!][^ ]* /\1(J !0 /
 t top
-s/^uq|\([^|;]*\) \([^ |;]*\) \([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^;]*\)\4\2\(:[^ |;]*\)\{0,1\} \5/uq|\1 \2 \3|\4|\5|\6\4!0 \5/
+s/^uq|\([^|;]*\) \([^ |;]*\) \([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^;]*\)\4\2\6\5/uq|\1 \2 \3|\4|\5|\6|\7\4!0 \5/
 t top
-s/^uq|[^|;]* \([^ |;]*\) [^|;]*|[^|;]*|[^|;]*|[^;]* \1[: ][^;]*;.*/REJECT: invalid occurrence of a type being declared: it must be applied to the parameters of the block/
+s/^uq|[^|;]* \([^ |;]*\) [^|;]*|[^|;]*|[^|;]*|[^|;]*|[^;]* \1[: ][^;]*;.*{_o [^}]*&\1 .*/REJECT: invalid occurrence of a type being declared: it must be applied to the levels and parameters of the block/
 t top
 s/^uq|[^;]*;//
 t top
