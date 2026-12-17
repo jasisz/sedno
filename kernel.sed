@@ -3838,7 +3838,22 @@ s/^=[^|;]*|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);/sc|in|n||\2 ||\1;vq|\3;/
 t top
 s/^=\([^|;]*\);vq|\([^|;]*\);/vo|\2|\1;/
 t top
+s/^vo||\([^|;]*\);\(.*{_0 \([^}]*\)}.*{_2 \([^}]*\)}.*{_3 \([^}]*\)}.*\)$/uq| \3|\5|\4| \1;=\1;\2/
+t top
 s/^vo||\([^|;]*\);/=\1;/
+t top
+# uq|NAMES|PFX|FVS|BODY;  Lean's check_uniform_ind_occs: every occurrence of
+# a type of the block in a constructor type (parameters opened), nested
+# arguments too, is applied to the parameters: PFX ('(A ' per parameter)
+# before it and FVS after it.  The good ones become !0; a name left is not
+# applied so.  A projection's structure name is no occurrence.
+s/^\(uq|[^;]*\)(J [^!][^ ]* /\1(J !0 /
+t top
+s/^uq|\([^|;]*\) \([^ |;]*\) \([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^;]*\)\4\2\(:[^ |;]*\)\{0,1\} \5/uq|\1 \2 \3|\4|\5|\6\4!0 \5/
+t top
+s/^uq|[^|;]* \([^ |;]*\) [^|;]*|[^|;]*|[^|;]*|[^;]* \1[: ][^;]*;.*/REJECT: invalid occurrence of a type being declared: it must be applied to the parameters of the block/
+t top
+s/^uq|[^;]*;//
 t top
 s/^vo|.*/REJECT: a declaration does not take the parameters of its inductive type/
 t top

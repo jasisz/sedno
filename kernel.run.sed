@@ -478,7 +478,11 @@ b Op
 b Op
 }
 /^u/!b Op
+/^ui/{
 /^ui/b Kp7569
+b Op
+}
+/^uq/b Kp7571
 b Op
 }
 /^[vw]/{
@@ -4252,6 +4256,16 @@ b top
 s/^ui|.*/REJECT: wrong number of universe levels/
 t top
 b end
+:Kp7571
+s/^\(uq|[^;]*\)(J [^!][^ ]* /\1(J !0 /
+t top
+s/^uq|\([^|;]*\) \([^ |;]*\) \([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^;]*\)\4\2\(:[^ |;]*\)\{0,1\} \5/uq|\1 \2 \3|\4|\5|\6\4!0 \5/
+t Kp7571
+s/^uq|[^|;]* \([^ |;]*\) [^|;]*|[^|;]*|[^|;]*|[^;]* \1[: ][^;]*;.*/REJECT: invalid occurrence of a type being declared: it must be applied to the parameters of the block/
+t top
+s/^uq|[^;]*;//
+t top
+b end
 :Kp7630
 s/^v0 \([^|]*\)|\([^;]*[ |]\)\([^ |};:(]*\._n[0-9][0-9]*\)\.rec\([:| ]\)/va \1|\3|\2\4/
 t top
@@ -4413,6 +4427,8 @@ b end
 :Kp766f
 s/^vo|\(@[0-9]*\) \([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\3;vp|\1|\2;/
 t Kp7363
+s/^vo||\([^|;]*\);\(.*{_0 \([^}]*\)}.*{_2 \([^}]*\)}.*{_3 \([^}]*\)}.*\)$/uq| \3|\5|\4| \1;=\1;\2/
+t Kp7571
 s/^vo||\([^|;]*\);/=\1;/
 t topr
 s/^vo|.*/REJECT: a declaration does not take the parameters of its inductive type/
