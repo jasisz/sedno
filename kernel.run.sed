@@ -387,12 +387,20 @@ b Op
 }
 /^q/{
 /^q/!b Op
-/^q[abcegi]/{
-/^q[abc]/{
-/^qa/{
+/^q[OPabceg]/{
+/^q[OPa]/{
+/^qO/{
+/^qO/b Kp714f
+b Op
+}
+/^qP/{
+/^qP/b Kp7150
+b Op
+}
 /^qa/b Kp7161
 b Op
 }
+/^q[bc]/{
 /^qb/{
 /^qb/b Kp7162
 b Op
@@ -404,15 +412,15 @@ b Op
 /^qe/b Kp7165
 b Op
 }
-/^qg/{
 /^qg/b Kp7167
 b Op
 }
+/^q[ikmn]/{
+/^q[ik]/{
+/^qi/{
 /^qi/b Kp7169
 b Op
 }
-/^q[kmn]/{
-/^qk/{
 /^qk/b Kp716b
 b Op
 }
@@ -470,7 +478,11 @@ b Op
 b Op
 }
 /^u/!b Op
+/^ui/{
 /^ui/b Kp7569
+b Op
+}
+/^uq/b Kp7571
 b Op
 }
 /^[vw]/{
@@ -1757,11 +1769,11 @@ s/^az|.*/REJECT: a universe level that cannot be read/
 t top
 b end
 :Kp644e
-s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);\(.*\)$/vm|\3|;vA|\1|\2|\3|#\4;\5{_5 0}/
+s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);\(.*\)$/vm|\3|;vA|\1|\2|\3|#\4;\5{_5 0}{_o \3}/
 t Kp766d
 b end
 :Kp644f
-s/^dO|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;ks;kK|\3;/
+s/^dO|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\3;qc||\3;qO;qe;qm;qo|\3;qb|\3;gm|\3||;gt|\3;ja|\3;ks;kK|\3;/
 t Kp7063
 b end
 :Kp6463
@@ -3848,6 +3860,24 @@ t Kp706a
 s/^px|\([^|;]*\)|[^|;]*|[^|;]*|\([^|;]*\);/oc|\1|\2;/
 t Kp6f63
 b end
+:Kp714f
+s/^qO;\(.*\){_o [^}]*}\(.*{_5 0}.*\)$/\1\2/
+t top
+s/^qO;\(.*{_5 0}.*\){_o [^}]*}\(.*\)$/\1\2/
+t top
+s/^qO;\(.*\){_o \([^}]*\)}\(.*\)$/qP|\2;\1\3{_O \2}/
+t Kp7150
+s/^qO;//
+t top
+b end
+:Kp7150
+s/^qP|&[^ ]* [^&$|;]*\([^|;]*\);/qP|\1;/
+t Kp7150
+s/^qP|\$[^ ]* \([^&$|;]*\)\([^|;]*\);/ty|\1;ds;qP|\2;/
+t Kp7479
+s/^qP|;\(.*\){_O [^}]*}/\1/
+t top
+b end
 :Kp7161
 s/^qa|\([^|;]*\)|\([^|;]*\)|&\([^ ]*\) \([^&$|;]*\)\([^|;]*\);\(.*\)$/qv|\1|;qn|\&\3 \4\5|;tw|\2||\4;qt|\&\3 \4\5;\6{_s \1}/
 t Kp7176
@@ -4226,6 +4256,18 @@ b top
 s/^ui|.*/REJECT: wrong number of universe levels/
 t top
 b end
+:Kp7571
+s/^\(uq|[^|;]*|[^|;]*|[^|;]*|[^|;]*\):\([^': |;][^: |;]*\)/\1:'\2'/
+t top
+s/^\(uq|[^;]*\)(J [^!][^ ]* /\1(J !0 /
+t top
+s/^uq|\([^|;]*\) \([^ |;]*\) \([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^;]*\)\4\2\6\5/uq|\1 \2 \3|\4|\5|\6|\7\4!0 \5/
+t Kp7571
+s/^uq|[^|;]* \([^ |;]*\) [^|;]*|[^|;]*|[^|;]*|[^|;]*|[^;]* \1[: ][^;]*;.*{_o [^}]*&\1 .*/REJECT: invalid occurrence of a type being declared: it must be applied to the levels and parameters of the block/
+t top
+s/^uq|[^;]*;//
+t top
+b end
 :Kp7630
 s/^v0 \([^|]*\)|\([^;]*[ |]\)\([^ |};:(]*\._n[0-9][0-9]*\)\.rec\([:| ]\)/va \1|\3|\2\4/
 t top
@@ -4375,9 +4417,9 @@ s/^vm|.*/REJECT: malformed inductive declaration/
 t top
 b end
 :Kp766e
-s/^vn|[^|;]*|[^|;]*|[^|;]*|[^|;]*#.*/REJECT: the parameters of a nested inductive type contain local variables/
-t top
 s/^vn|[^|;]*|[^|;]*|[^|;]*|[^|;]*([LPZ] .*/REJECT: a binder in the parameters of a nested inductive type is not supported/
+t top
+s/^vn|[^|;]*|[^|;]*|[^|;]*|[^|;]*#.*/REJECT: the parameters of a nested inductive type contain local variables/
 t top
 s/^vn|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;\(.*{_6 \([^|}]*\)|[^|}]*|[^|}]*|\3|\4}.*\)$/vt|\1|\2|\7|\5;\6/
 t Kp7674
@@ -4387,6 +4429,8 @@ b end
 :Kp766f
 s/^vo|\(@[0-9]*\) \([^|;]*\)|(P \([^;]*\);/sc|sp|n||||\3;vp|\1|\2;/
 t Kp7363
+s/^vo||\([^|;]*\);\(.*vZ|[^|;]*|\([^|;]*\)|.*{_0 \([^}]*\)}.*{_2 \([^}]*\)}.*{_3 \([^}]*\)}.*\)$/uq| \4|\6|\5|\3 | \1;=\1;\2/
+t Kp7571
 s/^vo||\([^|;]*\);/=\1;/
 t topr
 s/^vo|.*/REJECT: a declaration does not take the parameters of its inductive type/
@@ -4598,6 +4642,8 @@ b end
 :Kr4c30
 s/^=\([0-9][0-9]*\);L0;/=(A Nat.succ +\1 ;/
 t topr
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr4c31
 s/^=+\([0-9]*\) ;L1|[^;]*;/Na|\1|1;L8;/
@@ -4606,10 +4652,14 @@ s/^=Nat\.zero ;L1|[^;]*;/=+1 ;/
 t topr
 s/^=[^;]*;L1|/=/
 t topr
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr4c35
 s/^=\([^|;]*\)|\([^|;]*\);L5|\([^|;]*\)|\([^|;]*\);/wh|\1;L6|\3|\2|\4;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr4c36
 s/^=Nat\.zero ;L6|/=+0 ;L6|/
@@ -4622,6 +4672,8 @@ s/^=\([^!|;][^|;]*\);L6|[^|;]*|\([^|;]*\)|\((A (A Nat\.[A-Za-z]* \)[^|;]*;/wD|\3
 t Kp7744
 s/^=[^;]*;L6|[^|;]*|[^|;]*|\([^|;]*\);/wD|\1;/
 t Kp7744
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr4c37
 s/^=Nat\.zero ;L7|/=+0 ;L7|/
@@ -4634,6 +4686,8 @@ s/^=\([^!|;][^|;]*\);L7|[^|;]*|\([0-9]*\)|\((A (A Nat\.[A-Za-z]* \)[^|;]*;/wD|\3
 t Kp7744
 s/^=[^;]*;L7|[^|;]*|[^|;]*|\([^|;]*\);/wD|\1;/
 t Kp7744
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr4c38
 s/^=\([0-9][0-9]*\);L8;/=+\1 ;/
@@ -4642,98 +4696,142 @@ s/^=T;L8;/=Bool.true ;/
 t topr
 s/^=F;L8;/=Bool.false ;/
 t topr
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr5333
 s/^=\([0-9]*\);S3|,\([0-9]*\)\([^|;]*\)|/Nm|\1|64;S4|\2|\3|/
 t top
 s/^=\([0-9]*\);S3||\([^|;]*\)|/S1|\1.\2|/
 t Kp5331
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr5334
 s/^=\([0-9]*\);S4|\([0-9]*\)|/NS|\2|128;S5|\1|/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr5335
 s/^=\([0-9]*\);S5|\([0-9]*\)|/Na|\2|\1;S3|/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6261
 s/^=\([^|;]*\)|\([^|;]*\);ba|\([^|;]*\)|\([^|;]*\);/sc|in|n||\1||\4;bw|\3|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6262
 s/^=\([^|;]*\)|\([^|;]*\);bb|\([^|;]*\);/sc|sp|n||||\2;ba|\3|\1;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6274
 s/^=[^|;]*|\([^|;]*\);bt|\([^|;]*\);/sc|sp|n||||\1;bb|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6277
 s/^=\([^|;]*\);bw|\([^|;]*\)|\([^|;]*\);/wh|\2\1\3;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr644d
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);dM|\([^|;]*\)|\([^|;]*\)|/dN|\2|\3|\1|/
 t Kp644e
 b end
 :Kr6470
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);dp;/wh|\1;dq;/
 t Kp7768
 b end
 :Kr6471
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=!\([^ |;]*\) ;dq;/le|\1|0;/
 t Kp6c65
 s/^=\([^|;]*\);dq;.*/REJECT: a theorem must state a proposition, its type is `\1`/
 t top
 b end
 :Kr6472
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=[^;]*;dr;//
 t top
 b end
 :Kr6473
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);ds;/wh|\1;dt;/
 t Kp7768
 b end
 :Kr6474
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=![^ |;]* ;dt;//
 t top
 s/^=\([^|;]*\);dt;.*/REJECT: type expected, got `\1`/
 t top
 b end
 :Kr6476
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);dv|\([^|;]*\);/eq|\1|\2;/
 t Kp6571
 b end
 :Kr6477
 s/^=\([^|;]*\);dw|\([^|;]*\)|\([^|;]*\);/wh|\2\1\3;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6531
 s/^=\([^|;]*\);e1|\([^|;]*\);/wh|\2;e2|\1;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6532
 s/^=\([^|;]*\);e2|\([^|;]*\);/ew|\2|\1;/
 t Kp6577
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6541
 s/^=\([^|;]*\)|\([^|;]*\);eA|\([^|;]*\);/sc|sp|n||||\3;eB|\1|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6542
 s/^=\([^|;]*\)|\([^|;]*\);eB|\([^|;]*\)|\([^|;]*\);/eQ|\4|\2;eS|\3|\1;/
 t Kp6551
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr654b
 s/^=Z;eK|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\3;el|\1;/
 t Kp7469
 s/^=N;eK|[^|;]*|\([^|;]*\)|\([^|;]*\);/xp|\1|\2;/
 t Kp7870
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6555
 s/^=\([^|;]*\);eU|\([^|;]*\);/wh|\2;nd;eV|\1;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6556
 s/^=\([^|;]*\);eV|\1;//
@@ -4744,40 +4842,58 @@ s/^=\(\((A \)*[^ (!#@|;:$[&"%?-][^ |;:]*[: ][^|;]*\);eV|\(\((A \)*[^ (!#@|;:$[&"
 t Kp6c77
 s/^=\([^|;]*\);eV|\([^|;]*\);/eW|\2|\1;/
 t Kp6557
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6561
 s/^=\([^|;]*\)|\([^|;]*\);ea|\([^|;]*\);/sc|sp|n||||\3;eh|\1|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6562
 s/^=\([^|;]*\)|\([^|;]*\);eb|\([^|;]*\);/sc|sp|n||||\3;ec|\1|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6563
 s/^=\([^|;]*\)|\([^|;]*\);ec|\([^|;]*\)|\([^|;]*\);/eq|\3|\1;ed|\4|\2|\3;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6566
 s/^=\([^|;]*\);ef|\([^|;]*\)|\([^|;]*\);/sc|in|n||\2||\3;eg|\1;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6567
 s/^=\([^|;]*\);eg|\([^|;]*\);/eq|\2|\1;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6568
 s/^=\([^|;]*\)|\([^|;]*\);eh|\([^|;]*\)|\([^|;]*\);/eQ|\4|\2;eS|\3|\1;/
 t Kp6551
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6569
 s/^=!\([^;]*\);ei|\([^|;]*\)|\([^|;]*\);/xp|\2|\3;/
 t Kp7870
 s/^=\([^|;]*\);ei|\([^|;]*\)|\([^|;]*\);/ti|\1;ej|\1|\2|\3;/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr656a
 s/^=\([^|;]*\);ej|/wh|\1;ek|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr656b
 s/^=!0 ;ek|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\3;el|\1;/
@@ -4786,32 +4902,48 @@ s/^=!\([mi]<[^ |;]*\) ;ek|/az|\1;eK|/
 t Kp617a
 s/^=[^;]*;ek|[^|;]*|\([^|;]*\)|\([^|;]*\);/xp|\1|\2;/
 t Kp7870
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr656c
 s/^=\([^|;]*\);el|\([^|;]*\);/eq|\2|\1;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr656e
 s/^=\([^|;]*\)|\([^|;]*\);en|\([^|;]*\);/eq|(L \1\2|(L \1(A \3# ;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6578
 s/^=\([^|;]*\);ex|\([^|;]*\);/eq|\1|\2;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6579
 s/^=\([^|;]*\);ey|\([^|;]*\);/ew|\1|\2;/
 t Kp6577
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6675
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);fu|/wh|\1;fv|/
 t Kp7768
 b end
 :Kr6676
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=!\([^ |;]*\) ;fv|\([^|;]*\);/az|\1;fw|\2|\1;/
 t Kp617a
 b end
 :Kr6677
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=Z;fw|\([^|;]*\)|[^|;]*;\(.*\)$/\2{_z \1}/
 t top
 s/^=N;fw|[^|;]*|[^|;]*;\(.*{_u 0}.*\)$/\1/
@@ -4822,65 +4954,95 @@ b end
 :Kr6678
 s/^=\([^|;]*\);fx;/fx||\1;/
 t Kp6678
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6679
 s/^=\([^;]*\);fy|/=\1;fy|/
 s/^=\([^;]*\);fy|\([^|;]*\)|\([^;]*\);/fx|\2|\1\3;/
 t Kp6678
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6763
 s/^\(=[^;]*;\)gc|\(@[0-9]*\) ;\(.*\){x \2|.*$/\1\3/
 t top
 s/^\(=[^;]*;\)gc|[^;]*;/\1/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6775
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);gu|\([^|;]*\);\(.*{_A \2|\([^}]*\)}.*{_H \([^}]*\)}.*\)$/mk|P|\5\4|\1;gv|\2;\3{_G \2|\5\4}/
 t Kp6d6b
 b end
 :Kr6776
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);gv|\([^|;]*\);\(.*{_G \2|\([^}]*\)}.*\)$/ap||\4||;gw|\2;\3{_Y \2|\1}/
 t Kp6170
 b end
 :Kr6777
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=(A \([^|;]*\);gw|\([^|;]*\);\(.*\)$/\3{_P \2|\1}/
 t top
 b end
 :Kr6862
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);hb|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/hc|\2|\3|\4|\5|\6|\7\1;/
 t Kp6863
 b end
 :Kr6864
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);hd|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/mk|P|\5|\1;he|\2|\3|\4;/
 t Kp6d6b
 b end
 :Kr6865
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);he|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/ha|\2|\3|\4\6 ;\5~\6i~\7{x \6|\1}/
 t top
 b end
 :Kr6866
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);hf|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|\([^|}]*\)|[^|}]*|\([^}]*\)}.*{_A \5|\([^}]*\)}.*{_m \5|\([^}]*\)}.*\)$/ap||\7|\8 |\6\1;hg|\2|\3;\4/
 t Kp6170
 b end
 :Kr6867
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);hg|\([^|;]*\)|\([^|;]*\);\(.*{_c \2|[^|}]*|\([^|}]*\)|.*\)$/mk|P|\5\3|\1;hh|\2|\3;\4/
 t Kp6d6b
 b end
 :Kr6868
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);hh|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/\4~\5i~\6{x \5|\1}{_k \2|\5 |\3}/
 t top
 b end
 :Kr694c
 s/^=\([^|;]*\);iL|\([^|;]*\)|\([^|;]*\);/wD|\2\1\3;/
 t Kp7744
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6962
 s/^=\([^|;]*\)|\([^|;]*\);ib|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ia|\3|\4|\5|\6\1|\2|\7;/
 t Kp6961
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6963
 s/^=\([^|;]*\)|\([^|;]*\);ic|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\1;id|\4|\3|\5|\2|\6;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6964
 s/^=+0 ;id|/=Nat.zero ;id|/
@@ -4893,62 +5055,92 @@ s/^=\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\([: ][^;]*\);id|\([^:|;]*\)/en|\
 t Kp656e
 s/^=\([^;]*\);id|\([^:|;]*\)/en|\2;&/
 t Kp656e
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6966
 s/^=\(i*\)\([^|;]*\);if|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);id|[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/im|\1\2|\7\4|\6|\8;/
 t Kp696d
 s/^=\([^|;]*\);if|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);id|[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*;/wh|\5\4\2\1\6\3\7;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr696b
 s/^=\([^|;]*\)|\([^|;]*\);ik|\([^|;]*\)|/ij|\3|\1|\2|/
 t Kp696a
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6971
 s/^=[^|;]*|\([^|;]*\);iq|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ip|\2|\3|\1|\4|\5;/
 t Kp6970
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6a62
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);jb|\([^|;]*\);\(.*{_c \2|\([^|}]*\)|.*\)$/jd|\4|\2|\1;\3/
 t Kp6a64
 b end
 :Kr6a63
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);jc|\([^|;]*\);\(.*\)$/\3{_Q \2|\1}/
 t top
 b end
 :Kr6a77
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);jw|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/jx|\5|\6|\7\1;jz|\2|\3|\4;/
 t Kp6a78
 b end
 :Kr6a79
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);jy|\([^|;]*\);/mk|L|\2|\1;/
 t Kp6d6b
 b end
 :Kr6a7a
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);jz|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/jv|\2|\3|\4\1;/
 t Kp6a76
 b end
 :Kr6b31
 s/^=\([^|;]*\);k1|/wh|\1;k2|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b32
 s/^=\([^|;]*\);k2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/k7|\1|\2|\3|\4|\1;/
 t Kp6b37
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b34
 s/^=\([^|;]*\)|\([^|;]*\);k4|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/k3|\3|\2|\4\1|\5|\6|\7;/
 t Kp6b33
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b35
 s/^=\([^|;]*\);k5|\([^|;]*\);/ti|\1;k6|\1|\2;/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b36
 s/^=\([^|;]*\);k6|\([^|;]*\)|\([^|;]*\);!K|kn;/eq|\1|\3;!K|kn;=\2;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b41
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);kA|\([^|;]*\);\(.*\)$/kC||\2|\&;\3{_Z \1}/
 t Kp6b43
 b end
@@ -4957,26 +5149,38 @@ s/^=Z;ko|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t topr
 s/^=N;ko|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ky|\1\4\2|\5|\3|%|\6|\4;/
 t Kp6b79
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b70
 s/^=\([^|;]*\);kp|/wh|\1;kq|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b71
 s/^=\(\((A \)*\)\([^ |;:]*\)\(\(:[^ |;]*\)*\) \([^|;]*\);kq|\3|/ti|\1\3\4 \6;kr|\1|\4 \6|\3|/
 t Kp7469
 s/^=[^;]*;kq|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t topr
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b72
 s/^=\([^|;]*\);kr|/wh|\1;kx|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6b76
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);kv|\([^|;]*\);/ap||\2||;kw|\1;/
 t Kp6170
 b end
 :Kr6b77
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);kw|\([^|;]*\);ku|\([^|;]*\)|\([^|;]*\);\(.*\)$/\5{_S \3|\4|\2|\1}/
 t top
 b end
@@ -4985,54 +5189,78 @@ s/^=!\([^ |;]*\) ;kx|/az|\1;ko|/
 t Kp617a
 s/^=[^;]*;kx|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t topr
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c31
 s/^=\([^|;]*\);l1|\([^|;]*\);/wh|\2;nd;l3|\1;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c32
 s/^=\([^|;]*\);l2|\([^|;]*\);/lw|\2|\1;/
 t Kp6c77
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c33
 s/^=\([^|;]*\);l3|\([^|;]*\);/lw|\2|\1;lp;/
 t Kp6c77
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c34
 s/^=\([^|;]*\);l4|\([^|;]*\);/lw|\1|\2;/
 t Kp6c77
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c35
 s/^=\([^|;]*\);l5|\([^|;]*\);/du|\2;nd;l2|\1;/
 t Kp6475
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c45
 s/^=\([^;]*\);lE|\([^|;]*\)|\([^|;]*\);/lC|\2 \1|\3;/
 t Kp6c43
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c4f
 s/^=Z;lO|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*|\([^|;]*\);/ti|\2;el|\1;/
 t Kp7469
 s/^=N;lO|[^|;]*|/ld|/
 t Kp6c64
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c67
 s/^=\([^|;]*\)|\([^|;]*\);lg|\([^|;]*\);/sc|sp|n||||\3;lh|\1|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c68
 s/^=\([^|;]*\)|\([^|;]*\);lh|\([^|;]*\)|\([^|;]*\);/ls|\3|\1;eq|\4|\2;/
 t Kp6c73
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c6d
 s/^=![^;]*;lm|/ld|/
 t Kp6c64
 s/^=\([^|;]*\);lm|/ti|\1;ln|\1|/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c6e
 s/^=\([^|;]*\);ln|/wh|\1;lo|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6c6f
 s/^=!0 ;lo|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*|\([^|;]*\);/ti|\2;el|\1;/
@@ -5041,10 +5269,14 @@ s/^=!\([mi]<[^ |;]*\) ;lo|/az|\1;lO|/
 t Kp617a
 s/^=[^;]*;lo|[^|;]*|/ld|/
 t Kp6c64
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6d6c
 s/^=\([^|;]*\);ml|\([PL]\)|\([^|;]*\)|\([^|;]*\);/mk|\2|\3|(\2 \4\1;/
 t Kp6d6b
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6e64
 s/^=\([^|;]*\);nd;l1|\1;//
@@ -5061,6 +5293,8 @@ t top
 s/;nd;/;/
 b top
 }
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6f41
 s/^=+\([0-9]*\) ;oA|\([^|;]*\)|\([^|;]*\)|(A (A Nat\.add \([^ |;]*\) \([^ |;]*\) ;/wh|\5 ;oB|\2|\1|\4|\3|(A (A Nat.add \4 \5 ;/
@@ -5071,96 +5305,136 @@ s/^=+\([0-9]*\) ;oA|\([^|;]*\)|\([^|;]*\)|+\([0-9]*\) ;/wh|(A (A Nat.sub +\4 +\1
 t Kp7768
 s/^=[^;]*;oA|[^|;]*|\([^|;]*|[^|;]*\);/en|Nat.add;la|\1;/
 t Kp656e
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6f42
 s/^=+\([0-9]*\) ;oB|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|/oC|\2|\3|\4|\1|/
 t Kp6f43
 s/^=[^;]*;oB|[^|;]*|[^|;]*|[^|;]*|\([^|;]*|[^|;]*\);/en|Nat.add;la|\1;/
 t Kp656e
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6f44
 s/^=+0 ;oD|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^|;]*|[^|;]*;/wh|(A (A Nat.sub +\4 +\2 ;oE|\1|\3;/
 t Kp7768
 s/^=+\([0-9]*\) ;oD|\([^|;]*\)|[^|;]*|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*;/eq|(A (A Nat.add \2 +\1 |\3 ;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6f45
 s/^=+0 ;oE|\([^|;]*\)|\([^|;]*\);/eq|\1 |\2 ;/
 t Kp6571
 s/^=+\([0-9]*\) ;oE|\([^|;]*\)|\([^|;]*\);/eq|\2 |(A (A Nat.add \3 +\1 ;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6f4c
 s/^=+0 ;oL|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|/wh|(A (A Nat.sub +\2 +\3 ;oM|\1|/
 t Kp7768
 s/^=+\([0-9]*\) ;oL|\([^|;]*\)|[^|;]*|[^|;]*|[^|;]*|[^|;]*;/eq|\2 |+\1 ;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6f4d
 s/^=+0 ;oM|\([^|;]*\)|[^|;]*|[^|;]*;/eq|\1 |+0 ;/
 t Kp6571
 s/^=[^;]*;oM|[^|;]*|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr6f71
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);oq|\([^|;]*\)|\([^|;]*\);\(.*{x \3|\([^}]*\)}.*\)$/eq|\1|\6;sc|in|n||\3 ||\2;or|\4;\5/
 t Kp6571
 b end
 :Kr6f72
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);or|\([^|;]*\);/op|\2|\1;/
 t Kp6f70
 b end
 :Kr7061
 s/^=\([^|;]*\)|\([^|;]*\);pa;/ty|\1;pb|\1|\2;/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7062
 s/^=\([^|;]*\);pb|/wh|\1;pc|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7063
 s/^=!\([^ |;]*\) ;pc|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\3;pd|\1;gc|\5 ;\4~\5i~\6{x \5|\2}/
 t top
 s/^=\([^|;]*\);pc|.*/REJECT: type expected, got `\1`/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7064
 s/^=\([^|;]*\);pd|/ty|\1;pe|/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7065
 s/^=\([^|;]*\);pe|/wh|\1;pf|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7066
 s/^=!\([^ |;]*\) ;pf|\([^|;]*\);/=!i<\2,\1> ;/
 t topr
 s/^=\([^|;]*\);pf|.*/REJECT: type expected, got `\1`/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7071
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);pq|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\1\([^|;]*\);\(.*{_y \3|\([^}]*\)}.*\)$/oc|\2|\6;rs|\8|\6;\7{_r \4|\3|\5|\6}/
 t Kp6f63
 s/^=[^;]*;pq|.*/REJECT: non-positive occurrence of an inductive type/
 t top
 b end
 :Kr7077
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);pw|\([^|;]*\)|\([^|;]*\);\(.*{_N \([^}]*\)}.*\)$/px|\5|\2|\3|\1;\4/
 t Kp7078
 b end
 :Kr7079
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);py|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/oc|\3|\1;sc|in|n||\7 ||\2;pz|\4|\5\7 ;\6~\7i~\8{x \7|\1}/
 t top
 b end
 :Kr707a
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);pz|\([^|;]*\)|\([^|;]*\);/po|\2|\3|\1;/
 t Kp706f
 b end
 :Kr7164
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);qd|\([^|;]*\)|\([^|;]*\);/tw|*||\1;qs|\2|\3;/
 t Kp7477
 b end
 :Kr7166
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=N;qf;\(.*\)$/\1{_E L}/
 t top
 s/^=Z;qf;\(.*{_y [^}]*}.*{_y .*\)$/\1{_E S}/
@@ -5173,46 +5447,66 @@ s/^=Z;qf;\(.*\)$/\1{_E L}/
 t top
 b end
 :Kr7167
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);qg|\([^|;]*\);/qg|\2|\1;/
 t Kp7167
 b end
 :Kr716a
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\(@[0-9]* \)|\([^|;]*\);qj|\([^|;]*\);/qi|\2|\3\1;/
 t Kp7169
 s/^=[^|;]*|\([^|;]*\);qj|\([^|;]*\);/qi|\1|\2;/
 t Kp7169
 b end
 :Kr7170
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);qp|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*{_y \2|\([^}]*\)}.*{_S \([^}]*\)}.*\)$/mk|P|\6\4 |\7;qq|\2;\3~\4i~\5{x \4|\1}{_T \2|\4}{_A \2|\6\4 }/
 t top
 b end
 :Kr7171
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);qq|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/\3~\4i~\5{x \4|\1}{_m \2|\4}/
 t top
 b end
 :Kr7172
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);qr|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\1\([^|;]*\);\(.*{_N \([^}]*\)}.*{_y \2|\([^}]*\)}.*\)$/oc|\7|\5;rs|\8|\5;fl|\3|\4;\6{_c \3|\2|\4|\5}/
 t Kp6f63
 s/^=[^;]*;qr|[^|;]*|\([^|;]*\)|.*/REJECT: constructor \1 must return its type applied to the parameters/
 t top
 b end
 :Kr7173
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);qs|\([^|;]*\)|\([^|;]*\);\(.*{_v \([^}]*\)}.*{_p \([^}]*\)}.*{_y \3|\([^}]*\)}.*\)$/ap||\7\8|\3\6 |\7;qr|\3|\4|\1|\2;\5/
 t Kp6170
 b end
 :Kr7174
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|[^|;]*;qt|\([^|;]*\);\(.*\)$/qu|\2;\3{_p \1}/
 t Kp7175
 b end
 :Kr7177
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);qw|\([^|;]*\);/tw|*||\1;qx|\2;/
 t Kp7477
 b end
 :Kr7178
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);qx|\([^|;]*\);/wh|\2;qz|\3|\1;/
 t Kp7768
 b end
 :Kr717a
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=!\([^ |;]*\) ;qz|\([^|;]*\)|\([^|;]*\);\(.*{_u \([^}]*\)}.*\)$/le|\1|\5;le|\5|\1;\4{_y \2|\3}/
 t Kp6c65
 s/^=!\([^ |;]*\) ;qz|\([^|;]*\)|\([^|;]*\);\(.*\)$/\4{_y \2|\3}{_u \1}/
@@ -5221,88 +5515,128 @@ s/^=\([^|;]*\);qz|.*/REJECT: an inductive type must end in a sort, not `\1`/
 t top
 b end
 :Kr7275
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=[^|;]*|\([^|;]*\);ru|\([^|;]*\);/rs|\2|\1;/
 t Kp7273
 b end
 :Kr7343
 s/^=\([^;]*\);sC|\([^;]*|\)\([^|;]*\);/sc|\2\1\3;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr734a
 s/^=\([^|;]*\);sJ|/=\1;sJ|/
 s/^=\([^|;]*\);sJ|\([0-9]*\)|/ex|-\2 ;sQ|\1|/
 t Kp6578
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7351
 s/^=\([^|;]*\);sQ|/=\1;sQ|/
 s/^=\([^|;]*\);sQ|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/sy|\3|\2|\1|\4;/
 t Kp7379
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr736d
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^;]*\);sm|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ui|\2|\1|\3;sn|\4;/
 t Kp7569
 b end
 :Kr736e
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);sn|\([^|;]*\);/eq|\1|\2;ok|;/
 t Kp6571
 b end
 :Kr7431
 s/^=\([^|;]*\)|\([^|;]*\);t1;\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\4 ||\2;t2|\1|\4 ;\3~\4i~\5{x \4|\1}/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7432
 s/^=\([^|;]*\);t2|\([^|;]*\)|\([^|;]*\);/ti|\1;tp|\2|\3;/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7433
 s/^=\([^|;]*\)|\([^|;]*\);t3;/ti|\1;t4|\1|\2;/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7434
 s/^=\([^|;]*\);t4|/wh|\1;t5|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7435
 s/^=!\([^ |;]*\) ;t5|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\3;t6|\1;gc|\5 ;\4~\5i~\6{x \5|\2}/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7436
 s/^=\([^|;]*\);t6|/ti|\1;pe|/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7437
 s/^=[^|;]*|\([^|;]*\);t7;/sc|sp|n||||\1;t8;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7438
 s/^=\([^|;]*\)|\([^|;]*\);t8;/sc|in|n||\1||\2;t9;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7439
 s/^=\([^|;]*\);t9;/ti|\1;/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr744d
 s/^\(=[^;]*;\)tM|[^;]*;/\1/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7453
 s/^=\([^;]*\);tS;/ty|\1;/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7458
 s/^=\([^ :;]*\)\([^ ;]*\) ;tX|\([^|;]*\)|\([^;]*\);/ui|\3|\2|\4;/
 t Kp7569
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7461
 s/^=\([^|;]*\)|\([^|;]*\);ta;/ty|\1;tb|\2;/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7462
 s/^=(P \([^ (|;][^ |;]* \)\([^|;]*\);tb|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
 t Kp7479
 s/^=\([^|;]*\);tb|/wh|\1;tc|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7463
 s/^=(P \([^ (|;][^ |;]* \)\([^|;]*\);tc|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
@@ -5311,157 +5645,229 @@ s/^=(P \([^|;]*\);tc|\([^|;]*\);/sc|sp|n||||\1;td|\2;/
 t Kp7363
 s/^=\([^|;]*\);tc|.*/REJECT: function expected, its type is `\1`/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7464
 s/^=\([^|;]*\)|\([^|;]*\);td|\([^|;]*\);/ty|\3;te|\1|\2|\3;/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7465
 s/^=\([^|;]*\);te|\1|\([^|;]*\)|\([^|;]*\);/sc|in|n||\3||\2;/
 t Kp7363
 s/^=\([^|;]*\);te|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;sc|in|n||\4||\3;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7466
 s/^=\([^|;]*\)|\([^|;]*\);tf|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\6 ||\2;tg|\3|\4\6 ;\5~\6i~\7{x \6|\1}/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7467
 s/^=\([^|;]*\);tg|\([^|;]*\)|\([^|;]*\);/tw|\2|\3|\1;/
 t Kp7477
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr746a
 s/^=\([^|;]*\)|\([^|;]*\);tj;/ti|\1;tk|\2;/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr746b
 s/^=(P [^ (|;][^ |;]* \([^|;]*\);tk|\([^|;]*\);/sc|in|n||\2||\1;/
 t Kp7363
 s/^=\([^|;]*\);tk|/wh|\1;tu|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr746c
 s/^=\([^|;]*\)|\([^|;]*\);tl;/ty|\1;tm|\1|\2;/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr746d
 s/^=\([^|;]*\);tm|/wh|\1;tn|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr746e
 s/^=![^ |;]* ;tn|\([^|;]*\)|\([^|;]*\);\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\4 ||\2;to|\1|\4 ;\3~\4i~\5{x \4|\1}/
 t top
 s/^=\([^|;]*\);tn|.*/REJECT: type expected, got `\1`/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr746f
 s/^=\([^|;]*\);to|\([^|;]*\)|\([^|;]*\);/ty|\1;tp|\2|\3;/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7470
 s/^=\([^|;]*\);tp|\([^|;]*\)|\([^|;]*\);/sc|ab|n||\3||\1;tq|\2;gc|\3;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7471
 s/^=\([^|;]*\);tq|\([^|;]*\);/=(P \2\1;/
 t topr
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7475
 s/^=(P [^ (|;][^ |;]* \([^|;]*\);tu|\([^|;]*\);/sc|in|n||\2||\1;/
 t Kp7363
 s/^=(P \([^|;]*\);tu|\([^|;]*\);/sc|sp|n||||\1;tv|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7476
 s/^=[^|;]*|\([^|;]*\);tv|\([^|;]*\);/sc|in|n||\2||\1;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7478
 s/^=\([^;]*\);tx|/=\1;tx|/
 s/^=\([^;]*\);tx|\([iy]\);/t\2|\1;/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7633
 s/^= \([^|;]*\);v3;\(.*\)$/\2{_3  \1}/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7634
 s/^=&\([^|;]*\);v4;\(.*\)$/\2{_4 |\1}/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7642
 s/^=\([^|;]*\)|[^|;]*;vB|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\(#i*\);\(.*\)$/ap| |\1||;v3;ap|\&|\1||;v4;vC||\4;vZ|\2|\3|\5;\6{_2 \1}/
 t Kp6170
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7644
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vD|/vw||\1;vE|/
 t Kp7677
 b end
 :Kr7645
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=[^|;]*;v[Ee]|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/vH|\1$\2 \3|\4;/
 t Kp7648
 b end
 :Kr7646
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vF|\([^|;]*\)|\([^|;]*\)|[^|;]*|\([^|;]*\);\(.*{_2 \([^}]*\)}.*\)$/mk|P|\6|\1;vG|\2|\3|\4;\5/
 t Kp6d6b
 b end
 :Kr7647
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vG|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/vH|\2$\3 \1|\4;/
 t Kp7648
 b end
 :Kr7649
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);vI|\([^|;]*\);/sc|sp|n||||\3;vJ|\1|\2;/
 t Kp7363
 b end
 :Kr764a
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=[^|;]*|\([^|;]*\);vJ|\([^|;]*\)|\([^|;]*\);/sc|in|n||\2||\1;vU|\3;/
 t Kp7363
 b end
 :Kr764b
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([0-9]*\);vK|\(\([^:|;]*\)[^|;]*\)|\([^|;]*\)|\([^|;]*\);\(.*{_0 \([^ }]*\) .*\)$/en|\7.rec_\1;v2;en|\3;vL|\7._n\1|\2|\4;\6{_5 \1}{_6 \7._n\1|\7.rec_\1|\5|\2|\4}/
 t Kp656e
 b end
 :Kr7650
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vP|\([^|;]*\);/fx||\1;vS|\2;/
 t Kp6678
 b end
 :Kr7651
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vQ|\([^|;]*\);\(.*{_2 \([^}]*\)}.*\)$/mk|P|\4|\1;vT|\2;\3/
 t Kp6d6b
 b end
 :Kr7653
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vS|\([^|;]*\);/vi|\2|\1;/
 t Kp7669
 b end
 :Kr7654
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vT|\([^|;]*\);\(.*{_8 [^}]*\)}/\3\2 \1}/
 t top
 s/^=\([^|;]*\);vT|\([^|;]*\);\(.*\)$/\3{_8 \2 \1}/
 t top
 b end
 :Kr7655
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vU|\([^|;]*\);/vi|\2|\1;/
 t Kp7669
 b end
 :Kr7659
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);vY|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/vy|\3|\4|\5\1|\2;/
 t Kp7679
 b end
 :Kr7664
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vd|/vw||\1;ve|/
 t Kp7677
 b end
 :Kr7665
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=[^|;]*;v[Ee]|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/vH|\1$\2 \3|\4;/
 t Kp7648
 b end
 :Kr766c
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^\(=\([^|;]*\)|[^|;]*;vl|\(@[0-9]*\)|[^|;]*|[^|;]*\)\3 /\1\2/
 t top
 s/^=[^|;]*|\([^|;]*\);vl|[^|;]*|\([^|;]*\)|\([^|;]*\);/vk|\2|\3|\1;/
 t Kp766b
 b end
 :Kr7670
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);\(.*{x \3|\1}.*\)$/sc|in|n||\3 ||\2;vq|\4;\5/
 t Kp7363
 s/^=[^|;]*|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);vD|/sc|in|n||\2 ||\1;vq|\3;vd|/
@@ -5470,40 +5876,56 @@ s/^=[^|;]*|\([^|;]*\);vp|\(@[0-9]*\)|\([^|;]*\);/sc|in|n||\2 ||\1;vq|\3;/
 t Kp7363
 b end
 :Kr7671
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\);vq|\([^|;]*\);/vo|\2|\1;/
 t Kp766f
 b end
 :Kr7675
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=[^|;]*;vu|[^|;]*|[^|;]*;ve|.*/REJECT: the parameters of a constructor with a nested occurrence differ from the type's/
 t top
 s/^=\([^|;]*\);vu|\([^|;]*\)|\([^|;]*\);v[EF]|/vw|\2\1|\3;vF|/
 t Kp7677
 b end
 :Kr767a
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 s/^=\([^|;]*\)|\([^|;]*\)|\([^|;]*\);vz|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/v5|\2|\1|\3|\4|\5|\6\7|\8|\9;/
 t Kp7635
 b end
 :Kr7731
 s/^=\([^|;]*\)|\([^|;]*\);w1|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\1;w2|\3|\4|\5|\2;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7732
 s/^="\([0-9u,.]*\) ;w2|/S1|\1|;w2|/
 t Kp5331
 s/^=[^;]*;w2|[^|;]*|\([^|;]*\)|/en|\1;&/
 t Kp656e
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7734
 s/^=[^|;]*|\([^|;]*\);w4|\([^|;]*\)|\([^;]*\);/w3|\2|\1|\3;/
 t Kp7733
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7735
 s/^=\([^|;]*\)|[^|;]*;w5|\([^|;]*\)|\([^|;]*\);/wh|\2\1\3;/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr776b
 s/^=\([^;]*\);wk|\([^|;]*\)|\([^;]*\);/=\2\1\3;/
 t topr
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7778
 s/^=\([^;]*\);wx|w[hD]||;/=\1;/
@@ -5511,37 +5933,53 @@ t topr
 s/^=\([^;]*\);wx|/=\1;wx|/
 s/^=\([^;]*\);wx|\(w[hD]\)|\([^|;]*\)|\([^;]*\);/\2|\3\1\4;/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7862
 s/^=\([^|;]*\);xb|/wh|\1;xc|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7863
 s/^=\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[^|;]*;xc|/en|\3;&/
 t Kp656e
 s/^=[^;]*;xc|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7875
 s/^=\([^|;]*\);xu|\([^|;]*\);/ti|\2;xw|\1;/
 t Kp7469
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7877
 s/^=\([^|;]*\);xw|\([^|;]*\);/eq|\2|\1;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7878
 s/^=[^|;]*|\([^|;]*\);xx|\([^|;]*\)|\([^;]*\);/xv|\2|\1|\3;/
 t Kp7876
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7879
 s/^=\([^|;]*\)|\([^|;]*\);xy|\([^|;]*\)|\([^|;]*\)|\(%i*\);/eq|\1|(J \4 \5 \3;xv||\2|\3|\4|\5i;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7930
 s/^=\([^|;]*\);y0|/wh|\1;y9|/
 t Kp7768
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7931
@@ -5549,11 +5987,15 @@ s/^=\([^|;]*\);y1|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\1;y0|\1|\2|\3|\4;/
 t Kp7469
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7932
 s/^=[^;]*;y2|\([^|;]*\)|/en|\1;&/
 t Kp656e
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7934
@@ -5563,11 +6005,15 @@ s/^=\([^|;]*\);y4||[^|;]*|\([^;]*\);/wh|\1;ya|\2|%;/
 t Kp7768
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7935
 s/^=\([^|;]*\)|\([^|;]*\);y5|\([^|;]*\)|\([^|;]*\)|\([^;]*\);/wh|\3;y6|\1|\4|\2|\5;/
 t Kp7768
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7936
@@ -5575,11 +6021,15 @@ s/^=(P \([^|;]*\);y6|\([^|;]*\)|\([^;]*\);/sc|sp|n||||\1;y7|\2|\3;/
 t Kp7363
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7937
 s/^=[^|;]*|\([^|;]*\);y7|\([^|;]*\)|\([^;]*\);/sc|in|n||\2||\1;y4|\3;/
 t Kp7363
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7939
@@ -5591,6 +6041,8 @@ s/^=[^;]*;y9|\([^;]*\);/y8|\1|N;/
 t Kp7938
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7944
 s/^=Z;yD|\([^|;]*\);/=\1;/
@@ -5598,6 +6050,8 @@ t topr
 s/^=[^;]*;y[dD]|.*/REJECT: projection of a proposition to a non-proposition/
 t top
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7949
@@ -5607,6 +6061,8 @@ s/^=N;yI|\([^|;]*\)|\([^;]*\);/sc|in|n||? ||\1;yj|\2;/
 t Kp7363
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr795a
 s/^=Z;yZ|\([^;]*\);/y8|\1|P;/
@@ -5614,6 +6070,8 @@ t Kp7938
 s/^=N;yZ|\([^;]*\);/y8|\1|N;/
 t Kp7938
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7961
@@ -5623,6 +6081,8 @@ s/^=(P \([^|;]*\);ya|\([^;]*\);/sc|sp|n||||\1;ye|\2;/
 t Kp7363
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7962
 s/^=\([^|;]*\)|[^|;]*;yb|N;/=\1;/
@@ -5631,11 +6091,15 @@ s/^=\([^|;]*\)|[^|;]*;yb|P;/ti|\1;yc|\1;/
 t Kp7469
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7963
 s/^=\([^|;]*\);yc|/wh|\1;yd|/
 t Kp7768
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7964
@@ -5645,6 +6109,8 @@ s/^=[^;]*;y[dD]|.*/REJECT: projection of a proposition to a non-proposition/
 t top
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7965
 s/^=\([^|;]*\)|\([^|;]*\);ye|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|N|\([^|;]*\);/sc|in|n||(J \3 \6 \5||\2;yg|\3|\4|\5|N|\6;/
@@ -5653,17 +6119,23 @@ s/^=\([^|;]*\)|\([^|;]*\);ye|\([^;]*\);/ti|\1;yh|\2|\3;/
 t Kp7469
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7967
 s/^=\([^|;]*\);yg|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\(%i*\);/wh|\1;ya|\2|\3|\4|\5|\6i;/
 t Kp7768
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7968
 s/^=\([^|;]*\);yh|/wh|\1;yi|/
 t Kp7768
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
+t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
 t top
 b end
 :Kr7969
@@ -5675,6 +6147,8 @@ s/^=[^;]*;yi|\([^|;]*\)|\([^;]*\);/sc|in|n||? ||\1;yj|\2;/
 t Kp7363
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr796a
 s/^=[^;]*? [^;]*;yj|.*/REJECT: projection depends on a field that is not a proof/
@@ -5683,44 +6157,64 @@ s/^=\([^|;]*\);yj|/=\1;yg|/
 t topr
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a61
 s/^=\([^|;]*\)|\([^|;]*\);za;/sc|sp|n||||\2;zc|\1;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a62
 s/^=\([^|;]*\)|\([^|;]*\);zb|\([^|;]*\)|\([^|;]*\);/sc|in|n||\4||\1;bw|\3|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a63
 s/^=\([^|;]*\)|\([^|;]*\);zc|\([^|;]*\);/ty|\3;zd|\3|\1|\2;/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a64
 s/^=\([^|;]*\);zd|/wh|\1;ze|/
 t Kp7768
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a65
 s/^=![^ |;]* ;ze|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ty|\2;zf|\1|\2|\3;/
 t Kp7479
 s/^=\([^|;]*\);ze|.*/REJECT: type expected, got `\1`/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a66
 s/^=\([^|;]*\);zf|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;sc|in|n||\3||\4;zg;/
 t Kp6571
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a67
 s/^=\([^|;]*\);zg;/ty|\1;/
 t Kp7479
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a74
 s/^=[^|;]*|\([^|;]*\);zt|\([^|;]*\);/sc|sp|n||||\1;zv|\2;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kr7a76
 s/^=\([^|;]*\)|\([^|;]*\);zv|\([^|;]*\);/sc|sp|n||||\2;zb|\3|\1;/
 t Kp7363
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Kf5341
 s/^F[^;]*{[adt] String\.ofList||\([^|}]*\)|[^;]*;SA;/en|List.cons;SB|\1;/
@@ -5846,6 +6340,10 @@ b end
 :Kf7479
 s/^F[^;]*{[adt] \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;ty|\1\(:[^ |;]*\)* ;/ui|\2|\4|\3;/
 t Kp7569
+/^F[^;]*;ty|\([^ |;:]*\)\(:[^ |;]*\)* ;.*{_O [^}]*\$\1 /s/.*/REJECT: a nested argument naming a constructor of its own block is not supported/
+t top
+/^F[^;]*;ty|\([^ |;:]*\)\.rec[_0-9]*\(:[^ |;]*\)* ;.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument naming a recursor of its own block is not supported/
+t top
 s/^F[^;]*;ty|\([^ |;]*\) ;.*/REJECT: unknown constant \1/
 t top
 b end
@@ -6335,6 +6833,8 @@ b end
 :Or
 s/^=[^;]*;y[a-z]|.*/REJECT: projection of a field the structure does not have/
 t top
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
 b end
 :Of
 s/^F[^;]*{r \([^|}]*\)|\([^|}]*\)|\([^}]*\)}[^;]*;=\(\((A \)*\)\2\(:[^ |;]*\)* \([^|;]*\);id|\1\(:[^|;]*\)*|/ie|\4|\7|\3|\8;id|\1\8|/
@@ -6347,6 +6847,10 @@ s/^F[^;]*;=[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t topr
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\3\8|\6|\7|\9;/
 t Kp7733
+/^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{j \([^|}]*\)|\([^|}]*\)}[^;]*{i \1|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\3\8|\6|\7|\9;/
+t Kp7733
+/^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{i \([^|}]*\)|\([^|}]*\)|[^;]*{j \1|\([^|}]*\)}[^;]*;=\((A \)*\3\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\2\8|\6|\7|\9;/
+t Kp7733
 s/^F[^;]*;=\([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/=\2(J \3 \4 \1\5;/
 t topr
 s/^F[^;]*{S \([^|}]*\)|[^|}]*|[^|}]*|}[^;]*;=\(\((A \)*\1[: ][^|;]*\);xc|\([^|;]*\)|\([^|;]*\);/ti|\5;xw|\2;/
@@ -6357,6 +6861,12 @@ s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
 t top
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\2|\6|\3|\7|\1|\8;/
 t Kp7933
+/^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{j \([^|}]*\)|\([^|}]*\)}[^;]*{i \1|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\2|\6|\3|\7|\1|\8;/
+t Kp7933
+/^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{i \([^|}]*\)|\([^|}]*\)|[^;]*{j \1|\([^|}]*\)}[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\3|\6|\2|\7|\1|\8;/
+t Kp7933
+/^F[^;]*;=[^;]*;y2|\([^|;]*\)|.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument projecting out of a type of its own block is not supported/
+t top
 s/^F[^;]*;=[^;]*;y2|.*/REJECT: projection out of a term whose type is not a structure/
 t top
 b end
