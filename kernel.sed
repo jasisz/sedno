@@ -3392,9 +3392,11 @@ t top
 s/^F[^;]*{[adt] \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;ty|\1\(:[^ |;]*\)* ;/ui|\2|\4|\3;/
 t top
 # (in the check of a nested block's constructors as given, qP, the block's
-# constructors and recursors are not declared yet: Lean has them there.  The
-# check of that constructor is left, as before qP was there)
-s/^F[^;]*;ty|[^ |;]* ;[^~]*;\(qP|\)/\1/
+# constructors and recursors ({_O}) are not declared yet: Lean has them
+# there, so a nested argument naming one is declined)
+/^F[^;]*;ty|\([^ |;]*\) ;.*{_O [^}]*\$\1 /s/.*/REJECT: a nested argument naming a constructor of its own block is not supported/
+t top
+/^F[^;]*;ty|\([^ |;]*\)\.rec[_0-9]* ;.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument naming a recursor of its own block is not supported/
 t top
 s/^F[^;]*;ty|\([^ |;]*\) ;.*/REJECT: unknown constant \1/
 t top
@@ -3460,9 +3462,9 @@ t top
 t top
 /^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{i \([^|}]*\)|\([^|}]*\)|[^;]*{j \1|\([^|}]*\)}[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\3|\6|\2|\7|\1|\8;/
 t top
-# (in qP the block's types are constants without their constructors: the
-# check of a constructor with a projection out of one of them is left)
-s/^F[^;]*;=[^;]*;y2|[^~]*;\(qP|\)/\1/
+# (in qP the block's types are constants without their constructors: a
+# projection out of one of them is declined)
+/^F[^;]*;=[^;]*;y2|\([^|;]*\)|.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument projecting out of a type of its own block is not supported/
 t top
 s/^F[^;]*;=[^;]*;y2|.*/REJECT: projection out of a term whose type is not a structure/
 t top
@@ -4010,7 +4012,7 @@ s/^qO;\(.*\){_o [^}]*}\(.*{_5 0}.*\)$/\1\2/
 t top
 s/^qO;\(.*{_5 0}.*\){_o [^}]*}\(.*\)$/\1\2/
 t top
-s/^qO;\(.*\){_o \([^}]*\)}\(.*\)$/qP|\2;\1\3/
+s/^qO;\(.*\){_o \([^}]*\)}\(.*\)$/qP|\2;\1\3{_O \2}/
 t top
 s/^qO;//
 t top
@@ -4018,7 +4020,7 @@ s/^qP|&[^ ]* [^&$|;]*\([^|;]*\);/qP|\1;/
 t top
 s/^qP|\$[^ ]* \([^&$|;]*\)\([^|;]*\);/ty|\1;ds;qP|\2;/
 t top
-s/^qP|;//
+s/^qP|;\(.*\){_O [^}]*}/\1/
 t top
 # the types become constants (for the constructor types); the parameters
 # are the first type's first binders

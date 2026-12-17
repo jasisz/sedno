@@ -3861,7 +3861,7 @@ s/^qO;\(.*\){_o [^}]*}\(.*{_5 0}.*\)$/\1\2/
 t top
 s/^qO;\(.*{_5 0}.*\){_o [^}]*}\(.*\)$/\1\2/
 t top
-s/^qO;\(.*\){_o \([^}]*\)}\(.*\)$/qP|\2;\1\3/
+s/^qO;\(.*\){_o \([^}]*\)}\(.*\)$/qP|\2;\1\3{_O \2}/
 t Kp7150
 s/^qO;//
 t top
@@ -3871,7 +3871,7 @@ s/^qP|&[^ ]* [^&$|;]*\([^|;]*\);/qP|\1;/
 t Kp7150
 s/^qP|\$[^ ]* \([^&$|;]*\)\([^|;]*\);/ty|\1;ds;qP|\2;/
 t Kp7479
-s/^qP|;//
+s/^qP|;\(.*\){_O [^}]*}/\1/
 t top
 b end
 :Kp7161
@@ -5872,7 +5872,9 @@ b end
 :Kf7479
 s/^F[^;]*{[adt] \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;ty|\1\(:[^ |;]*\)* ;/ui|\2|\4|\3;/
 t Kp7569
-s/^F[^;]*;ty|[^ |;]* ;[^~]*;\(qP|\)/\1/
+/^F[^;]*;ty|\([^ |;]*\) ;.*{_O [^}]*\$\1 /s/.*/REJECT: a nested argument naming a constructor of its own block is not supported/
+t top
+/^F[^;]*;ty|\([^ |;]*\)\.rec[_0-9]* ;.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument naming a recursor of its own block is not supported/
 t top
 s/^F[^;]*;ty|\([^ |;]*\) ;.*/REJECT: unknown constant \1/
 t top
@@ -6393,7 +6395,7 @@ t Kp7933
 t Kp7933
 /^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{i \([^|}]*\)|\([^|}]*\)|[^;]*{j \1|\([^|}]*\)}[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\3|\6|\2|\7|\1|\8;/
 t Kp7933
-s/^F[^;]*;=[^;]*;y2|[^~]*;\(qP|\)/\1/
+/^F[^;]*;=[^;]*;y2|\([^|;]*\)|.*{_O [^}]*&\1 /s/.*/REJECT: a nested argument projecting out of a type of its own block is not supported/
 t top
 s/^F[^;]*;=[^;]*;y2|.*/REJECT: projection out of a term whose type is not a structure/
 t top
