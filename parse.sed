@@ -99,6 +99,7 @@ t fold
 s/(proj [A-Za-z_][A-Za-z0-9_.]* %[0-9i]* [^ ()][^ ()]* )/T/
 t fold
 /#[0-9][0-9]/b bad
+/^quot Quot {:[A-Za-z_][A-Za-z0-9_.]*} : [^ ()][^ ()]*$/b good
 /^axiom [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]*$/b good
 /^same [A-Za-z_][A-Za-z0-9_.]* {[^}]*} : [^ ()][^ ()]*$/b good
 /^inductive [A-Za-z_][A-Za-z0-9_.]* {[^}]*} #[0-9i]* : [^ ()][^ ()]*\( |&\{0,1\} [A-Za-z_][A-Za-z0-9_.]* : [^ ()][^ ()]*\)*$/b good
@@ -142,6 +143,7 @@ s/%\(i*\)1/%\1i0/g
 s/%\(i*\)0/%\1/g
 
 # fields; every token of a term ends with a space
+s/^quot Quot {\([^}]*\)} : \(.*\)$/decl|quot|Quot|\1|\2 |;/
 s/^axiom \([^ ]*\) {\([^}]*\)} : \(.*\)$/decl|axiom|\1|\2|\3 |;/
 s/^same \([^ ]*\) {\([^}]*\)} : \(.*\)$/decl|same|\1|\2|\3 |;/
 s/^def \([^ ]*\) {\([^}]*\)} : \(.*\) := \(.*\)$/decl|def|\1|\2|\3 |\4 ;/

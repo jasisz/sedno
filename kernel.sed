@@ -4637,11 +4637,23 @@ t top
 # Eq.  Quot.lift f h (Quot.mk r a) reduces to f a, Quot.ind h (Quot.mk r a)
 # to h a: recursor-like entries {R}{r} (the rule's right-hand side takes the
 # arguments before Quot.mk, then a)
+# A bare quot in hand-written files has the original sort. In exports,
+# expand the package type, matching both occurrences of its parameter.
+s/^dcl|quot|Quot|;/dcl|quot|Quot|!'u';/
+t top
+s/^dcl|quot|Quot|:\([^:|;]*\)|\([^|;]*\)|;/fx||\2;dQ|\1;/
+t top
+s/^=(P !'\([^';]*\)' (P (P # (P #i !0 !'\1' ;dQ|\1;/dcl|quot|Quot|!'u';/
+t top
+s/^=(P !'\([^';]*\)' (P (P # (P #i !0 !m<s<0>,'\1'> ;dQ|\1;/dcl|quot|Quot|!m<s<0>,'u'>;/
+t top
+s/^=[^;]*;dQ|.*/REJECT: invalid quotient type/
+t top
 s/^dcl|quot|/en|Eq;&/
 t top
 s/^F[^;]*{a Eq|:\([^:|]*\)|(P !'\1' (P # (P #i !0 |}[^;]*;dcl|quot|/en|Eq.refl;dcq|quot|/
 t top
-s/^F[^;]*{a Eq\.refl|:\([^:|]*\)|(P !'\1' (P # (A (A (A Eq:'\1' #i # # |}[^;]*;dcq|quot|[^;]*;/ok|{a Quot|:u|(P !'u' (P (P # (P #i !0 !'u' |}{a Quot.mk|:u|(P !'u' (P (P # (P #i !0 (P #i (A (A Quot:'u' #ii #i |}{a Quot.lift|:u:v|(P !'u' (P (P # (P #i !0 (P !'v' (P (P #ii #i (P (P #iii (P #iiii (P (A (A #iiii #i # (A (A (A Eq:'v' #iiii (A #iii #ii (A #iii #i (P (A (A Quot:'u' #iiii #iii #iii |}{a Quot.ind|:u|(P !'u' (P (P # (P #i !0 (P (P (A (A Quot:'u' #i # !0 (P (P #ii (A #i (A (A (A Quot.mk:'u' #iii #ii # (P (A (A Quot:'u' #iii #ii (A #ii # |}{R Quot.lift|(A (A (A (A (A |(A (A }{r Quot.lift|Quot.mk|(L !0 (L !0 (L !0 (L !0 (L !0 (L !0 (A #ii # }{R Quot.ind|(A (A (A (A |(A (A }{r Quot.ind|Quot.mk|(L !0 (L !0 (L !0 (L !0 (L !0 (A #i # };/
+s/^F[^;]*{a Eq\.refl|:\([^:|]*\)|(P !'\1' (P # (A (A (A Eq:'\1' #i # # |}[^;]*;dcq|quot|Quot|\([^;]*\);/ok|{a Quot|:u|(P !'u' (P (P # (P #i !0 \2 |}{a Quot.mk|:u|(P !'u' (P (P # (P #i !0 (P #i (A (A Quot:'u' #ii #i |}{a Quot.lift|:u:v|(P !'u' (P (P # (P #i !0 (P !'v' (P (P #ii #i (P (P #iii (P #iiii (P (A (A #iiii #i # (A (A (A Eq:'v' #iiii (A #iii #ii (A #iii #i (P (A (A Quot:'u' #iiii #iii #iii |}{a Quot.ind|:u|(P !'u' (P (P # (P #i !0 (P (P (A (A Quot:'u' #i # !0 (P (P #ii (A #i (A (A (A Quot.mk:'u' #iii #ii # (P (A (A Quot:'u' #iii #ii (A #ii # |}{R Quot.lift|(A (A (A (A (A |(A (A }{r Quot.lift|Quot.mk|(L !0 (L !0 (L !0 (L !0 (L !0 (L !0 (A #ii # }{R Quot.ind|(A (A (A (A |(A (A }{r Quot.ind|Quot.mk|(L !0 (L !0 (L !0 (L !0 (L !0 (A #i # };/
 t top
 s/^F[^;]*;dc[lq]|quot|.*/REJECT: quotients need Lean's Eq and Eq.refl first/
 t top

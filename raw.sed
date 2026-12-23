@@ -472,12 +472,13 @@ b look
 }
 /^E/b look
 # declarations
-/^{"quot":{"kind":"type"/{
-s/.*/quot/
-p
-d
-}
-/^{"quot":/d
+# Keep the package's declared universe. The kernel checks the entire
+# type against the two admitted forms before installing the package.
+s/^{"quot":{"kind":"type","levelParams":\[\([0-9]*\)\],"name":\([0-9]*\),"type":\([0-9]*\)}}$/quot {N\2}.{{N\1}} : {E\3}/
+/^quot /b look
+/^{"quot":{"kind":"ctor"/d
+/^{"quot":{"kind":"lift"/d
+/^{"quot":{"kind":"ind"/d
 s/"hints":{"regular":\([0-9]*\)},\(.*\)$/\2@H\1@/
 s/"hints":"abbrev",\(.*\)$/\1@H999999@/
 s/"hints":"[a-z]*",\(.*\)$/\1@H0@/

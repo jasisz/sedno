@@ -1,0 +1,7 @@
+-- The quotient of a proposition can live in Type.
+--expect accept
+quot Quot.{w} : (pi (sort w) (pi (pi #0 (pi #1 (sort 0))) (sort (max 1 w))))
+--expect accept
+same Quot.{v} : (pi (sort v) (pi (pi #0 (pi #1 (sort 0))) (sort (max 1 v))))
+--expect reject
+same Quot.{v} : (pi (sort v) (pi (pi #0 (pi #1 (sort 0))) (sort v)))
