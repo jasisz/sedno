@@ -14,9 +14,13 @@ PASS  zero_add        accept   (the same statement, by induction)
 
 ## What it checks
 
-All of `Init.Prelude`: 1,822 of 1,822 declarations and 127 of 127 inductive blocks accepted, from the lean4export file to the verdict in about 34 s on 4 GNU sed processes. The first 1,752 declarations of `Init` after it: 1,748 accepted, none rejected, 4 out of time. The Arena's `init-prelude` export (1,838 declarations): all accepted.
+All of `Init.Prelude`: 1,822 of 1,822 declarations and 127 of 127 inductive blocks accepted, from the lean4export file to the verdict in about 34 s on 4 GNU sed processes. The first 1,752 declarations of `Init` after it: 1,748 accepted, none rejected, 4 out of time. The Arena's `init-prelude` export, by Lean 4.38 (2,137 declarations): all accepted, in about 10 s with [sedes](https://github.com/jasisz/sedes).
+
+It reads the export formats 3.1 and 3.2 of lean4export and follows the kernel of Lean 4.38: the flags of an inductive type (impredicative, K, projections, η, large elimination) are checked and then used, levels are compared completely, and an export without the flags is checked by the older rules.
 
 It is a whole kernel: universe polymorphism, inductive types with their recursors derived and checked, mutual and nested inductives, definitional η, proof irrelevance, projections and structure η, unit-like and K-like reduction, Nat and String literals, quotients. Broken exports (wrong proofs, wrong recursors, names used before they are declared) are rejected; `tests/bad` has them.
+
+Not checked: that a file's own `Nat.add` and the other Nat operations are Lean's. They are computed by name, so a file that brings a forged prelude can be accepted; take the prelude from Lean. Byte array literals are declined.
 
 ## Run it
 
