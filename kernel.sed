@@ -2595,6 +2595,10 @@ t top
 /^F[^;]*;[w]/!b g4
 }
 #@g 4
+# Before projection or iota, reduce the expansion to a constructor.
+# String.ofList can itself be a function (e.g. encoding UTF-8 bytes).
+s/^=\([^|;]*\);Sw;/wh|\1;/
+t top
 s/^S1|\([0-9][0-9]*\)\.\{0,1\}\([0-9u,.]*\)|\([^|;]*\);/S1|\2|\3(A (A (A List.cons:0 Char (A Char.ofNat +\1 ;/
 t top
 s/^S1||\([^|;]*\);/=(A String.ofList \1(A List.nil:0 Char ;/
@@ -2764,7 +2768,7 @@ s/^=+0 ;id|/=Nat.zero ;id|/
 t top
 s/^=+\([0-9]*\) ;id|/NS|\1|1;L0;id|/
 t top
-s/^="\([0-9u,.]*\) ;id|/S1|\1|;id|/
+s/^="\([0-9u,.]*\) ;id|/S1|\1|;Sw;id|/
 t top
 # K-like recursor (an equality-like Prop: one constructor, no fields): the
 # major premise need not be a constructor.  From its type I params indices
@@ -2864,7 +2868,7 @@ t top
 # fields); otherwise stuck
 s/^wh|\(\((A \)*\)(J \([^ ]*\) \(%i*\) \([^;]*\);/sc|sp|n||||\5;w1|\1|\3|\4;/
 t top
-s/^="\([0-9u,.]*\) ;w2|/S1|\1|;w2|/
+s/^="\([0-9u,.]*\) ;w2|/S1|\1|;Sw;w2|/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);w1|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\1;w2|\3|\4|\5|\2;/
 t top
