@@ -84,6 +84,9 @@ t level
 s/ with \([A-Za-z_]\)/ |\& \1/g
 # grammar check on a copy: fold innermost well-formed groups into the atom T
 h
+# Optional export flags precede each type, outside its term.
+# Remove them from the grammar copy only.
+/^inductive /s/ : ?[tf]\{5\} / : /g
 :fold
 s/(app [^ ()][^ ()]* [^ ()][^ ()]* )/T/
 t fold

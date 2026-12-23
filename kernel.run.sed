@@ -9,6 +9,8 @@
 #            {r N|C|RHS} iota rule, {x @i|T} free variable of the local context,
 #            {S I|C|NP|NF} I is structure-like (one constructor C, no indices,
 #            not recursive; NP and NF: one '(A ' per parameter / field),
+#            {B I|ILKPE} checked export flags: impredicative, large,
+#            K, projections, eta. Absent for a legacy declaration.
 #            {K N|I|C} recursor N of I has K-like reduction (C has no fields).
 #            {E N|I|C|NF} recursor N of the structure-like I (constructor C,
 #            NF as in {S}) whose sort is not written 0: a major premise that
@@ -387,55 +389,63 @@ b Op
 }
 /^q/{
 /^q/!b Op
-/^q[OPabceg]/{
-/^q[OPa]/{
+/^q[BFOPabce]/{
+/^q[BFOP]/{
+/^q[BF]/{
+/^qB/{
+/^qB/b Kp7142
+b Op
+}
+/^qF/b Kp7146
+b Op
+}
 /^qO/{
 /^qO/b Kp714f
 b Op
 }
-/^qP/{
 /^qP/b Kp7150
 b Op
 }
+/^q[ab]/{
+/^qa/{
 /^qa/b Kp7161
 b Op
 }
-/^q[bc]/{
-/^qb/{
 /^qb/b Kp7162
 b Op
 }
+/^qc/{
 /^qc/b Kp7163
 b Op
 }
-/^qe/{
 /^qe/b Kp7165
 b Op
 }
+/^q[gikm]/{
+/^q[gi]/{
+/^qg/{
 /^qg/b Kp7167
 b Op
 }
-/^q[ikmn]/{
-/^q[ik]/{
-/^qi/{
 /^qi/b Kp7169
 b Op
 }
+/^qk/{
 /^qk/b Kp716b
 b Op
 }
-/^qm/{
 /^qm/b Kp716d
 b Op
 }
+/^q[no]/{
+/^qn/{
 /^qn/b Kp716e
 b Op
 }
-/^q[ou]/{
-/^qo/{
 /^qo/b Kp716f
 b Op
 }
+/^qu/{
 /^qu/b Kp7175
 b Op
 }
@@ -1116,12 +1126,20 @@ b Or
 }
 /^=[^;]*;q/{
 /^=[^;]*;q/!b Or
-/^=[^;]*;q[dfgjpq]/{
-/^=[^;]*;q[dfg]/{
-/^=[^;]*;qd/{
+/^=[^;]*;q[LUdfgjp]/{
+/^=[^;]*;q[LUd]/{
+/^=[^;]*;qL/{
+/^=[^;]*;qL/b Kr714c
+b Or
+}
+/^=[^;]*;qU/{
+/^=[^;]*;qU/b Kr7155
+b Or
+}
 /^=[^;]*;qd/b Kr7164
 b Or
 }
+/^=[^;]*;q[fg]/{
 /^=[^;]*;qf/{
 /^=[^;]*;qf/b Kr7166
 b Or
@@ -1133,26 +1151,26 @@ b Or
 /^=[^;]*;qj/b Kr716a
 b Or
 }
-/^=[^;]*;qp/{
 /^=[^;]*;qp/b Kr7170
 b Or
 }
+/^=[^;]*;q[qrs]/{
+/^=[^;]*;qq/{
 /^=[^;]*;qq/b Kr7171
 b Or
 }
-/^=[^;]*;q[rst]/{
 /^=[^;]*;qr/{
 /^=[^;]*;qr/b Kr7172
 b Or
 }
-/^=[^;]*;qs/{
 /^=[^;]*;qs/b Kr7173
 b Or
 }
+/^=[^;]*;q[tw]/{
+/^=[^;]*;qt/{
 /^=[^;]*;qt/b Kr7174
 b Or
 }
-/^=[^;]*;qw/{
 /^=[^;]*;qw/b Kr7177
 b Or
 }
@@ -1777,6 +1795,12 @@ s/^dO|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);/pc|\2|\3;nm|\3|;qy|\3;qa|\2|\4|\
 t Kp7063
 b end
 :Kp6463
+/{_B /!s/^\(dcl|inductive|[^;]*&[^ ]* ?\([tf][tf]\)[tf][tf][tf] .*\)$/\1{_B \2}/
+t top
+s/^\(dcl|inductive|[^;]*&\([^ ]*\) \)?\(\([tf][tf]\)[tf][tf][tf]\) \(.*{_B \4}.*\)$/\1\5{_F \2|\3}/
+t top
+s/^dcl|inductive|[^;]*&[^ ]* ?.*/REJECT: mutual types disagree on impredicativity or large elimination/
+t top
 s/^dcl|[a-z]*|[^|;]*|[^|;]*:\([^:|;]*\)\(:[^:|;]*\)*:\1[:|].*/REJECT: universe parameter \1 twice/
 t top
 s/^dcl|quot|/en|Eq;&/
@@ -3375,6 +3399,8 @@ b top
 }
 b end
 :Kp666c
+/{_F [^|}]*|....t}/s/^fl|\([^|;]*\)|\(@[0-9]*\) \([^|;]*\);\(.*{_N \([^}]*\)}.*{x \2|\([^}]*\)}.*\)$/oc|\5|\6;ty|\6;fu|\2;po|\2||\6;fl|\1|\3;\4/
+t Kp6f63
 s/^fl|\([^|;]*\)|\(@[0-9]*\) \([^|;]*\);\(.*{x \2|\([^}]*\)}.*\)$/ty|\5;fu|\2;po|\2||\5;fl|\1|\3;\4/
 t Kp7479
 s/^fl|[^|;]*|;//
@@ -3508,6 +3534,14 @@ s/^kD|\([^|;]*\)|\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_R \([^}]*\)}.*{_Y \1|\([^
 t Kp6b43
 b end
 :Kp6b45
+s/^kE|\([^;]*\);\(.*\){_b \([^}]*\)}\(.*\)$/kE|\1{B \3};\2\4/
+t Kp6b45
+s/^kE|\([^;]*\);\(.*{_B .t}.*\){_S \(\([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)\)}\(.*\)$/kE|\1{S \3}{E \4.rec|\4|\5|\6};\2\7/
+t Kp6b45
+s/^kE|\([^;]*\);\(.*{_B .f}.*\){_S \([^}]*|[^}]*\)}\(.*\)$/kE|\1{S \3};\2\4/
+t Kp6b45
+/{_B /s/^kE|/kF|/
+t Kp6b46
 /{_u 0}/!s/^kE|\([^;]*\);\(.*{_S \(\([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)\)}.*\)$/kF|\1{S \3}{E \4.rec|\4|\5|\6};\2/
 t Kp6b46
 s/^kE|\([^;]*\);\(.*{_S \([^}]*\)}.*\)$/kF|\1{S \3};\2/
@@ -3530,6 +3564,8 @@ s/^kn;\(=[^;]*;\)\{0,1\}id|[^;]*|\([^|;]*\);/=\2;/
 t topr
 b end
 :Kp6b73
+/{_B /s/^ks;//
+t top
 s/^ks;\(.*{_y .*{_y .*\)$/\1/
 t top
 s/^ks;\(.*{_c .*{_c .*\)$/\1/
@@ -3860,6 +3896,38 @@ t Kp706a
 s/^px|\([^|;]*\)|[^|;]*|[^|;]*|\([^|;]*\);/oc|\1|\2;/
 t Kp6f63
 b end
+:Kp7142
+s/^qB;\(.*\){_F \([^}]*\)}\(.*\)$/qF|\2;qB;\1\3{_b \2}/
+t Kp7146
+s/^qB;//
+t top
+b end
+:Kp7146
+s/^qF|\([^|;]*\)|..t\(..\);.*{_y .*{_y .*/REJECT: K in a mutual block/
+t top
+s/^qF|[^|;]*|..t..;.*{_c .*{_c .*/REJECT: K with multiple constructors/
+t top
+s/^qF|\([^|;]*\)|\(..\)t\(..\);\(.*{_c \([^|}]*\)|\1||.*\)$/qF|\1|\2f\3;\4{_K \1.rec|\1|\5}/
+t Kp7146
+s/^qF|[^|;]*|..t..;.*/REJECT: K requires a single constructor without fields/
+t top
+s/^qF|[^|;]*|...ft;.*/REJECT: eta requires projections/
+t top
+s/^qF|[^|;]*|t..t.;.*/REJECT: projections of an impredicative type/
+t top
+s/^qF|[^|;]*|....t;.*{_r .*/REJECT: eta for a recursive block/
+t top
+s/^qF|[^|;]*|...ff;//
+t top
+s/^qF|\([^|;]*\)|...t.;.*{_c [^|}]*|\1|.*{_c [^|}]*|\1|.*/REJECT: projections require a single constructor/
+t top
+s/^qF|\([^|;]*\)|...tf;\(.*{_y \1|}.*{_c [^|}]*|\1|.*\)$/\2/
+t top
+s/^qF|\([^|;]*\)|...tt;\(.*{_p \([^}]*\)}.*{_y \1|}.*{_c \([^|}]*\)|\1|\([^|}]*\)|.*\)$/ap||\3||;kv|\5;ku|\1|\4;\2/
+t Kp6170
+s/^qF|.*/REJECT: projections require one constructor and no indices/
+t top
+b end
 :Kp714f
 s/^qO;\(.*\){_o [^}]*}\(.*{_5 0}.*\)$/\1\2/
 t top
@@ -3899,6 +3967,8 @@ s/^qc|[^|;]*|;//
 t top
 b end
 :Kp7165
+s/^qe;\(.*{_B ..}.*{_u \([^}]*\)}.*\)$/az|\2;qU;nz|\2;qL;qB;\1/
+t Kp617a
 s/^qe;\(.*{_u \([^}]*\)}.*\)$/nz|\2;qf;\1/
 t Kp6e7a
 b end
@@ -4309,7 +4379,7 @@ b end
 :Kp7638
 /^v8|/{
 /{_5 [1-9]/{
-s/{_[^1-9v}][^}]*}//g
+s/{_[^1-9vBD}][^}]*}//g
 s/{x [^}]*}//g
 }
 }
@@ -4370,6 +4440,10 @@ t top
 /{_5 [1-9]/s/^vf|[^;]*{a \([^|}]*\)|[^;]*{a \1|.*/REJECT: \1 is declared twice/
 t top
 s/^\(vf|[^;]*{i [^|}]*|[^|}]*|\)\(}[^;]*;.*{_1}\)/\1m\2/
+t top
+/{_B .f}/s/^\(vf|[^;]*\){[RrK] [^}]*}/\1/
+t top
+s/^\(vf|[^;]*\){[Rr] \([^|}]*\)|[^}]*}\([^;]*;.*{_D \2}\)/\1\3/
 t top
 s/^vf|/ok|/
 t Kp6f6b
@@ -4946,7 +5020,9 @@ s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o 
 t top
 s/^=Z;fw|\([^|;]*\)|[^|;]*;\(.*\)$/\2{_z \1}/
 t top
-s/^=N;fw|[^|;]*|[^|;]*;\(.*{_u 0}.*\)$/\1/
+s/^=N;fw|[^|;]*|[^|;]*;\(.*{_B t.}.*\)$/\1/
+t top
+/{_B /!s/^=N;fw|[^|;]*|[^|;]*;\(.*{_u 0}.*\)$/\1/
 t top
 s/^=N;fw|[^|;]*|\([^|;]*\);\(.*{_u \([^}]*\)}.*\)$/le|\1|\3;\2/
 t Kp6c65
@@ -5425,6 +5501,32 @@ s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o 
 t top
 s/^=\([^|;]*\);pz|\([^|;]*\)|\([^|;]*\);/po|\2|\3|\1;/
 t Kp706f
+b end
+:Kr714c
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
+s/^=[NZ];qL;.*{_B tt}.*/REJECT: large elimination for an impredicative type/
+t top
+s/^=[NZ];qL;\(.*{_B .f}.*\)$/\1{_E S}/
+t top
+s/^=Z;qL;.*{_y .*{_y .*/REJECT: large elimination for a mutual block that may live in Prop/
+t top
+s/^=Z;qL;.*{_c .*{_c .*/REJECT: large elimination with multiple constructors in possible Prop/
+t top
+/{_F [^|}]*|..f.f}/s/^=Z;qL;.*{_c .*/REJECT: large elimination requires eta or K in possible Prop/
+t top
+s/^=[NZ];qL;\(.*\)$/\1{_E L}/
+t top
+b end
+:Kr7155
+s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
+t top
+s/^=N;qU;.*{_B t..*/REJECT: an impredicative type must live in Prop/
+t top
+s/^=N;qU;.*{_F [^|}]*|..t.*/REJECT: K requires a proposition/
+t top
+s/^=[NZ];qU;//
+t top
 b end
 :Kr7164
 s/^=\(\([^|;]*[^J] \)\{0,1\}\)\([^ (|;:!#@][^ |;:]*\)[: ][^|;]*|[^|;]*;vp|.*{_o [^}]*&\3 .*/REJECT: invalid occurrence of a type being declared in the type of a parameter/
@@ -6362,6 +6464,12 @@ b end
 :Kf764c
 s/^F[^;]*{i [^|}]*|[^|}]*|m}[^;]*;vL|.*/REJECT: a nested occurrence of a mutual inductive type is not supported/
 t top
+s/^F[^;]*{B [^|}]*|[tf][tf]t[tf][tf]}[^;]*;vL|.*/REJECT: nested type with K in a mutual block/
+t top
+s/^F[^;]*{B [^|}]*|[tf][tf][tf]t[tf]}[^;]*;vL|.*{_B t.}.*/REJECT: nested projections in an impredicative block/
+t top
+s/^F\([^;]*\){B [^|}]*|[tf]f[tf][tf][tf]}\([^;]*;vL|\([^|;]*\)|.*{_6 \3|\([^|}]*\)|.*\)$/F\1\2{_D \4}/
+t top
 s/^F[^;]*{a \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|}[^;]*;vL|\([^|;]*\)|\1\([^|;]*\)|\([^|;]*\);\(.*\){_0 \([^}]*\)}/ui|\2|\5|\3;vP|\6;vQ|\&\4;vR|\4|\1|\5|\6;\7{_0 \8\4 }/
 t Kp7569
 s/^F[^;]*;vL|.*/REJECT: malformed nested inductive declaration/
@@ -6845,6 +6953,8 @@ s/^F[^;]*{E \([^|}]*\)|\([^}]*\)}[^;]*;=\([^;]*\);id|\1\([:|]\)/ti|\3;kp|\2|\3;i
 t Kp7469
 s/^F[^;]*;=[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t topr
+s/^F[^;]*{B [^|}]*|[tf][tf][tf]f[tf]}[^;]*;=\([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/=\2(J \3 \4 \1\5;/
+t topr
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\3\8|\6|\7|\9;/
 t Kp7733
 /^F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/^F[^;]*{j \([^|}]*\)|\([^|}]*\)}[^;]*{i \1|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\3\8|\6|\7|\9;/
@@ -6858,6 +6968,10 @@ t Kp7469
 s/^F[^;]*;=[^;]*;xc|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
 t top
 s/^F[^;]*;S[A-G][|;]/X|a String literal the long way;/
+t top
+s/^F[^;]*{B [^|}]*|[tf][tf][tf]f[tf]}[^;]*;=[^;]*;y2|.*/REJECT: projections disabled for this type/
+t top
+s/^\(F[^;]*{B [^|}]*|[tf][tf][tf]t[tf]}[^;]*;=[^;]*;y2|[^;]*|\)P;/\1N;/
 t top
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\2|\6|\3|\7|\1|\8;/
 t Kp7933

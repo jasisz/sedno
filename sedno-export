@@ -668,7 +668,7 @@ build)
   wait
   # (a record that was not read, a name or a level that is missing: the
   # export is rejected as a whole)
-  { cat "$d/bad.order" "$d/bad.entries"; $SED 's/^-- */REJECT: /' "$d/unsupported"; } > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
+  { $SED -n -f "$here/flags.sed" "$d/tasks"; cat "$d/bad.order" "$d/bad.entries"; $SED 's/^-- */REJECT: /' "$d/unsupported"; } > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
   # delta: each definition's value down its lambdas and the head of its body
   # (gendelta.sed, on the pages of nodes); genenv.sed writes the rules
   $SED "/^#@NODES@\$/r $d/nodes.walk" "$here/gendelta.sed" > "$d/gendelta.sed"

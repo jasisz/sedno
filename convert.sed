@@ -435,24 +435,35 @@ s/^{"def":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"va
 s/^{"thm":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/theorem {N\2}@U\1@ : {E\3} := {E\4}/
 s/^{"opaque":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/opaque {N\2}@U\1@ : {E\3} := {E\4}/
 # an inductive block: the types &, each followed by its constructors $
-# what the exporter says about a type beyond its declaration (format 3.1:
-# isReflexive; 3.2: isK, hasLargeElim and others) is not read: Sedno finds
-# out for itself whatever it needs of it
+# isReflexive is not used.
 /^{"inductive":/{
 s/"isReflexive":[a-z]*,//g
 s/,"isReflexive":[a-z]*}/}/g
-s/"isImpredicative":[a-z]*,//g
-s/,"isImpredicative":[a-z]*}/}/g
-s/"isK":[a-z]*,//g
-s/,"isK":[a-z]*}/}/g
-s/"hasProjections":[a-z]*,//g
-s/,"hasProjections":[a-z]*}/}/g
-s/"hasEta":[a-z]*,//g
-s/,"hasEta":[a-z]*}/}/g
-s/"hasLargeElim":[a-z]*,//g
-s/,"hasLargeElim":[a-z]*}/}/g
 }
 /^{"inductive":/{
+# ?ILKPE before each type (impredicative, large, K, projections, eta)
+s/"hasEta":true,/hasEta=t,/g
+s/"hasEta":false,/hasEta=f,/g
+s/"hasLargeElim":true,/hasLargeElim=t,/g
+s/"hasLargeElim":false,/hasLargeElim=f,/g
+s/"hasProjections":true,/hasProjections=t,/g
+s/"hasProjections":false,/hasProjections=f,/g
+s/"isImpredicative":true,/isImpredicative=t,/g
+s/"isImpredicative":false,/isImpredicative=f,/g
+s/"isK":true,/isK=t,/g
+s/"isK":false,/isK=f,/g
+s/hasEta=\([tf]\),hasLargeElim=\([tf]\),hasProjections=\([tf]\),isImpredicative=\([tf]\),isK=\([tf]\),/?\4\2\5\3\1/g
+# Recursor k agrees with the type (K requires a singleton block).
+# A small recursor may not be supplied with computation rules.
+/,"types":\[.*?[tf]f[tf][tf][tf]/{
+/"rules":\[[^]]/s/.*/-- reduction rules without large elimination/
+}
+/,"types":\[.*?[tf][tf]t[tf][tf]/{
+/"k":false/s/.*/-- recursor missing K/
+}
+/,"types":\[.*?[tf][tf]f[tf][tf]/{
+/"k":true/s/.*/-- recursor marked K/
+}
 # each recursor Lean derived is checked against Sedno's: same NAME : TYPE
 # (kept after @O, one per  line break)
 s/,"recs":\[\(.*\)\],"types":\[\(.*\)\]}}$/,"types":[\2]}}@R\1/
@@ -466,7 +477,7 @@ s/@V@//g
 s/\(same {N[0-9]*}\) \({N[^:]*}\) :/\1.{\2} :/g
 s/@R//
 s/{"cidx":[0-9]*,"induct":\([0-9]*\),"levelParams":\[[0-9,]*\],"name":\([0-9]*\),"numFields":[0-9]*,"numParams":[0-9]*,"type":\([0-9]*\)},*/ $\1|{N\2}|{E\3}/g
-s/{"ctors":\[[0-9,]*\],"isRec":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]\{1,6\}\),"type":\([0-9]*\)},*/ \&\2|\1|<\4|\3|{N\2}|{E\5}/g
+s/{"ctors":\[[0-9,]*\],\(?[tf]\{5\}\)\{0,1\}"isRec":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]\{1,6\}\),"type":\([0-9]*\)},*/ \&\3|\2|<\5|\4|{N\3}|\1{E\6}/g
 s/^{"inductive":{"ctors":\[\(.*\)\],"types":\[\(.*\)\]}}\(.*\)$/@C\1@T\2@O\3/
 # nested types are not supported
 /@T.*&[0-9]*|[0-9,]*|<[0-9]*|[1-9]/{
@@ -496,6 +507,7 @@ t ictor
 s/@T *&\([0-9]*\)|[0-9,]*|<[0-9]*|[0-9]*|\([^ @]*\)|\([^ @]*\)\(.*\)@I[0-9]*\(.*\)\{0,1\}$/@T\4 with \2 : \3@I\1\5/
 t ictor
 s/^@C *@T *@O \(.*\)@I[0-9]*/\1/
+s/\(?[tf]\{5\}\){E/\1 {E/g
 }
 /@U/{
 :lp

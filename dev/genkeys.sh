@@ -6,7 +6,7 @@
 # and arrays are passed over; then each known key is its place in the order
 # (two digits), neighbours out of order change places, and all is put back.
 export LC_ALL=C
-keys='all app arg axiom binderInfo body bvar cidx const ctor ctors def exporter fn forallE format githash hints i idx ie il imax in induct inductive isRec isReflexive isUnsafe k kind lam lean letE levelParams max meta name natVal nfields nondep num numFields numIndices numMinors numMotives numNested numParams opaque param pre proj quot recs regular rhs rules safety sort str strVal struct succ thm type typeName types us value version'
+keys='all app arg axiom binderInfo body bvar cidx const ctor ctors def exporter fn forallE format githash hasEta hasLargeElim hasProjections hints i idx ie il imax in induct inductive isImpredicative isK isRec isReflexive isUnsafe k kind lam lean letE levelParams max meta name natVal nfields nondep num numFields numIndices numMinors numMotives numNested numParams opaque param pre proj quot recs regular rhs rules safety sort str strVal struct succ thm type typeName types us value version'
 b() { printf "\\$1"; }
 A=$(b 001); B=$(b 002)
 set -- 004 005 006 007 010 013 014; O=; for x; do O="$O$(b $x)"; done

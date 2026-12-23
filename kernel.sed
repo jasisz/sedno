@@ -9,6 +9,8 @@
 #            {r N|C|RHS} iota rule, {x @i|T} free variable of the local context,
 #            {S I|C|NP|NF} I is structure-like (one constructor C, no indices,
 #            not recursive; NP and NF: one '(A ' per parameter / field),
+#            {B I|ILKPE} checked export flags: impredicative, large,
+#            K, projections, eta. Absent for a legacy declaration.
 #            {K N|I|C} recursor N of I has K-like reduction (C has no fields).
 #            {E N|I|C|NF} recursor N of the structure-like I (constructor C,
 #            NF as in {S}) whose sort is not written 0: a major premise that
@@ -2781,6 +2783,8 @@ t top
 s/^=[^;]*;w2|[^|;]*|\([^|;]*\)|/en|\1;&/
 t top
 :g6
+s/^F[^;]*{B [^|}]*|[tf][tf][tf]f[tf]}[^;]*;=\([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/=\2(J \3 \4 \1\5;/
+t top
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/w3|\3\8|\6|\7|\9;/
 t top
 # (one constructor without {S}: as Lean's reduce_proj, which asks for no more)
@@ -3454,6 +3458,12 @@ t top
 s/^=[^;]*;y2|\([^|;]*\)|/en|\1;&/
 t top
 :g10
+s/^F[^;]*{B [^|}]*|[tf][tf][tf]f[tf]}[^;]*;=[^;]*;y2|.*/REJECT: projections disabled for this type/
+t top
+# A flagged type with projections is predicative. Its field sort
+# constraints already ensure there is no data field in a Prop instance.
+s/^\(F[^;]*{B [^|}]*|[tf][tf][tf]t[tf]}[^;]*;=[^;]*;y2|[^;]*|\)P;/\1N;/
+t top
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/y3|\2|\6|\3|\7|\1|\8;/
 t top
 # one constructor but no {S} (a type of a mutual or recursive block): Lean's
@@ -3797,6 +3807,14 @@ t top
 #   {_6 AUX|I.rec_K|J's parameter spine|J LEVELS|As}   {_8 items}  new items
 # vC|DONE|TODO;  walks the constructors; vw|OUT|IN;  walks one constructor
 # type (parameters opened) from the left, as Lean's replace does.
+# Move the flags out of the term before expanding the nodes. IL is
+# common to the block. The file-wide format check is in flags.sed.
+/{_B /!s/^\(dcl|inductive|[^;]*&[^ ]* ?\([tf][tf]\)[tf][tf][tf] .*\)$/\1{_B \2}/
+t top
+s/^\(dcl|inductive|[^;]*&\([^ ]*\) \)?\(\([tf][tf]\)[tf][tf][tf]\) \(.*{_B \4}.*\)$/\1\5{_F \2|\3}/
+t top
+s/^dcl|inductive|[^;]*&[^ ]* ?.*/REJECT: mutual types disagree on impredicativity or large elimination/
+t top
 s/^dN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|#\(i*\);\(.*\)$/vm|\3|;vA|\1|\2|\3|#\4;\5{_5 0}{_o \3}/
 t top
 s/^vm|&\([^ ]*\) [^&$|;]*\([^|;]*\)|\([^;]*\);/vm|\2|\3\1 ;/
@@ -3937,6 +3955,17 @@ t top
 s/^F[^;]*;v2;.*/REJECT: the recursor of a nested inductive type is already declared/
 t top
 s/^F[^;]*{i [^|}]*|[^|}]*|m}[^;]*;vL|.*/REJECT: a nested occurrence of a mutual inductive type is not supported/
+t top
+# In the enlarged block an auxiliary type has the container's K and
+# projections. K is impossible (at least two types), and projections,
+# already checked for shape, must still be predicative. It has no eta.
+s/^F[^;]*{B [^|}]*|[tf][tf]t[tf][tf]}[^;]*;vL|.*/REJECT: nested type with K in a mutual block/
+t top
+s/^F[^;]*{B [^|}]*|[tf][tf][tf]t[tf]}[^;]*;vL|.*{_B t.}.*/REJECT: nested projections in an impredicative block/
+t top
+# Even a large auxiliary recursor cannot reduce if its restored major
+# belongs to a small container. Remember the final recursor name.
+s/^F\([^;]*\){B [^|}]*|[tf]f[tf][tf][tf]}\([^;]*;vL|\([^|;]*\)|.*{_6 \3|\([^|}]*\)|.*\)$/F\1\2{_D \4}/
 t top
 s/^F[^;]*{a \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|}[^;]*;vL|\([^|;]*\)|\1\([^|;]*\)|\([^|;]*\);\(.*\){_0 \([^}]*\)}/ui|\2|\5|\3;vP|\6;vQ|\&\4;vR|\4|\1|\5|\6;\7{_0 \8\4 }/
 t top
@@ -4120,7 +4149,8 @@ s/^rs|.*/REJECT: wrong number of indices/
 t top
 :g13
 # each field f : F.  F's sort must fit under the result level (unless the
-# types are propositions); a field in Prop is noted; then positivity
+# type is impredicative, or an unflagged Prop). Check for syntactic
+# recursion before whnf when eta is requested, then check positivity.
 #@G 14
 /^[=F]/!{
 /^[fhpq]/!b g14
@@ -4130,6 +4160,8 @@ t top
 }
 /^F/b g14
 #@g 14
+/{_F [^|}]*|....t}/s/^fl|\([^|;]*\)|\(@[0-9]*\) \([^|;]*\);\(.*{_N \([^}]*\)}.*{x \2|\([^}]*\)}.*\)$/oc|\5|\6;ty|\6;fu|\2;po|\2||\6;fl|\1|\3;\4/
+t top
 s/^fl|\([^|;]*\)|\(@[0-9]*\) \([^|;]*\);\(.*{x \2|\([^}]*\)}.*\)$/ty|\5;fu|\2;po|\2||\5;fl|\1|\3;\4/
 t top
 s/^fl|[^|;]*|;//
@@ -4140,7 +4172,9 @@ s/^=!\([^ |;]*\) ;fv|\([^|;]*\);/az|\1;fw|\2|\1;/
 t top
 s/^=Z;fw|\([^|;]*\)|[^|;]*;\(.*\)$/\2{_z \1}/
 t top
-s/^=N;fw|[^|;]*|[^|;]*;\(.*{_u 0}.*\)$/\1/
+s/^=N;fw|[^|;]*|[^|;]*;\(.*{_B t.}.*\)$/\1/
+t top
+/{_B /!s/^=N;fw|[^|;]*|[^|;]*;\(.*{_u 0}.*\)$/\1/
 t top
 s/^=N;fw|[^|;]*|\([^|;]*\);\(.*{_u \([^}]*\)}.*\)$/le|\1|\3;\2/
 t top
@@ -4171,6 +4205,60 @@ t top
 s/^=[^;]*;pq|.*/REJECT: non-positive occurrence of an inductive type/
 t top
 
+# A flagged block. az asks whether the sort is always Prop (for I
+# and K), nz whether it can ever be Prop (for L). The constructor and
+# index lists here are those just checked, including auxiliary types.
+s/^qe;\(.*{_B ..}.*{_u \([^}]*\)}.*\)$/az|\2;qU;nz|\2;qL;qB;\1/
+t top
+s/^=N;qU;.*{_B t..*/REJECT: an impredicative type must live in Prop/
+t top
+s/^=N;qU;.*{_F [^|}]*|..t.*/REJECT: K requires a proposition/
+t top
+s/^=[NZ];qU;//
+t top
+s/^=[NZ];qL;.*{_B tt}.*/REJECT: large elimination for an impredicative type/
+t top
+s/^=[NZ];qL;\(.*{_B .f}.*\)$/\1{_E S}/
+t top
+s/^=Z;qL;.*{_y .*{_y .*/REJECT: large elimination for a mutual block that may live in Prop/
+t top
+s/^=Z;qL;.*{_c .*{_c .*/REJECT: large elimination with multiple constructors in possible Prop/
+t top
+/{_F [^|}]*|..f.f}/s/^=Z;qL;.*{_c .*/REJECT: large elimination requires eta or K in possible Prop/
+t top
+s/^=[NZ];qL;\(.*\)$/\1{_E L}/
+t top
+# Each claim is optional. Only checked claims become environment entries.
+s/^qB;\(.*\){_F \([^}]*\)}\(.*\)$/qF|\2;qB;\1\3{_b \2}/
+t top
+s/^qB;//
+t top
+s/^qF|\([^|;]*\)|..t\(..\);.*{_y .*{_y .*/REJECT: K in a mutual block/
+t top
+s/^qF|[^|;]*|..t..;.*{_c .*{_c .*/REJECT: K with multiple constructors/
+t top
+s/^qF|\([^|;]*\)|\(..\)t\(..\);\(.*{_c \([^|}]*\)|\1||.*\)$/qF|\1|\2f\3;\4{_K \1.rec|\1|\5}/
+t top
+s/^qF|[^|;]*|..t..;.*/REJECT: K requires a single constructor without fields/
+t top
+s/^qF|[^|;]*|...ft;.*/REJECT: eta requires projections/
+t top
+s/^qF|[^|;]*|t..t.;.*/REJECT: projections of an impredicative type/
+t top
+s/^qF|[^|;]*|....t;.*{_r .*/REJECT: eta for a recursive block/
+t top
+s/^qF|[^|;]*|...ff;//
+t top
+s/^qF|\([^|;]*\)|...t.;.*{_c [^|}]*|\1|.*{_c [^|}]*|\1|.*/REJECT: projections require a single constructor/
+t top
+s/^qF|\([^|;]*\)|...tf;\(.*{_y \1|}.*{_c [^|}]*|\1|.*\)$/\2/
+t top
+s/^qF|\([^|;]*\)|...tt;\(.*{_p \([^}]*\)}.*{_y \1|}.*{_c \([^|}]*\)|\1|\([^|}]*\)|.*\)$/ap||\3||;kv|\5;ku|\1|\4;\2/
+t top
+s/^qF|.*/REJECT: projections require one constructor and no indices/
+t top
+
+# Unflagged blocks retain the old inference rules.
 # elimination: into any sort if the result level is never zero; else only
 # into Prop, unless there is a single type with no constructor, or with one
 # whose every field is in Prop or is itself one of its result indices
@@ -4322,6 +4410,8 @@ t top
 
 # flags: K-like (one type in Prop, one constructor, no fields) and
 # structure-like (one type, one constructor, no indices, not recursive)
+/{_B /s/^ks;//
+t top
 s/^ks;\(.*{_y .*{_y .*\)$/\1/
 t top
 s/^ks;\(.*{_c .*{_c .*\)$/\1/
@@ -4355,6 +4445,16 @@ s/^kC|\([^|;]*\)|\$\([^ ]*\) \([^&$|;]*\)\([^|;]*\)|\([^&;]*\)&\([^;]*\);\(.*{_s
 t top
 s/^kC|[^|;]*||\([^&;]*\)&\([^;]*\);/kE|\1\2;/
 t top
+# Export the claims only after the whole block passed. Multiple types
+# can have eta. An E rule expands the major only for large elimination.
+s/^kE|\([^;]*\);\(.*\){_b \([^}]*\)}\(.*\)$/kE|\1{B \3};\2\4/
+t top
+s/^kE|\([^;]*\);\(.*{_B .t}.*\){_S \(\([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)\)}\(.*\)$/kE|\1{S \3}{E \4.rec|\4|\5|\6};\2\7/
+t top
+s/^kE|\([^;]*\);\(.*{_B .f}.*\){_S \([^}]*|[^}]*\)}\(.*\)$/kE|\1{S \3};\2\4/
+t top
+/{_B /s/^kE|/kF|/
+t top
 # (a structure whose sort is not written 0: {E}, its recursor reduces on a
 # major premise that is not a constructor, by eta; with a sort that may be
 # 0, as PUnit's, the major premise's type is asked each time)
@@ -4373,7 +4473,7 @@ t top
 # {_9}, {_v}); the entries are written back on a line half as long)
 /^v8|/{
 /{_5 [1-9]/{
-s/{_[^1-9v}][^}]*}//g
+s/{_[^1-9vBD}][^}]*}//g
 s/{x [^}]*}//g
 }
 }
@@ -4478,6 +4578,12 @@ t top
 /{_5 [1-9]/s/^vf|[^;]*{a \([^|}]*\)|[^;]*{a \1|.*/REJECT: \1 is declared twice/
 t top
 s/^\(vf|[^;]*{i [^|}]*|[^|}]*|\)\(}[^;]*;.*{_1}\)/\1m\2/
+t top
+# Keep the recursor type, but no reduction (including K) when the
+# flagged block eliminates only into Prop. Restore auxiliary names first.
+/{_B .f}/s/^\(vf|[^;]*\){[RrK] [^}]*}/\1/
+t top
+s/^\(vf|[^;]*\){[Rr] \([^|}]*\)|[^}]*}\([^;]*;.*{_D \2}\)/\1\3/
 t top
 s/^vf|/ok|/
 t top

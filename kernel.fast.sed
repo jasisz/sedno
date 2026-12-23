@@ -9,6 +9,8 @@
 #            {r N|C|RHS} iota rule, {x @i|T} free variable of the local context,
 #            {S I|C|NP|NF} I is structure-like (one constructor C, no indices,
 #            not recursive; NP and NF: one '(A ' per parameter / field),
+#            {B I|ILKPE} checked export flags: impredicative, large,
+#            K, projections, eta. Absent for a legacy declaration.
 #            {K N|I|C} recursor N of I has K-like reduction (C has no fields).
 #            {E N|I|C|NF} recursor N of the structure-like I (constructor C,
 #            NF as in {S}) whose sort is not written 0: a major premise that
@@ -6528,6 +6530,8 @@ s/~F[^;]*{E \([^|}]*\)|\([^}]*\)}[^;]*;=\([^;]*\);id|\1\([:|]\)/~ti|\3;kp|\2|\3;
 t top
 s/~F[^;]*;=[^;]*;id|[^;]*|\([^|;]*\);/~=\1;/
 t Dtopr
+s/~F[^;]*{B [^|}]*|[tf][tf][tf]f[tf]}[^;]*;=\([^|;]*\);w2|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/~=\2(J \3 \4 \1\5;/
+t top
 s/~F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/~w3|\3\8|\6|\7|\9;/
 t top
 /~F[^;]*{j \([^|}]*\)|[^;]*{j \1|/!s/~F[^;]*{j \([^|}]*\)|\([^|}]*\)}[^;]*{i \1|\([^|}]*\)|[^;]*;=\((A \)*\2\(:[^ |;]*\)* \([^|;]*\);w2|\([^|;]*\)|\1|\([^|;]*\)|\([^|;]*\);/~w3|\3\8|\6|\7|\9;/
@@ -6541,6 +6545,10 @@ t top
 s/~F[^;]*;=[^;]*;xc|\([^|;]*\)|\([^|;]*\);/~X|`\1` and `\2` are not definitionally equal;/
 t Dtop
 s/~F[^;]*;S[A-G][|;]/~X|a String literal the long way;/
+t top
+s/~F[^;]*{B [^|}]*|[tf][tf][tf]f[tf]}[^;]*;=[^;]*;y2|.*/~REJECT: projections disabled for this type/
+t top
+s/~\(F[^;]*{B [^|}]*|[tf][tf][tf]t[tf]}[^;]*;=[^;]*;y2|[^;]*|\)P;/~\1N;/
 t top
 s/~F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|[^;]*;=\(\((A \)*\)\1\(:[^ |;]*\)* \([^|;]*\);y2|\1|\([^;]*\);/~y3|\2|\6|\3|\7|\1|\8;/
 t top

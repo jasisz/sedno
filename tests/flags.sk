@@ -1,0 +1,19 @@
+-- ?ILKPE = impredicative, large, K, projections, eta
+--expect accept
+inductive Small 0 : ?fffff (sort 1) | Small.mk : (pi Nat Small)
+--expect reject
+def projectSmall : (pi Small Nat) := (lam Small (proj Small 0 #0))
+--expect accept
+inductive Pairish.{u} 0 : ?ftftt (sort u) | Pairish.mk : (const Pairish u)
+--expect reject
+inductive BadLarge.{u} 0 : ?ftftf (sort u) | BadLarge.mk : (const BadLarge u)
+--expect reject
+inductive BadK 0 : ?fftff (sort 0) | BadK.mk : (pi Small BadK)
+--expect reject
+inductive BigField 0 : ?fffff (sort 0) | BigField.mk : (pi Nat BigField)
+--expect accept
+inductive Hidden 0 : ?tffff (sort 0) | Hidden.mk : (pi Nat Hidden)
+--expect reject
+inductive BadEta 0 : ?ftftt (sort 1) | BadEta.mk : (pi BadEta BadEta)
+--expect reject
+inductive Mix 0 : ?fffff (sort 1) with Mix2 : ?ftfff (sort 1)
