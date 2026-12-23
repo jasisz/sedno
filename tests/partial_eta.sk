@@ -1,0 +1,12 @@
+-- A proof argument is unique. Applying both functions to a fresh proof
+-- exposes a full constructor on one side and its first projection.
+--expect accept
+inductive OneProof 0 : ?fttff (sort 0) | OneProof.mk : OneProof
+--expect accept
+inductive WithProof 0 : ?ftftt (sort 1) | WithProof.mk : (pi Nat (pi OneProof WithProof))
+--expect accept
+theorem partialCtor : (pi (pi OneProof WithProof) (app (app (app (const Eq 1) (pi OneProof WithProof)) (app WithProof.mk (proj WithProof 0 (app #0 OneProof.mk)))) #0)) := (lam (pi OneProof WithProof) (app (app (const Eq.refl 1) (pi OneProof WithProof)) #0))
+--expect accept
+theorem partialK : (pi (pi OneProof Nat) (app (app (app (const Eq 1) (pi OneProof Nat)) (app (app (const OneProof.rec 1) (lam OneProof Nat)) (app #0 OneProof.mk))) #0)) := (lam (pi OneProof Nat) (app (app (const Eq.refl 1) (pi OneProof Nat)) #0))
+--expect accept
+theorem partialRec : (pi (pi WithProof Nat) (app (app (app (const Eq 1) (pi WithProof Nat)) (app (app (const WithProof.rec 1) (lam WithProof Nat)) (lam Nat (lam OneProof (app #2 (app (app WithProof.mk #1) #0)))))) #0)) := (lam (pi WithProof Nat) (app (app (const Eq.refl 1) (pi WithProof Nat)) #0))

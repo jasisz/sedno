@@ -12,6 +12,8 @@
 #            {B I|ILKPE} checked export flags: impredicative, large,
 #            K, projections, eta. Absent for a legacy declaration.
 #            {K N|I|C} recursor N of I has K-like reduction (C has no fields).
+#            {H N|I|C|NF} a flagged structure recursor eliminating
+#            into all sorts. Expand before reducing its major premise.
 #            {E N|I|C|NF} recursor N of the structure-like I (constructor C,
 #            NF as in {S}) whose sort is not written 0: a major premise that
 #            is no constructor is expanded.
@@ -2651,6 +2653,10 @@ t top
 # a constant at the head: its entries F..; then iota (R), delta (d), or stuck
 s/^\(w[hD]|\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\([: ]\)/en|\3;\1\3\4/
 t top
+# A + before R in ia/ib/ic asks for the major's type before whnf.
+# Keep the ordinary iota path (including compact id frames) unchanged.
+/^F[^;]*{[HK] [^;]*;wh|/s/^F[^;]*{R \([^|}]*\)|\([^|}]*\)|[^;]*;wh|\(\((A \)*\)\1\(:[^ |;]*\)* \([^;]*\);/ia|\3|\2|+\1\5||\6|\3\1\5 \6;/
+t top
 s/^F[^;]*{R \([^|}]*\)|\([^|}]*\)|[^;]*;wh|\(\((A \)*\)\1\(:[^ |;]*\)* \([^;]*\);/ia|\3|\2|\1\5||\6|\3\1\5 \6;/
 t top
 s/^F[^;]*{d \([^|}]*\)|[^;]*;w[hD]|\(\((A \)*\1[: ][^;]*\);nd;/=\2;/
@@ -2680,6 +2686,29 @@ s/^ia|(A \([^|]*\)||\([^|]*\)|\([^|]*\)|\([^|;]*\)|\([^|;]*\);/sc|sp|n||||\4;ic|
 t top
 # too few arguments: stuck
 s/^ia|[^;]*|\([^|;]*\);/=\1;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);ic|\([^|;]*\)|+\(\([^:|;]*\)[^|;]*\)|\([^|;]*\)|\([^|;]*\);/en|\5;iE|\1;id|\4|\3|\6|\2|\7;/
+t top
+# K can replace a proof only at the type of the constructor. On
+# failure continue with ordinary reduction of the original major.
+s/^F[^;]*{R \([^|}]*\)|[^|}]*|\([^}]*\)}[^;]*{K \1|\([^|}]*\)|\([^}]*\)}[^;]*;iE|\([^;]*\);/ti|\5;k1|\3|\4|\2;!K|kn|\5;/
+t top
+s/^F[^;]*{H [^|}]*|\([^}]*\)}[^;]*;iE|\([^;]*\);/iM|\2|\1;/
+t top
+s/^F[^;]*;iE|/wh|/
+t top
+# Expose the head only. Literals and visible constructor applications
+# follow their ordinary rules. Otherwise form C params (proj 0 M) ...
+# from the type of M, even in Prop. Never ask for the whnf of M here.
+s/^iM|\(\((A \)*\)\([$[-][^ |;]* \)\([^|;]*\)|/ex|\3;iN|\1|\4|/
+t top
+s/^=\([^|;]*\);iN|\([^|;]*\)|\([^|;]*\)|/iM|\2\1\3|/
+t top
+s/^iM|\([+"]\([^|;]*\)\)|[^;]*;/wh|\1;/
+t top
+s/^iM|\(\((A \)*\)\([^ |;:]*\)\([: ][^|;]*\)|[^|;]*|\3|[^;]*;/=\1\3\4;/
+t top
+s/^iM|\([^|;]*\)|\([^;]*\);/ti|\1;kM|\2|\1;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);ic|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/wh|\1;id|\4|\3|\5|\2|\6;/
 t top
@@ -2751,9 +2780,7 @@ t top
 :g5
 s/^F[^;]*{r \([^|}]*\)|\([^|}]*\)|\([^}]*\)}[^;]*;=\(\((A \)*\)\2\(:[^ |;]*\)* \([^|;]*\);id|\1\(:[^|;]*\)*|/ie|\4|\7|\3|\8;id|\1\8|/
 t top
-s/^F[^;]*{R \([^|}]*\)|[^|}]*|\([^}]*\)}[^;]*{K \1|\([^|}]*\)|\([^}]*\)}[^;]*;=\([^;]*\);id|\1\([^;]*\);/ti|\5;k1|\3|\4|\2;!K|kn;id|\1\6;/
-t top
-# Structure eta on the major premise (Lean's to_cnstr_when_structure): R is
+# Legacy structure eta on the major premise (Lean's to_cnstr_when_structure): R is
 # the recursor of a structure-like I with the constructor C, and the major
 # premise M in whnf is not a constructor.  If M's type in whnf is I
 # applied to the parameters and that type is not a proposition (its sort is
@@ -2799,9 +2826,15 @@ s/^k3||[^|;]*|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ap||\3|\2|\1;k5|\4;/
 t top
 s/^=\([^|;]*\);k5|\([^|;]*\);/ti|\1;k6|\1|\2;/
 t top
-s/^=\([^|;]*\);k6|\([^|;]*\)|\([^|;]*\);!K|kn;/eq|\1|\3;!K|kn;=\2;/
+s/^=\([^|;]*\);k6|\([^|;]*\)|\([^|;]*\);!K|kn|\([^|;]*\);/eq|\1|\3;!K|kn|\4;=\2;/
 t top
-s/^kn;\(=[^;]*;\)\{0,1\}id|[^;]*|\([^|;]*\);/=\2;/
+s/^kn|\([^|;]*\);\(=[^;]*;\)\{0,1\}id|/wh|\1;id|/
+t top
+s/^=\([^|;]*\);kM|/wh|\1;kN|/
+t top
+s/^=\(\((A \)*\)\([^ |;:]*\)\(\(:[^ |;]*\)*\) \([^|;]*\);kN|\3|/=N;ko|\1|\4 \6|\3|/
+t top
+s/^=[^;]*;kN|[^;]*;id|[^;]*|\([^|;]*\);/=\1;/
 t top
 s/^=\([^|;]*\);kp|/wh|\1;kq|/
 t top
@@ -3236,7 +3269,12 @@ s/^=\([^|;]*\)|\([^|;]*\);eA|\([^|;]*\);/sc|sp|n||||\3;eB|\1|\2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);eB|\([^|;]*\)|\([^|;]*\);/eQ|\4|\2;eS|\3|\1;/
 t top
-s/^eS|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;/
+# Do not eta-expand the heads again after peeling off applications.
+# The pending xs attempts eta on the whole application. Otherwise
+# peeling off the fresh argument undoes exactly the step made by xR.
+s/^eS|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;eH;/
+t top
+s/^eH;//
 t top
 s/^eQ|\([^|;]*\)|\1;//
 t top
@@ -3299,6 +3337,10 @@ t top
 # T must have S's type and each field i must equal (J I %i T)
 s/^xp|\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\([^|;]*\)|/en|\3;&/
 t top
+# A structure or K recursor missing its major. Count only the
+# arguments before the major, including its indices.
+/^F[^;]*{[EHK] [^;]*;xp|/s/^F[^;]*{R [^|}]*|\([^|}]*\)|[^;]*;xp|/xR|\1(A |/
+t top
 # (not when T is an application of the same constructor: its projections
 # are its arguments, and those were compared pair by pair just before)
 s/^F[^;]*{S [^|}]*|\([^|}]*\)|[^;]*;xp|\(\((A \)*\1[: ][^|;]*|\((A \)*\1[: ][^|;]*\);/xa|\2;/
@@ -3311,6 +3353,8 @@ s/^xp|/xq|/
 t top
 s/^xq|\([^|;]*\)|\(\((A \)*\)\([^ (!#@|;:$[&+"%?-][^ |;:]*\)\([^|;]*\);/en|\4;&/
 t top
+/^F[^;]*{[EHK] [^;]*;xq|/s/^F[^;]*{R [^|}]*|\([^|}]*\)|[^;]*;xq|\([^|;]*\)|\([^|;]*\);/xR|\1(A |\3|\2;/
+t top
 s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|\([^}]*\)}[^;]*;xq|\([^|;]*\)|\(\((A \)*\)\2\([: ][^|;]*\);/xt|\3\4|\6\2\8|\5|\1|\3;/
 t top
 s/^F[^;]*;xq|/xa|/
@@ -3320,7 +3364,30 @@ t top
 # xt|RUNS|S|T|I|NP;  only when C has all its arguments (RUNS of them)
 s/^xt|\([^|;]*\)|\1\([^ (!#@|;:][^ |;:]*\)\(:[^ |;]*\)* \([^|;]*\)|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/ti|\1\2\3 \4;xu|\5;xv|\7|\4|\5|\6|%;/
 t top
-s/^xt|[^|;]*|\([^|;]*\)|\([^|;]*\)|[^;]*;/xa|\1|\2;/
+s/^xt|\([^|;]*\)|\([^|;]*\)|\([^|;]*\)|[^;]*;/xR|\1|\2|\3;/
+t top
+# xR|arity|S|T; fully applied (or over-applied) is not partial.
+# Compare the two domains before using ed to apply both closed
+# terms to the same fresh variable. Each step fills one argument.
+s/^xR|[^;]*;eH;/X|different heads of applications;/
+t top
+s/^xR|\([^|;]*\)|\1\([^|;]*\)|\([^|;]*\);/xa|\1\2|\3;/
+t top
+s/^xR|[^|;]*|\([^|;]*\)|\([^|;]*\);/ti|\1;xD|\1|\2;/
+t top
+s/^=\([^|;]*\);xD|/wh|\1;xE|/
+t top
+s/^=(P \([^|;]*\);xE|/sc|sp|n||||\1;xF|/
+t top
+s/^=\([^|;]*\)|[^;]*;xF|\([^|;]*\)|\([^|;]*\);/ti|\3;xK|\1|\2|\3;/
+t top
+s/^=\([^|;]*\);xK|/wh|\1;xM|/
+t top
+s/^=(P \([^|;]*\);xM|/sc|sp|n||||\1;xN|/
+t top
+s/^=\([^|;]*\)|[^;]*;xN|\([^|;]*\)|\([^|;]*\)|\([^|;]*\);/eq|\1|\2;ed|(A \3# |(A \4# |\2;/
+t top
+s/^=[^;]*;x[EM]|[^;]*;/X|eta requires two function types;/
 t top
 s/^=\([^|;]*\);xu|\([^|;]*\);/ti|\2;xw|\1;/
 t top
@@ -4017,6 +4084,10 @@ s/^F[^;]*{B [^|}]*|[tf][tf]t[tf][tf]}[^;]*;vL|.*/REJECT: nested type with K in a
 t top
 s/^F[^;]*{B [^|}]*|[tf][tf][tf]t[tf]}[^;]*;vL|.*{_B t.}.*/REJECT: nested projections in an impredicative block/
 t top
+# After restoration the major is J As, so expansion uses J's eta,
+# constructor and fields, with the auxiliary recursor's final name.
+s/^F\([^;]*\){S \([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)}\([^;]*;vL|\([^|;]*\)|.*{_B .t}.*{_6 \6|\([^|}]*\)|.*\)$/F\1\5{_h \7|\2|\3|\4}/
+t top
 # Even a large auxiliary recursor cannot reduce if its restored major
 # belongs to a small container. Remember the final recursor name.
 s/^F\([^;]*\){B [^|}]*|[tf]f[tf][tf][tf]}\([^;]*;vL|\([^|;]*\)|.*{_6 \3|\([^|}]*\)|.*\)$/F\1\2{_D \4}/
@@ -4503,7 +4574,7 @@ t top
 # can have eta. An E rule expands the major only for large elimination.
 s/^kE|\([^;]*\);\(.*\){_b \([^}]*\)}\(.*\)$/kE|\1{B \3};\2\4/
 t top
-s/^kE|\([^;]*\);\(.*{_B .t}.*\){_S \(\([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)\)}\(.*\)$/kE|\1{S \3}{E \4.rec|\4|\5|\6};\2\7/
+s/^kE|\([^;]*\);\(.*{_B .t}.*\){_S \(\([^|}]*\)|\([^|}]*\)|[^|}]*|\([^}]*\)\)}\(.*\)$/kE|\1{S \3}{H \4.rec|\4|\5|\6};\2\7/
 t top
 s/^kE|\([^;]*\);\(.*{_B .f}.*\){_S \([^}]*|[^}]*\)}\(.*\)$/kE|\1{S \3};\2\4/
 t top
@@ -4527,7 +4598,7 @@ t top
 # {_9}, {_v}); the entries are written back on a line half as long)
 /^v8|/{
 /{_5 [1-9]/{
-s/{_[^1-9vBD}][^}]*}//g
+s/{_[^1-9vBDh}][^}]*}//g
 s/{x [^}]*}//g
 }
 }
@@ -4633,11 +4704,13 @@ t top
 t top
 s/^\(vf|[^;]*{i [^|}]*|[^|}]*|\)\(}[^;]*;.*{_1}\)/\1m\2/
 t top
+s/^vf|\([^;]*\);\(.*\){_h \([^}]*\)}/vf|\1{H \3};\2/
+t top
 # Keep the recursor type, but no reduction (including K) when the
 # flagged block eliminates only into Prop. Restore auxiliary names first.
 /{_B .f}/s/^\(vf|[^;]*\){[RrK] [^}]*}/\1/
 t top
-s/^\(vf|[^;]*\){[Rr] \([^|}]*\)|[^}]*}\([^;]*;.*{_D \2}\)/\1\3/
+s/^\(vf|[^;]*\){[RrH] \([^|}]*\)|[^}]*}\([^;]*;.*{_D \2}\)/\1\3/
 t top
 s/^vf|/ok|/
 t top
