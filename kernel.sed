@@ -1997,7 +1997,8 @@ t top
 s/^le|\([^|;]*\)|\([^;]*\);/X|universe level constraint fails, \1 <= \2;/
 t top
 # lq|:A1:A2|:B1:B2;  equal level lists
-s/^lq|:\([^:|]*\)\([^|]*\)|:\([^:|]*\)\([^|;]*\);/le|\1|\3;le|\3|\1;lq|\2|\4;/
+# Stop at the frame boundary even if the next frame has no fields.
+s/^lq|:\([^:|;]*\)\([^|;]*\)|:\([^:|;]*\)\([^|;]*\);/le|\1|\3;le|\3|\1;lq|\2|\4;/
 t top
 s/^lq||;//
 t top

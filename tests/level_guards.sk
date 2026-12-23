@@ -13,3 +13,6 @@ def higher.{u} : (pi (sort (imax 2 u)) (sort u)) := (lam (sort (imax 2 u)) #0)
 -- Consecutive guards on one atom contribute no extra deciding names.
 --expect reject
 def nestedZero.{u v} : (pi (sort (imax u (imax 0 (imax (imax v u) v)))) (sort 0)) := (lam (sort 0) #0)
+-- Comparing heads underneath an application leaves an eH frame.
+--expect accept
+theorem headLevels : (pi (sort 0) (pi #0 (app (app (app (const Eq (imax 1 0)) #1) #0) #0))) := (lam (sort 0) (lam #0 (app (app (const Eq.refl 0) #1) #0)))
