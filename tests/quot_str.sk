@@ -57,3 +57,14 @@ theorem quot_lift_no_proof : (app (app (app (const Eq 1) Nat) (app (app (app (ap
 theorem str_brace : (app (app (app (const Eq 1) String) (str "\o\c")) (app String.ofList (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 123))) (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 125))) (app (const List.nil 0) Char))))) := (app (app (const Eq.refl 1) String) (str "\o\c"))
 --expect reject
 theorem str_brace_bad : (app (app (app (const Eq 1) String) (str "\o\c")) (app String.ofList (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 125))) (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 123))) (app (const List.nil 0) Char))))) := (app (app (const Eq.refl 1) String) (str "\o\c"))
+
+--expect accept
+theorem str_nul : (app (app (app (const Eq 1) String) (str "\u0000")) (app String.ofList (app (app (app (const List.cons 0) Char) (app Char.ofNat (lit 0))) (app (const List.nil 0) Char)))) := (app (app (const Eq.refl 1) String) (str "\u0000"))
+--expect reject
+theorem str_nul_suffix : (app (app (app (const Eq 1) String) (str "a\u0000b")) (str "a")) := (app (app (const Eq.refl 1) String) (str "a\u0000b"))
+--expect accept
+theorem str_escaped : (app (app (app (const Eq 1) String) (str "\u00e9\u20AC\ud83d\ude00")) (str "é€😀")) := (app (app (const Eq.refl 1) String) (str "\u00e9\u20AC\ud83d\ude00"))
+--expect accept
+theorem str_short : (app (app (app (const Eq 1) String) (str "\"\\\/\b\f\n\r\t")) (str "\u0022\u005C/\u0008\u000C\u000a\u000d\u0009")) := (app (app (const Eq.refl 1) String) (str "\"\\\/\b\f\n\r\t"))
+--expect reject
+theorem str_backslash : (app (app (app (const Eq 1) String) (str "\\u0041")) (str "A")) := (app (app (const Eq.refl 1) String) (str "\\u0041"))

@@ -11,6 +11,96 @@ s/@S\([0-9u,.]*\):\\"/@S\1.34:/
 t str
 s/@S\([0-9u,.]*\):\\\\/@S\1.92:/
 t str
+s/@S\([0-9u,.]*\):\\\//@S\1.47:/
+t str
+s/@S\([0-9u,.]*\):\\b/@S\1.8:/
+t str
+s/@S\([0-9u,.]*\):\\f/@S\1.12:/
+t str
+s/@S\([0-9u,.]*\):\\r/@S\1.13:/
+t str
+# JSON \u escapes. Translate only at the cursor (after escaped backslashes).
+# Lay out the bits of one code unit or a high/low pair. The two markers
+# cannot be literal characters in a JSON string.
+s/@S\([0-9u,.]*\):\\u\([dD][89aAbB][0-9a-fA-F]\{2\}\)\\u\([dD][c-fC-F][0-9a-fA-F]\{2\}\)/@S\1:\2\3/
+//!s/@S\([0-9u,.]*\):\\u\([0-9a-fA-F]\{4\}\)/@S\1:\2/
+//{
+:hex
+s/0/0000/
+t hex
+s/1/0001/
+t hex
+s/2/0010/
+t hex
+s/3/0011/
+t hex
+s/4/0100/
+t hex
+s/5/0101/
+t hex
+s/6/0110/
+t hex
+s/7/0111/
+t hex
+s/8/1000/
+t hex
+s/9/1001/
+t hex
+s/[aA]/1010/
+t hex
+s/[bB]/1011/
+t hex
+s/[cC]/1100/
+t hex
+s/[dD]/1101/
+t hex
+s/[eE]/1110/
+t hex
+s/[fF]/1111/
+t hex
+# A pair encodes two groups of 10 bits plus 0x10000.
+s/:110110\([01]\{4\}\)\([01]\{6\}\)110111\([01]\{10\}\)/:0\1\2\3/
+:carry
+s/1/0/
+t carry
+s/0/1/
+# Use the same byte representation as the literal UTF-8 rules below.
+# ASCII (including NUL) is just one decimal number.
+s/:000000000\([01]\{7\}\)/.0\1/
+s/:00000\([01]\{5\}\)\([01]\{6\}\)/.u110\1,10\2/
+s/:\([01]\{4\}\)\([01]\{6\}\)\([01]\{6\}\)/.u1110\1,10\2,10\3/
+s/:\([01]\{3\}\)\([01]\{6\}\)\([01]\{6\}\)\([01]\{6\}\)/.u11110\1,10\2,10\3,10\4/
+# Double and add for each byte (at most 255), then emit decimal digits.
+:bits
+s/\(i*\)0/\1\1/g
+t bits
+s/\(i*\)1/\1\1i/g
+t bits
+s/i\{200\}/2/g
+s/i\{100\}/1/g
+s/[]i\{90\}/9/g
+s/[]i\{80\}/8/g
+s/[]i\{70\}/7/g
+s/[]i\{60\}/6/g
+s/[]i\{50\}/5/g
+s/[]i\{40\}/4/g
+s/[]i\{30\}/3/g
+s/[]i\{20\}/2/g
+s/[]i\{10\}/1/g
+s//0/g
+s/[]iiiiiiiii/9/g
+s/[]iiiiiiii/8/g
+s/[]iiiiiii/7/g
+s/[]iiiiii/6/g
+s/[]iiiii/5/g
+s/[]iiii/4/g
+s/[]iii/3/g
+s/[]ii/2/g
+s/[]i/1/g
+s/[]/0/g
+s//:/
+b str
+}
 s/@S\([0-9u,.]*\):\\n/@S\1.10:/
 t str
 s/@S\([0-9u,.]*\):\\t/@S\1.9:/
