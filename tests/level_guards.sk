@@ -1,0 +1,15 @@
+-- A guard inherited from the right argument of imax is disjunctive.
+--expect accept
+def disj.{u v w} : (pi (sort (imax u (max v w))) (sort (max (imax u v) (imax u w)))) := (lam (sort (imax u (max v w))) #0)
+--expect reject
+def conj.{u v w} : (pi (sort (imax (imax u v) w)) (sort (imax u (max v w)))) := (lam (sort (imax (imax u v) w)) #0)
+-- The left of an inner imax can be a successor without forcing positivity.
+--expect reject
+def guardedSucc.{u v} : (pi (sort (imax u (imax 1 v))) (sort (max u (imax 1 v)))) := (lam (sort (imax u (imax 1 v))) #0)
+--expect accept
+def floor.{u} : (pi (sort (imax 1 u)) (sort u)) := (lam (sort (imax 1 u)) #0)
+--expect reject
+def higher.{u} : (pi (sort (imax 2 u)) (sort u)) := (lam (sort (imax 2 u)) #0)
+-- Consecutive guards on one atom contribute no extra deciding names.
+--expect reject
+def nestedZero.{u v} : (pi (sort (imax u (imax 0 (imax (imax v u) v)))) (sort 0)) := (lam (sort 0) #0)

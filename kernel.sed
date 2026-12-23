@@ -1880,11 +1880,11 @@ t top
 
 # --------------------------------------------------------- universe levels --
 # le|A|B;  vanishes when A <= B for every value of the parameters.
-# First each level becomes a list [a b ..] meaning max a b ..; an atom is _
-# (zero) or 'u', followed by one + per succ.  Then imax is resolved: imax a b
-# is max a b if b is never zero, 0 if b is zero, and otherwise we split on a
-# parameter u in b: once u := 0, once u := u+1.  Finally A <= B holds iff every
-# atom of A is below some atom of B.
+# Normalize to a maximum of atoms _ or 'u' with successor offsets +*.
+# A prefix ('u''v') on an atom requires u or v positive, successive
+# prefixes are conjoined. There is always an unconditional atom. Thus
+# succ raises every offset, and the level is positive iff one of the
+# unconditional atoms is positive (see the imax step below).
 #@G 3
 /^[=F]/!{
 /^[LNlw]/!b g3
@@ -1907,24 +1907,78 @@ s/^\(le|[^;]*\)%\([^] %]*\)\]/\1\2+]/
 t top
 s/^\(le|[^;]*\)m<\[\([^]]*\)\],\[\([^]]*\)\]>/\1[\2 \3]/
 t top
-s/^\(le|[^;]*\)i<\[\([^]]*\)\],\[\([^]]*+[^]]*\)\]>/\1[\2 \3]/
+# imax a b includes b unconditionally. Add b's positivity clause to
+# each atom of a. A guarded atom in b can only contribute when another,
+# unconditional atom is already positive. Strip guarded atoms to find
+# the clause (lD); an unconditional successor makes it unnecessary.
+s/^\(le|[^;]*\)i<\[\([^]]*\)\],\[\([^](]*+[^](]*\)\]>/\1[\2 \3]/
 t top
 s/^\(le|[^;]*\)i<\[[^]]*\],\[_\( _\)*\]>/\1[_]/
 t top
-# imax over a parameter that may be zero: two cases
-s/^le|\([^;]*i<\[[^]]*\],\[[^]+']*'\([^']*\)'[^;]*\);/lz|\2|\1;lx|\2|\1;/
+s/^le|\([^;]*\)i<\[\([^]]*\)\],\[\([^]]*\)\]>\([^;]*\);/lD|\3 |\2 ||\1:\3:\4;/
 t top
-s/^lz|\([^|]*\)|\([^;]*\)'\1'/lz|\1|\2_/
+s/^\(lD|[^|;(]*\)([^ |;]* /\1/
 t top
-s/^lz|[^|]*|/le|/
+s/^lD|[^|;]*+[^|;]*|\([^|;]*\)||\([^:;]*\):\([^:;]*\):\([^;]*\);/le|\2[\1\3]\4;/
 t top
-s/^lx|\([^|]*\)|\([^;]*\)'\1'/lx|\1|\2"\1"+/
+s/^\(lD|[^|;]*\)_ /\1/
 t top
-s/^lx|[^|]*|/ly|/
+s/^\(lD|[^|;]*\) /\1/
 t top
-s/^ly|\([^;]*\)"/ly|\1'/
+s/^lD||[^|;]*||\([^:;]*\):[^:;]*:\([^;]*\);/le|\1[_]\2;/
 t top
-s/^ly|/le|/
+s/^lD|\([^|;]*\)|\([^ |;]*\) \([^|;]*\)|\([^|;]*\)|/lD|\1|\3|\4(\1)\2 |/
+t top
+s/^lD|[^|;]*||\([^|;]*\)|\([^:;]*\):\([^:;]*\):\([^;]*\);/le|\2[\1\3]\4;/
+t top
+# Compare each left atom separately. For each of its clauses choose
+# one positive witness. Every other variable may be set to zero by
+# monotonicity of the right side. Keep the union of witnesses in lT.
+/^le|[^;]*(/s/^le|\[\([^]]*\)\]|\[\([^]]*\)\];/lI|\1 | \2 ;/
+t top
+s/^lI||[^;]*;//
+t top
+s/^lI|\([^ |;]*\) \([^|;]*\)|\([^|;]* \1 [^|;]*\);/lI|\2|\3;/
+t top
+s/^lI|\([^ |;]*\) \([^|;]*\)| \([^|;]*\);/lT|\1||\3;lI|\2| \3;/
+t top
+s/^lT|()[^;]*;//
+t top
+s/^lT|(\('[^']*'\)[^)]*)\([^|;]*\)|\([^|;]*\1[^|;]*\)|/lT|\2|\3|/
+t top
+s/^lT|(\('[^']*'\)\([^)]*\))\([^|;]*\)|\([^|;]*\)|\([^;]*\);/lT|\3|\4\1|\5;lT|(\2)\3|\4|\5;/
+t top
+# A variable p can grow without bound. At positive p some live atom
+# on that same base must cover the offset. Also check the constant
+# offset at p=0 (redundant when p is already required positive).
+s/^lT|\('[^']*'\)\(++*\)|\([^|;]*\)|\([^;]*\);/lX|\1\2|\3\1|\4;lX|_\2|\3|\4;/
+t top
+s/^lT|\('[^']*'\)|\([^|;]*\)|/lX|\1|\2\1|/
+t top
+s/^lT|_|[^;]*;//
+t top
+s/^lT|_/lX|_/
+t top
+# lX|target|positive variables|remaining right atoms; lY tests one
+# candidate at a time. For a constant target the least positive value
+# of a variable contributes one extra successor.
+s/^lX|\([^|;]*\)|[^|;]*|;/X|universe level constraint fails at \1;/
+t top
+s/^lX|\([^|;]*\)|\([^|;]*\)|\([^ |;]*\) \([^;]*\);/lY|\3|\1|\2|\4;/
+t top
+s/^lY|(\('[^']*'\)[^)]*)\([^|;]*|[^|;]*|[^|;]*\1[^|;]*|\)/lY|\2/
+t top
+s/^lY|('[^']*'\([^)]*\))/lY|(\1)/
+t top
+s/^lY|\('[^']*'+*\)+*|\1|[^;]*;//
+t top
+s/^lY|\('[^']*'\)\(+*\)|_\([+][+]*\)|\([^|;]*\1[^|;]*|\)/lY|_\2+|_\3|\4/
+t top
+s/^lY|'[^']*'\(+*\)|_/lY|_\1|_/
+t top
+s/^lY|\(_+*\)+*|\1|[^;]*;//
+t top
+s/^lY|[^|;]*|/lX|/
 t top
 # compare: drop each atom of A that some atom of B bounds (the first atom of
 # A ends at a space or at ']', so its + count is all of it)
