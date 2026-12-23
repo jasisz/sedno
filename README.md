@@ -43,3 +43,7 @@ Not checked: that a file's own `Nat.add` and the other Nat operations are Lean's
 The long story, with every measured step, is in [docs/notes.md](docs/notes.md).
 
 Sedno 1, which spelled terms out as trees and checked hand-written files, is on branch `v1`.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). `dev/sedprof.patch` changes GNU sed and is under its licence, GPL-3.0-or-later.
