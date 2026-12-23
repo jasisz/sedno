@@ -1,0 +1,13 @@
+-- Compare the type of the other value even after uniqueness succeeds.
+--expect accept
+inductive Only 0 : ?ftftt (sort 1) | Only.mk : Only
+--expect accept
+inductive Wrapper 1 : ?ftftt (pi (sort 1) (sort 1)) | Wrapper.mk : (pi (sort 1) (pi #0 (app Wrapper #1)))
+--expect accept
+inductive Bundle 0 : ?ftftt (sort 1) | Bundle.mk : (pi (pi Nat Only) (pi (app Wrapper Only) (pi (app (app (app (const Eq 1) Only) Only.mk) Only.mk) Bundle)))
+--expect accept
+theorem bundle : (pi Bundle (pi Bundle (app (app (app (const Eq 1) Bundle) #1) #0))) := (lam Bundle (lam Bundle (app (app (const Eq.refl 1) Bundle) #1)))
+--expect accept
+theorem functions : (pi (pi Nat Only) (pi (pi Nat Only) (app (app (app (const Eq 1) (pi Nat Only)) #1) #0))) := (lam (pi Nat Only) (lam (pi Nat Only) (app (app (const Eq.refl 1) (pi Nat Only)) #1)))
+--expect reject
+theorem data : (pi (app Wrapper Nat) (pi (app Wrapper Nat) (app (app (app (const Eq 1) (app Wrapper Nat)) #1) #0))) := (lam (app Wrapper Nat) (lam (app Wrapper Nat) (app (app (const Eq.refl 1) (app Wrapper Nat)) #1)))

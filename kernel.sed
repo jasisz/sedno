@@ -3403,8 +3403,8 @@ s/^xv||\([^|;]*\)|\([^;]*\);/sc|sp|n||||\1;xy|\2;/
 t top
 s/^=\([^|;]*\)|\([^|;]*\);xy|\([^|;]*\)|\([^|;]*\)|\(%i*\);/eq|\1|(J \4 \5 \3;xv||\2|\3|\4|\5i;/
 t top
-# unit-like: S's type is a structure-like I whose constructor has no fields;
-# then S and T are equal exactly when T has S's type
+# Unit-like: check uniqueness at the type of S, then compare T's type.
+# Keep the short path for a structure with no fields.
 # (no structure: xq goes on to xa)
 s/^xa|\([^|;]*\)|\([^|;]*\);/ti|\1;xb|\1|\2;/
 t top
@@ -3415,7 +3415,67 @@ t top
 :g8
 s/^F[^;]*{S \([^|}]*\)|[^|}]*|[^|}]*|}[^;]*;=\(\((A \)*\1[: ][^|;]*\);xc|\([^|;]*\)|\([^|;]*\);/ti|\5;xw|\2;/
 t top
+s/^F[^;]*{S [^;]*;=\([^;]*\);xc|[^|;]*|\([^|;]*\);/=\1;uA|?;uZ|\1|\2;/
+t top
 s/^F[^;]*;=[^;]*;xc|\([^|;]*\)|\([^|;]*\);/X|`\1` and `\2` are not definitionally equal;/
+t top
+s/^=\((P [^;]*\);xc|[^|;]*|\([^|;]*\);/=\1;uA|?;uZ|\1|\2;/
+t top
+# =T;uA|MEMO; T is in whnf. Return an extended memo on success.
+# Keys are complete instantiated types separated by ?, including the
+# identities of local variables. Names never recur. Insert only after
+# checking every field. Failure aborts the walk at its first bad field.
+s/^=\([^|;]*\);uA|\([^|;]*?\1?[^|;]*\);/=\2;/
+t top
+s/^=(P \([^;]*\);uA|\([^;]*\);/sc|sp|n||||\1;uB|\2;uY|(P \1;/
+t top
+s/^=\([^|;]*\)|\([^|;]*\);uB|\([^;]*\);/uO|\1|\2;uA|\3;/
+t top
+s/^=\((A \)*\([^ (!#@|;:$[&+"%?-][^ |;:]*\)[: ][^;]*;uA|/en|\2;&/
+t top
+# Apply the checked constructor C at the type's levels and parameters.
+# NF counts the remaining fields in the resulting telescope.
+s/^F[^;]*{S \([^|}]*\)|\([^|}]*\)|\([^|}]*\)|\([^}]*\)}[^;]*;=\(\3\1\([: ][^|;]*\)\);uA|\([^;]*\);/ti|\3\2\6;uC|\4|\7;uY|\5;/
+t top
+s/^F[^;]*;=[^;]*;uA|[^;]*;/X|not a unit-like structure;/
+t top
+s/^=[^;]*;uA|[^;]*;/X|not a unit-like type;/
+t top
+s/^=[^;]*;uC||\([^;]*\);/=\1;/
+t top
+s/^=\([^;]*\);uC|(A /wh|\1;uF|(A /
+t top
+s/^=[^;]*;uF||\([^;]*\);/=\1;/
+t top
+s/^=(P \([^;]*\);uF|(A \([^|;]*\)|\([^;]*\);/sc|sp|n||||\1;uG|\2|\3;/
+t top
+s/^=[^;]*;uF|[^;]*;/X|missing constructor field;/
+t top
+# A proof field is unique by proof irrelevance. For any other domain
+# recurse on that type. Open the remainder with a fresh variable, since
+# later field types may depend on the preceding ones.
+s/^=\([^|;]*\)|\([^|;]*\);uG|\([^|;]*\)|\([^;]*\);/ti|\1;uH|\1|\4;uJ|\1|\2|\3;/
+t top
+s/^=\([^|;]*\);uH|/wh|\1;uI|/
+t top
+s/^=!\([^ |;]*\) ;uI|/az|\1;uP|/
+t top
+s/^=[^;]*;uI|[^;]*;/X|field domain is not a type;/
+t top
+s/^=Z;uP|[^|;]*|\([^;]*\);/=\1;/
+t top
+s/^=N;uP|\([^|;]*\)|\([^;]*\);/wh|\1;uA|\2;/
+t top
+s/^=\([^;]*\);uJ|\([^|;]*\)|\([^|;]*\)|\([^;]*\);/uO|\2|\3;uF|\4|\1;/
+t top
+# uO|domain|body;CONT; shared binder step for a Pi and a field.
+s/^uO|\([^|;]*\)|\([^|;]*\);\(u[AF]|[^;]*;\)\([^~]*\)~\(@[0-9]*\)~\(.*\)$/sc|in|n||\5 ||\2;uW;\3gc|\5 ;\4~\5i~\6{x \5|\1}/
+t top
+s/^=\([^;]*\);uW;/wh|\1;/
+t top
+s/^=\([^;]*\);uY|\([^;]*\);/=\1\2?;/
+t top
+s/^=[^;]*;uZ|\([^|;]*\)|\([^;]*\);/ti|\2;xw|\1;/
 t top
 #@G 9
 /^[=F]/!{
