@@ -50,6 +50,15 @@ for x in tests/export/*.ndjson tests/export2/*.ndjson tests/bad/*.ndjson tests/d
   esac
   done
 done
+# Both constituents of this file are legal individually.
+$SED -n -f convert.sed tests/bad/mixed_flags.ndjson > "$d/mixed.sk"
+./bin/arena-run tests/bad/mixed_flags.ndjson 1 > "$d/mixed.out"
+if [ "$?" -eq 1 ] && grep -q '^invalid mixed_inductive_formats$' "$d/mixed.sk" &&
+   grep -q '^rejected: REJECT: mixed flagged and unflagged' "$d/mixed.out"; then
+  echo "PASS  mixed inductive formats rejected by both readers"; p=$((p+1))
+else
+  echo "FAIL  mixed inductive formats"; f=$((f+1))
+fi
 # A lost name after a Unicode error must not turn rejection into decline.
 ./bin/arena-run tests/bad/unicode_name.ndjson 1 > "$d/unicode"
 if [ "$?" -eq 1 ] && grep -q '^rejected: REJECT: a string that is not Unicode text' "$d/unicode"; then

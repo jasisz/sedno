@@ -454,6 +454,26 @@ s/"isImpredicative":false,/isImpredicative=f,/g
 s/"isK":true,/isK=t,/g
 s/"isK":false,/isK=f,/g
 s/hasEta=\([tf]\),hasLargeElim=\([tf]\),hasProjections=\([tf]\),isImpredicative=\([tf]\),isK=\([tf]\),/?\4\2\5\3\1/g
+# Keep the format at the front of the table. Check within a mutual
+# block and across declarations. Emit a failing .sk declaration on
+# error, since the .sk reader ignores converter comments.
+/?[tf]\{5\}/{
+/"ctors":\[[0-9,]*\],"isRec":/b mixed
+x
+/^P/b mixed
+/^F/!s/^/F/
+x
+b fmt
+}
+x
+/^F/b mixed
+/^P/!s/^/P/
+x
+b fmt
+:mixed
+s/.*/invalid mixed_inductive_formats/p
+q
+:fmt
 # Recursor k agrees with the type (K requires a singleton block).
 # A small recursor may not be supplied with computation rules.
 /,"types":\[.*?[tf]f[tf][tf][tf]/{
@@ -464,6 +484,10 @@ s/hasEta=\([tf]\),hasLargeElim=\([tf]\),hasProjections=\([tf]\),isImpredicative=
 }
 /,"types":\[.*?[tf][tf]f[tf][tf]/{
 /"k":true/s/.*/-- recursor marked K/
+}
+/^-- /{
+s/^-- /invalid /p
+q
 }
 # each recursor Lean derived is checked against Sedno's: same NAME : TYPE
 # (kept after @O, one per  line break)
