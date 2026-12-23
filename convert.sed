@@ -435,6 +435,23 @@ s/^{"def":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"va
 s/^{"thm":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/theorem {N\2}@U\1@ : {E\3} := {E\4}/
 s/^{"opaque":{"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"type":\([0-9]*\),"value":\([0-9]*\)}}$/opaque {N\2}@U\1@ : {E\3} := {E\4}/
 # an inductive block: the types &, each followed by its constructors $
+# what the exporter says about a type beyond its declaration (format 3.1:
+# isReflexive; 3.2: isK, hasLargeElim and others) is not read: Sedno finds
+# out for itself whatever it needs of it
+/^{"inductive":/{
+s/"isReflexive":[a-z]*,//g
+s/,"isReflexive":[a-z]*}/}/g
+s/"isImpredicative":[a-z]*,//g
+s/,"isImpredicative":[a-z]*}/}/g
+s/"isK":[a-z]*,//g
+s/,"isK":[a-z]*}/}/g
+s/"hasProjections":[a-z]*,//g
+s/,"hasProjections":[a-z]*}/}/g
+s/"hasEta":[a-z]*,//g
+s/,"hasEta":[a-z]*}/}/g
+s/"hasLargeElim":[a-z]*,//g
+s/,"hasLargeElim":[a-z]*}/}/g
+}
 /^{"inductive":/{
 # each recursor Lean derived is checked against Sedno's: same NAME : TYPE
 # (kept after @O, one per  line break)
@@ -449,7 +466,7 @@ s/@V@//g
 s/\(same {N[0-9]*}\) \({N[^:]*}\) :/\1.{\2} :/g
 s/@R//
 s/{"cidx":[0-9]*,"induct":\([0-9]*\),"levelParams":\[[0-9,]*\],"name":\([0-9]*\),"numFields":[0-9]*,"numParams":[0-9]*,"type":\([0-9]*\)},*/ $\1|{N\2}|{E\3}/g
-s/{"ctors":\[[0-9,]*\],"isRec":[a-z]*,"isReflexive":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]\{1,6\}\),"type":\([0-9]*\)},*/ \&\2|\1|<\4|\3|{N\2}|{E\5}/g
+s/{"ctors":\[[0-9,]*\],"isRec":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]\{1,6\}\),"type":\([0-9]*\)},*/ \&\2|\1|<\4|\3|{N\2}|{E\5}/g
 s/^{"inductive":{"ctors":\[\(.*\)\],"types":\[\(.*\)\]}}\(.*\)$/@C\1@T\2@O\3/
 # nested types are not supported
 /@T.*&[0-9]*|[0-9,]*|<[0-9]*|[1-9]/{

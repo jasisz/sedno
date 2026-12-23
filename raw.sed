@@ -25,9 +25,51 @@ s/[ 	]\{1,\}//
 t ws
 s/$//
 }
+# what the exporter says about a type beyond its declaration (format 3.1:
+# isReflexive; 3.2: isK, hasLargeElim and others) is not read: Sedno finds
+# out for itself whatever it needs of it
+/^{"inductive":/{
+s/"isReflexive":[a-z]*,//g
+s/,"isReflexive":[a-z]*}/}/g
+s/"isImpredicative":[a-z]*,//g
+s/,"isImpredicative":[a-z]*}/}/g
+s/"isK":[a-z]*,//g
+s/,"isK":[a-z]*}/}/g
+s/"hasProjections":[a-z]*,//g
+s/,"hasProjections":[a-z]*}/}/g
+s/"hasEta":[a-z]*,//g
+s/,"hasEta":[a-z]*}/}/g
+s/"hasLargeElim":[a-z]*,//g
+s/,"hasLargeElim":[a-z]*}/}/g
+}
 # (the record as it stands now is kept: the end comes back for it)
 :rd
 h
+# a string must be Unicode text, as Lean's strings are: a line with bytes that
+# are not UTF-8, or with half a surrogate pair, is wrong.  What is good
+# becomes a space (so that no two pieces meet); is anything left?
+/[Ä-ˇ]/b utf
+/\\u[dD][89a-fA-F]/!b text
+:utf
+s/[¬-ﬂ][Ä-ø]/ /g
+s/‡[†-ø][Ä-ø]/ /g
+s/[·-Ï][Ä-ø][Ä-ø]/ /g
+s/Ì[Ä-ü][Ä-ø]/ /g
+s/[Ó-Ô][Ä-ø][Ä-ø]/ /g
+s/[ê-ø][Ä-ø][Ä-ø]/ /g
+s/[Ò-Û][Ä-ø][Ä-ø][Ä-ø]/ /g
+s/Ù[Ä-è][Ä-ø][Ä-ø]/ /g
+s/\\\\/ /g
+s/\\u[dD][89abAB][0-9a-fA-F][0-9a-fA-F]\\u[dD][c-fC-F][0-9a-fA-F][0-9a-fA-F]/ /g
+/[Ä-ˇ]/b nouni
+/\\u[dD][89a-fA-F]/b nouni
+g
+b text
+:nouni
+s/.*/-- a string that is not Unicode text/
+p
+d
+:text
 # names.  A string component is mangled: letters, digits and _ stay;
 # ' ! ? and other ASCII signs become _q _b _k / _xNN; other bytes _uNNN.
 # The mangling is one to one: a _ that would read as the start of such a
@@ -476,7 +518,7 @@ s/@V@//g
 s/\(same {N[0-9]*}\) \({N[^:]*}\) :/\1.{\2} :/g
 s/@R//
 s/{"cidx":[0-9]*,"induct":\([0-9]*\),"levelParams":\[[0-9,]*\],"name":\([0-9]*\),"numFields":[0-9]*,"numParams":[0-9]*,"type":\([0-9]*\)},*/ $\1|{N\2}|{E\3}/g
-s/{"ctors":\[[0-9,]*\],"isRec":[a-z]*,"isReflexive":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]\{1,6\}\),"type":\([0-9]*\)},*/ \&\2|\1|<\4|\3|{N\2}|{E\5}/g
+s/{"ctors":\[[0-9,]*\],"isRec":[a-z]*,"levelParams":\[\([0-9,]*\)\],"name":\([0-9]*\),"numIndices":[0-9]*,"numNested":\([0-9]*\),"numParams":\([0-9]\{1,6\}\),"type":\([0-9]*\)},*/ \&\2|\1|<\4|\3|{N\2}|{E\5}/g
 s/^{"inductive":{"ctors":\[\(.*\)\],"types":\[\(.*\)\]}}\(.*\)$/@C\1@T\2@O\3/
 # header from the first type: levels, parameter count (unary)
 s/@T *&\([0-9]*\)|\([0-9,]*\)|<\([0-9]*\)|[0-9]*|\([^ @]*\)|\([^ @]*\)\(.*\)@O\([^]*\)/@T\6@O inductive \4@U\2@ #<\3 : \5@I\1\7/
