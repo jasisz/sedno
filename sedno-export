@@ -668,7 +668,18 @@ build)
   wait
   # (a record that was not read, a name or a level that is missing: the
   # export is rejected as a whole)
-  { $SED -n -f "$here/flags.sed" "$d/tasks"; cat "$d/bad.order" "$d/bad.entries"; $SED 's/^-- */REJECT: /' "$d/unsupported"; } > "$d/bad.out"; rm -f "$d/bad.order" "$d/bad.entries"
+  # Invalid Unicode is conclusive on its own. A name dropped for that
+  # reason can produce secondary missing-reference errors (normally a
+  # decline), so report the original error alone.
+  $SED -n '/^-- a string that is not Unicode text$/{
+    s/^-- /REJECT: /p
+    q
+  }' "$d/unsupported" > "$d/bad.out" || exit 1
+  if [ ! -s "$d/bad.out" ]; then
+    $SED -n -f "$here/flags.sed" "$d/tasks" > "$d/bad.out" || exit 1
+    { cat "$d/bad.order" "$d/bad.entries"; $SED 's/^-- */REJECT: /' "$d/unsupported"; } >> "$d/bad.out"
+  fi
+  rm -f "$d/bad.order" "$d/bad.entries"
   # delta: each definition's value down its lambdas and the head of its body
   # (gendelta.sed, on the pages of nodes); genenv.sed writes the rules
   $SED "/^#@NODES@\$/r $d/nodes.walk" "$here/gendelta.sed" > "$d/gendelta.sed"

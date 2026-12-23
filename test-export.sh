@@ -50,6 +50,13 @@ for x in tests/export/*.ndjson tests/export2/*.ndjson tests/bad/*.ndjson tests/d
   esac
   done
 done
+# A lost name after a Unicode error must not turn rejection into decline.
+./bin/arena-run tests/bad/unicode_name.ndjson 1 > "$d/unicode"
+if [ "$?" -eq 1 ] && grep -q '^rejected: REJECT: a string that is not Unicode text' "$d/unicode"; then
+  echo "PASS  invalid Unicode name rejected by arena-run"; p=$((p+1))
+else
+  echo "FAIL  invalid Unicode name: $(cat "$d/unicode")"; f=$((f+1))
+fi
 # the look-up of a variable, the short way for one entry left (kernel.fast.sed,
 # :one): a key that differs from the entry in the second digit only must go
 # to the comparison of the whole numbers, which rejects it
